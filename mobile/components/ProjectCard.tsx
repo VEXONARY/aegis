@@ -1,23 +1,27 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import AppButton from '@/components/AppButton';
 import { getBackupJob, Project, restoreProject, startBackup, BackupJob } from '@/services/projects';
 import type { SessionRequest } from '@/services/session';
 import { deleteItem, getItem, setItem } from '@/services/storage';
+import { theme } from '@/theme';
 
 type Props = { project: Project; canStartBackup: boolean; request: SessionRequest; onCompleted: () => void; archived?: boolean };
 const ACTIVE_JOB_KEY = (id: number) => 'backup.job.' + id;
 const REQUEST_KEY = (id: number) => 'backup.request.' + id;
 
-function label(status?: string) {
-  return ({ queued: 'En espera', running: 'Trabajando…', completed: 'Listo', failed: 'Algo salió mal', interrupted: 'Se detuvo' } as Record<string, string>)[status || ''] || '';
+function jobLabel(status?: string) {
+  return ({ queued: 'Preparando copia', running: 'Creando copia…', completed: 'Copia lista', failed: 'No se completó', interrupted: 'Se detuvo' } as Record<string, string>)[status || ''] || '';
 }
 
-function dateLabel(value?: string | null) {
-  if (!value) return 'Aún sin copias';
+function backupDate(value?: string | null) {
+  if (!value) return null;
   const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
-  return Number.isNaN(date.valueOf()) ? value : date.toLocaleString();
+  if (Number.isNaN(date.valueOf())) return value;
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 export default function ProjectCard({ project, canStartBackup, request, onCompleted, archived = false }: Props) {
@@ -46,11 +50,14 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
         setJob(current);
         if (!['queued', 'running'].includes(current.status)) {
           await deleteItem(ACTIVE_JOB_KEY(project.id));
-          Alert.alert(current.status === 'completed' ? 'Copia lista' : 'No se pudo completar',
-            current.status === 'completed' ? 'Ya guardamos una copia de ' + project.nombre + '.' : (current.detail || label(current.status)));          onCompleted();
+          Alert.alert(
+            current.status === 'completed' ? 'Copia lista' : 'No se pudo completar',
+            current.status === 'completed' ? `Ya guardamos una copia de ${project.nombre}.` : (current.detail || jobLabel(current.status)),
+          );
+          onCompleted();
         }
       } catch {
-        // Keep the job ID locally and resume polling when connectivity returns.
+        // Resume polling when connectivity returns.
       } finally {
         polling = false;
       }
@@ -71,7 +78,7 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
       await setItem(ACTIVE_JOB_KEY(project.id), created.id);
       setJob(created);
     } catch (error) {
-      Alert.alert('No pudimos iniciar la copia', error instanceof Error ? error.message : 'Intenta de nuevo.');
+      Alert.alert('No pudimos iniciar la copia', error instanceof Error ? error.message : 'Inténtalo de nuevo.');
     } finally {
       setStarting(false);
     }
@@ -81,58 +88,80 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
     setRestoring(true);
     try {
       await restoreProject(request, project.id);
-      Alert.alert('Proyecto recuperado', project.nombre + ' volvió a estar activo.');
+      Alert.alert('Base reactivada', `${project.nombre} volvió a estar disponible.`);
       onCompleted();
     } catch (error) {
-      Alert.alert('No se pudo restaurar', error instanceof Error ? error.message : 'Intenta de nuevo.');
+      Alert.alert('No se pudo reactivar', error instanceof Error ? error.message : 'Inténtalo de nuevo.');
     } finally {
       setRestoring(false);
     }
   }
 
   const busy = starting || Boolean(job && ['queued', 'running'].includes(job.status));
+  const lastBackup = backupDate(project.ultimo_backup);
+  const backupCopy = busy ? jobLabel(job?.status) || 'Preparando copia…' : lastBackup ? `Última copia · ${lastBackup}` : 'Aún no has creado una copia';
+
   return (
     <View style={styles.card}>
-      <Pressable onPress={() => router.push({ pathname: '/projects/[id]', params: { id: String(project.id) } })} style={styles.head}>
-        <View style={styles.glyph}><Text style={styles.glyphText}>PG</Text></View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Abrir detalles de ${project.nombre}`}
+        android_ripple={{ color: theme.colors.primarySoft }}
+        onPress={() => router.push({ pathname: '/projects/[id]', params: { id: String(project.id) } })}
+        style={({ pressed }) => [styles.head, pressed && styles.pressed]}
+      >
+        <View style={[styles.glyph, archived && styles.glyphArchived]}>
+          <Ionicons name={project.provider === 'supabase' ? 'cloud-outline' : 'server-outline'} size={21} color={archived ? theme.colors.textMuted : theme.colors.primary} />
+        </View>
         <View style={styles.identity}>
           <Text style={styles.name} numberOfLines={1}>{project.nombre}</Text>
-          <Text style={styles.meta}>{project.provider === 'supabase' ? 'Supabase' : 'PostgreSQL'} · {project.slug}</Text>
+          <Text style={styles.meta}>{project.provider === 'supabase' ? 'Supabase' : 'PostgreSQL'}{project.account_nombre ? ` · ${project.account_nombre}` : ''}</Text>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Ionicons name="chevron-forward" size={19} color={theme.colors.textMuted} />
       </Pressable>
-      <View style={styles.divider} />
-      <View style={styles.footer}>
-        <View style={styles.status}>
-          <View style={[styles.dot, busy && styles.activeDot]} />
-          <Text style={styles.meta}>{busy ? label(job?.status) || 'Iniciando' : dateLabel(project.ultimo_backup)}</Text>
+
+      <View style={styles.backupRow}>
+        <View style={[styles.backupIcon, busy && styles.backupIconBusy, !lastBackup && !busy && styles.backupIconEmpty]}>
+          {busy ? <ActivityIndicator size="small" color={theme.colors.warning} /> : (
+            <Ionicons name={lastBackup ? 'checkmark' : 'time-outline'} size={16} color={lastBackup ? theme.colors.success : theme.colors.textMuted} />
+          )}
         </View>
-        {archived && <Pressable disabled={restoring} onPress={() => void runRestore()} style={[styles.button, restoring && styles.disabled]}>
-          {restoring ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.buttonText}>Restaurar</Text>}
-        </Pressable>}
-        {!archived && canStartBackup && <Pressable disabled={busy} onPress={() => void runBackup()} style={[styles.button, busy && styles.disabled]}>
-          {starting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={styles.buttonText}>{busy ? label(job?.status) || 'Empezando…' : 'Hacer copia'}</Text>}
-        </Pressable>}
+        <View style={styles.backupCopy}>
+          <Text style={styles.backupTitle}>{busy ? 'Copia en curso' : lastBackup ? 'Todo listo' : 'Primera copia pendiente'}</Text>
+          <Text style={styles.backupDetail} numberOfLines={2}>{backupCopy}</Text>
+        </View>
       </View>
+
+      {archived ? (
+        <AppButton title="Volver a activar" icon="refresh-outline" variant="secondary" loading={restoring} onPress={() => void runRestore()} />
+      ) : canStartBackup && (
+        <AppButton
+          title={busy ? jobLabel(job?.status) || 'Preparando copia…' : 'Crear una copia ahora'}
+          icon={busy ? undefined : 'cloud-upload-outline'}
+          variant={lastBackup ? 'secondary' : 'primary'}
+          disabled={busy}
+          loading={starting}
+          onPress={() => void runBackup()}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: '#fff', borderRadius: 20, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: '#e8edf5', shadowColor: '#0f172a', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2 },
-  head: { flexDirection: 'row', alignItems: 'center' },
-  glyph: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#eff6ff', alignItems: 'center', justifyContent: 'center' },
-  glyphText: { color: '#2563eb', fontSize: 12, fontWeight: '900' },
-  identity: { flex: 1, marginLeft: 12 },
-  name: { color: '#0f172a', fontSize: 15, fontWeight: '800' },
-  meta: { color: '#64748b', fontSize: 12, marginTop: 3 },
-  chevron: { fontSize: 25, color: '#94a3b8', marginLeft: 8 },
-  divider: { height: 1, backgroundColor: '#eef2f7', marginVertical: 14 },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  status: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingRight: 8 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#16a34a', marginRight: 8 },
-  activeDot: { backgroundColor: '#f59e0b' },
-  button: { minWidth: 94, minHeight: 36, paddingHorizontal: 14, borderRadius: 12, backgroundColor: '#2563eb', alignItems: 'center', justifyContent: 'center' },
-  disabled: { opacity: 0.65 },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.large, padding: 15, marginBottom: 13, borderWidth: 1, borderColor: theme.colors.border, ...theme.shadow.card },
+  head: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingBottom: 12 },
+  pressed: { opacity: 0.84 },
+  glyph: { width: 46, height: 46, borderRadius: 16, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+  glyphArchived: { backgroundColor: '#EEF1F2' },
+  identity: { flex: 1, marginHorizontal: 12 },
+  name: { color: theme.colors.text, fontSize: 16, fontWeight: '700' },
+  meta: { color: theme.colors.textSecondary, fontSize: 12, marginTop: 4 },
+  backupRow: { minHeight: 63, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: theme.colors.border, paddingVertical: 11 },
+  backupIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.successSoft },
+  backupIconBusy: { backgroundColor: theme.colors.warningSoft },
+  backupIconEmpty: { backgroundColor: '#F0F3F4' },
+  backupCopy: { flex: 1 },
+  backupTitle: { color: theme.colors.text, fontSize: 13, fontWeight: '700' },
+  backupDetail: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 3 },
 });
