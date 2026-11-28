@@ -3,18 +3,21 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import PostgresConnectionForm, { defaultPostgresConnectionFields } from '@/components/PostgresConnectionForm';
+import AppButton from '@/components/AppButton';
+import BackupSchedulePicker from '@/components/BackupSchedulePicker';
 import { createPostgresProject, testPostgresConnection } from '@/services/projects';
 import { useSession } from '@/services/session';
+import { theme } from '@/theme';
 
 export default function NewProjectScreen() {
   const { user, request } = useSession();
   const [slug, setSlug] = useState('');
   const [name, setName] = useState('');
-  const [connection, setConnection] = useState('');
+  const [connection, setConnection] = useState(defaultPostgresConnectionFields());
   const [schedule, setSchedule] = useState('');
   const [noOwner, setNoOwner] = useState(true);
   const [noPrivileges, setNoPrivileges] = useState(true);
-  const [showConnection, setShowConnection] = useState(false);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [testResult, setTestResult] = useState('');
@@ -22,15 +25,19 @@ export default function NewProjectScreen() {
 
   if (user?.rol !== 'admin') return <Redirect href="/(tabs)" />;
 
+  function canTest() {
+    return Boolean(connection.host.trim() && connection.maintenance_db.trim() && connection.port.trim());
+  }
+
   async function testConnection() {
-    if (!connection.trim()) {
-      Alert.alert('Falta la conexión', 'Ingresa la URI de PostgreSQL para probarla.');
+    if (!canTest()) {
+      Alert.alert('Faltan datos', 'Completa host, puerto y base de datos de mantenimiento para probar la conexión.');
       return;
     }
     setTesting(true);
     setTestResult('');
     try {
-      const result = await testPostgresConnection(request, connection.trim());
+      const result = await testPostgresConnection(request, { connection_fields: connection });
       setTestFailed(!result.ok);
       const version = result.server_version ? ' · PostgreSQL ' + result.server_version : '';
       const latency = result.latency_ms != null ? ' · ' + result.latency_ms + ' ms' : '';
@@ -44,8 +51,8 @@ export default function NewProjectScreen() {
   }
 
   async function createProject() {
-    if (!name.trim() || !connection.trim()) {
-      Alert.alert('Completa los datos', 'El nombre y la conexión PostgreSQL son obligatorios.');
+    if (!name.trim() || !connection.host.trim() || !connection.maintenance_db.trim()) {
+      Alert.alert('Completa los datos', 'Nombre, host y base de datos de mantenimiento son obligatorios.');
       return;
     }
     setSaving(true);
@@ -53,7 +60,7 @@ export default function NewProjectScreen() {
       await createPostgresProject(request, {
         slug: slug.trim(),
         nombre: name.trim(),
-        connection: connection.trim(),
+        connection_fields: connection,
         schedule: schedule.trim(),
         backup_options: { no_owner: noOwner, no_privileges: noPrivileges },
       });
@@ -69,46 +76,40 @@ export default function NewProjectScreen() {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.kicker}>CONEXIÓN DIRECTA</Text>
-          <Text style={styles.title}>Añadir PostgreSQL</Text>
-          <Text style={styles.intro}>La app guarda la URI cifrada en el servidor. Las credenciales no se quedan en el teléfono.</Text>
+          <Text style={styles.kicker}>NUEVA CONEXIÓN</Text>
+          <Text style={styles.title}>Conecta tu base</Text>
+          <Text style={styles.intro}>Añade los datos de acceso para empezar a cuidar tus copias. Guardamos las credenciales de forma protegida.</Text>
 
-          <Text style={styles.label}>Nombre visible</Text>
-          <TextInput value={name} onChangeText={setName} placeholder="Producción" placeholderTextColor="#94a3b8" style={styles.input} autoCapitalize="sentences" accessibilityLabel="Nombre visible" />
-          <Text style={styles.label}>Identificador corto <Text style={styles.optional}>(opcional)</Text></Text>
-          <TextInput value={slug} onChangeText={setSlug} placeholder="mi-base-produccion" placeholderTextColor="#94a3b8" style={styles.input} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Identificador corto" />
-          <Text style={styles.hint}>Minúsculas, números, guiones o guiones bajos. Si lo dejas vacío, se genera desde el nombre.</Text>
+          <Text style={styles.section}>General</Text>
+          <Text style={styles.label}>¿Cómo quieres llamarla? <Text style={styles.required}>*</Text></Text>
+          <TextInput value={name} onChangeText={setName} placeholder="Por ejemplo, Producción" placeholderTextColor={theme.colors.textMuted} style={styles.input} autoCapitalize="sentences" accessibilityLabel="Nombre de la conexión" />
 
-          <Text style={styles.label}>URI de conexión</Text>
-          <View style={styles.secretRow}>
-            <TextInput value={connection} onChangeText={(value) => { setConnection(value); setTestResult(''); }} placeholder="postgresql://usuario:contraseña@host:5432/base" placeholderTextColor="#94a3b8" style={[styles.input, styles.secretInput]} autoCapitalize="none" autoCorrect={false} secureTextEntry={!showConnection} accessibilityLabel="URI de conexión" />
-            <Pressable onPress={() => setShowConnection((value) => !value)} style={styles.reveal}><Text style={styles.revealText}>{showConnection ? 'Ocultar' : 'Ver'}</Text></Pressable>
-          </View>
-          <Pressable disabled={testing || !connection.trim()} onPress={() => void testConnection()} style={[styles.testButton, (testing || !connection.trim()) && styles.disabled]}>
-            {testing ? <ActivityIndicator color="#1d4ed8" size="small" /> : <Text style={styles.testButtonText}>Probar conexión</Text>}
-          </Pressable>
+          <PostgresConnectionForm
+            value={connection}
+            onChange={(next) => { setConnection(next); setTestResult(''); }}
+            passwordLabel="Contraseña"
+            passwordPlaceholder="Contraseña de la base de datos"
+          />
+          <AppButton title="Comprobar conexión" icon="pulse-outline" variant="secondary" loading={testing} disabled={!canTest()} onPress={() => void testConnection()} />
           {!!testResult && <Text accessibilityRole="alert" style={[styles.testResult, testFailed && styles.testError]}>{testResult}</Text>}
 
-          <Text style={styles.label}>Programación <Text style={styles.optional}>(opcional)</Text></Text>
-          <TextInput value={schedule} onChangeText={setSchedule} placeholder="30 3 * * *" placeholderTextColor="#94a3b8" style={styles.input} autoCapitalize="none" autoCorrect={false} accessibilityLabel="Programación cron" />
-          <Text style={styles.hint}>Cron de cinco campos. Déjalo vacío para ejecutar copias solo manualmente.</Text>
+          <View style={styles.schedule}><BackupSchedulePicker value={schedule} onChange={setSchedule} /></View>
 
           <View style={styles.optionsCard}>
-            <Text style={styles.optionsTitle}>Compatibilidad de restauración</Text>
+            <Text style={styles.optionsTitle}>Opciones para recuperar tus datos</Text>
+            <Text style={styles.hint}>Ayudan cuando recuperas una copia en otro servidor.</Text>
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Omitir propietario (--no-owner)</Text>
-              <Switch value={noOwner} onValueChange={setNoOwner} trackColor={{ true: '#2563eb' }} />
+              <Text style={styles.switchLabel}>Adaptar propietarios al nuevo servidor</Text>
+              <Switch value={noOwner} onValueChange={setNoOwner} trackColor={{ true: theme.colors.primary }} />
             </View>
             <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Omitir privilegios (--no-privileges)</Text>
-              <Switch value={noPrivileges} onValueChange={setNoPrivileges} trackColor={{ true: '#2563eb' }} />
+              <Text style={styles.switchLabel}>Omitir permisos originales</Text>
+              <Switch value={noPrivileges} onValueChange={setNoPrivileges} trackColor={{ true: theme.colors.primary }} />
             </View>
             <Text style={styles.hint}>Recomendado al restaurar en otro servidor con usuarios distintos.</Text>
           </View>
 
-          <Pressable disabled={saving || !name.trim() || !connection.trim()} onPress={() => void createProject()} style={[styles.saveButton, (saving || !name.trim() || !connection.trim()) && styles.disabled]}>
-            {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Guardar proyecto</Text>}
-          </Pressable>
+          <AppButton title="Guardar conexión" icon="checkmark-circle-outline" loading={saving} disabled={!name.trim() || !connection.host.trim() || !connection.maintenance_db.trim()} onPress={() => void createProject()} />
           <Pressable disabled={saving} onPress={() => router.back()} style={styles.cancelButton}><Text style={styles.cancelText}>Cancelar</Text></Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -117,30 +118,25 @@ export default function NewProjectScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f5f7fb' },
-  content: { padding: 22, paddingBottom: 36 },
-  kicker: { color: '#2563eb', fontSize: 10, fontWeight: '900', letterSpacing: 1.5, marginTop: 6 },
-  title: { color: '#0f172a', fontSize: 27, fontWeight: '800', marginTop: 7 },
-  intro: { color: '#64748b', fontSize: 14, lineHeight: 21, marginTop: 8, marginBottom: 23 },
-  label: { color: '#334155', fontSize: 13, fontWeight: '800', marginTop: 17, marginBottom: 8 },
-  optional: { color: '#94a3b8', fontWeight: '500' },
-  input: { minHeight: 50, borderWidth: 1, borderColor: '#dbe2ea', backgroundColor: '#fff', borderRadius: 13, paddingHorizontal: 14, color: '#0f172a', fontSize: 14 },
-  hint: { color: '#94a3b8', fontSize: 11, lineHeight: 16, marginTop: 7 },
-  secretRow: { flexDirection: 'row', alignItems: 'center' },
-  secretInput: { flex: 1 },
-  reveal: { padding: 10, marginLeft: 4 },
-  revealText: { color: '#2563eb', fontSize: 12, fontWeight: '800' },
-  testButton: { alignSelf: 'flex-start', minHeight: 38, justifyContent: 'center', paddingHorizontal: 14, marginTop: 10, borderRadius: 11, backgroundColor: '#dbeafe' },
+  safe: { flex: 1, backgroundColor: theme.colors.background },
+  content: { padding: theme.spacing.lg, paddingBottom: 38 },
+  kicker: { color: theme.colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.3, marginTop: 6 },
+  title: { color: theme.colors.text, fontSize: 28, fontWeight: '800', marginTop: 7 },
+  intro: { color: theme.colors.textSecondary, fontSize: 14, lineHeight: 21, marginTop: 8, marginBottom: 22 },
+  section: { color: theme.colors.text, fontSize: 16, fontWeight: '700', marginTop: 8, marginBottom: 2 },
+  label: { color: theme.colors.text, fontSize: 14, fontWeight: '700', marginTop: 17, marginBottom: 8 },
+  optional: { color: theme.colors.textMuted, fontWeight: '500' },
+  required: { color: theme.colors.danger },
+  input: { minHeight: 52, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: theme.radius.small, paddingHorizontal: 14, color: theme.colors.text, fontSize: 15 },
+  hint: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 7 },
+  schedule: { marginTop: 24 },
   disabled: { opacity: 0.5 },
-  testButtonText: { color: '#1d4ed8', fontWeight: '800', fontSize: 12 },
-  testResult: { color: '#15803d', fontSize: 12, lineHeight: 18, marginTop: 10 },
-  testError: { color: '#b91c1c' },
-  optionsCard: { borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#fff', borderRadius: 16, padding: 15, marginTop: 22 },
-  optionsTitle: { color: '#0f172a', fontWeight: '800', marginBottom: 8 },
+  testResult: { color: theme.colors.success, fontSize: 13, lineHeight: 19, marginTop: 10 },
+  testError: { color: theme.colors.danger },
+  optionsCard: { borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: theme.radius.large, padding: 16, marginTop: 24 },
+  optionsTitle: { color: theme.colors.text, fontWeight: '700', marginBottom: 5 },
   switchRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  switchLabel: { flex: 1, paddingRight: 12, color: '#334155', fontSize: 12, fontWeight: '600' },
-  saveButton: { minHeight: 52, borderRadius: 14, backgroundColor: '#1d4ed8', alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  saveText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  switchLabel: { flex: 1, paddingRight: 12, color: theme.colors.textSecondary, fontSize: 13, fontWeight: '600' },
   cancelButton: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 7 },
   cancelText: { color: '#64748b', fontWeight: '700' },
 });
