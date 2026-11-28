@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import { ApiError, api } from '@/services/api';
 import { useSession } from '@/services/session';
+import AppButton from '@/components/AppButton';
+import { theme } from '@/theme';
 
 export default function LoginScreen() {
   const { signIn } = useSession();
@@ -34,7 +37,7 @@ export default function LoginScreen() {
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.brandMark}><Text style={styles.brandIcon}>↗</Text></View>
+        <View style={styles.brandMark}><Ionicons name="shield-checkmark" size={26} color={theme.colors.primary} /></View>
         <Text style={styles.eyebrow}>AEGIS</Text>
         <Text style={styles.title}>{'Hola de nuevo'}</Text>
         <Text style={styles.subtitle}>Entra para cuidar tus copias y estar tranquilo.</Text>
@@ -48,9 +51,7 @@ export default function LoginScreen() {
             <TextInput value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={8} placeholder="000000" placeholderTextColor="#94a3b8" style={styles.input} accessibilityLabel="Código de verificación" />
           </>}
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <Pressable disabled={loading || !username || !password} onPress={submit} style={({ pressed }) => [styles.button, (loading || !username || !password) && styles.disabled, pressed && styles.pressed]}>
-            {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>Entrar</Text>}
-          </Pressable>
+          <AppButton title="Entrar" icon="arrow-forward" loading={loading} disabled={!username || !password} onPress={() => void submit()} />
           <Pressable accessibilityRole="button" onPress={() => router.push('/register')} style={styles.registerLink}>
             <Text style={styles.registerText}>¿Primera vez? Crea tu cuenta</Text>
           </Pressable>
@@ -62,23 +63,18 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f7f9fc' },
+  safe: { flex: 1, backgroundColor: theme.colors.background },
   screen: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 28 },
-  brandMark: { width: 52, height: 52, borderRadius: 16, backgroundColor: '#dbeafe', alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-  brandIcon: { fontSize: 28, lineHeight: 32, color: '#1d4ed8', fontWeight: '700' },
-  eyebrow: { color: '#2563eb', fontSize: 11, fontWeight: '800', letterSpacing: 1.7, marginBottom: 10 },
-  title: { color: '#0f172a', fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.8 },
-  subtitle: { color: '#64748b', fontSize: 15, lineHeight: 24, marginTop: 12, maxWidth: 340 },
+  brandMark: { width: 54, height: 54, borderRadius: 18, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
+  eyebrow: { color: theme.colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.7, marginBottom: 10 },
+  title: { color: theme.colors.text, fontSize: 34, lineHeight: 40, fontWeight: '800', letterSpacing: -0.8 },
+  subtitle: { color: theme.colors.textSecondary, fontSize: 15, lineHeight: 24, marginTop: 12, maxWidth: 340 },
   form: { marginTop: 28 },
-  label: { color: '#334155', fontSize: 13, fontWeight: '700', marginBottom: 8 },
+  label: { color: theme.colors.text, fontSize: 13, fontWeight: '700', marginBottom: 8 },
   secondLabel: { marginTop: 18 },
-  input: { minHeight: 52, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 14, paddingHorizontal: 15, color: '#0f172a', fontSize: 16 },
-  error: { color: '#b91c1c', marginTop: 14, lineHeight: 20 },
-  button: { minHeight: 54, marginTop: 22, borderRadius: 16, backgroundColor: '#2563eb', alignItems: 'center', justifyContent: 'center', shadowColor: '#1d4ed8', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.25, shadowRadius: 10, elevation: 4 },
-  disabled: { opacity: 0.5 },
-  pressed: { opacity: 0.85 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  input: { minHeight: 52, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.small, paddingHorizontal: 15, color: theme.colors.text, fontSize: 16 },
+  error: { color: theme.colors.danger, marginTop: 14, lineHeight: 20 },
   registerLink: { minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  registerText: { color: '#2563eb', fontSize: 14, fontWeight: '700' },
-  footer: { color: '#94a3b8', fontSize: 12, textAlign: 'center', marginTop: 28 },
+  registerText: { color: theme.colors.primary, fontSize: 14, fontWeight: '700' },
+  footer: { color: theme.colors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 28 },
 });
