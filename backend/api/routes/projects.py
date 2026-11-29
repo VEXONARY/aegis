@@ -15,6 +15,7 @@ from services import backup_history as history_srv
 from services import backup_jobs as jobs_srv
 from services import projects as projects_srv
 from services import providers
+from services.providers import postgres as postgres_provider
 from core.config import settings
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
@@ -32,7 +33,7 @@ async def enqueue_backup(project_id: int, request: Request, admin: dict = Depend
         job = jobs_srv.create(project_id, admin["id"], key)
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    audit_srv.log_action("web_backup_solicitado", "ok", web_user_id=admin["id"],
+    audit_srv.log_action("app_backup_solicitado", "ok", app_user_id=admin["id"],
                          project_id=project_id, detalle=f"job={job['id']}")
     return job
 
@@ -67,14 +68,72 @@ async def active_projects(user: dict = Depends(get_current_user)):
     return projects_srv.list_projects(only_active=True, owner_user_id=user["id"])
 
 
+def _connection_from_payload(data: dict, *, allow_empty: bool = False) -> str | None:
+    """Acepta URI legacy o campos estructurados tipo pgAdmin."""
+    connection = (data.get("connection") or "").strip()
+    fields = data.get("connection_fields")
+    if connection and fields:
+        raise HTTPException(
+            status_code=400,
+            detail="Envía la conexión como URI o como campos estructurados, no ambos.",
+        )
+    if connection:
+        return connection
+    if isinstance(fields, dict):
+        host = (fields.get("host") or "").strip()
+        dbname = (fields.get("maintenance_db") or fields.get("dbname") or fields.get("database") or "").strip()
+        username = (fields.get("username") or fields.get("user") or "").strip()
+        password = fields.get("password")
+        sslmode = (fields.get("sslmode") or "").strip()
+        port = fields.get("port", 5432)
+        if allow_empty and not any([host, dbname, username, password, sslmode, str(port).strip() not in ("", "5432")]):
+            return None
+        if not host or not dbname:
+            raise HTTPException(
+                status_code=400,
+                detail="Host y base de datos de mantenimiento son obligatorios.",
+            )
+        try:
+            return postgres_provider.build_dsn(
+                host=host,
+                port=port,
+                dbname=dbname,
+                username=username or None,
+                password=password if password not in (None, "") else None,
+                sslmode=sslmode or None,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if allow_empty:
+        return None
+    return ""
+
+
 @router.post("/test-connection")
 async def test_connection(request: Request, admin: dict = Depends(require_admin)):
-    """Prueba una URI de PostgreSQL antes de guardarla."""
+    """Prueba una conexión PostgreSQL antes de guardarla."""
     data = await request.json()
-    connection = (data.get("connection") or "").strip()
     provider_name = data.get("provider") or "postgres"
+    fields = data.get("connection_fields")
+    if isinstance(fields, dict) and not (fields.get("password") or "").strip():
+        project_id = data.get("project_id")
+        if project_id:
+            try:
+                project_id = int(project_id)
+            except (TypeError, ValueError):
+                project_id = None
+        if project_id:
+            current = projects_srv.get_project(project_id, include_secret=True, owner_user_id=admin["id"])
+            if current and current.get("provider") == "postgres":
+                try:
+                    existing = postgres_provider.parse_dsn(current.get("connection_plain") or "")
+                    if existing.get("password"):
+                        data = {**data, "connection_fields": {**fields, "password": existing["password"]}}
+                except ValueError:
+                    pass
+    connection = _connection_from_payload(data)
     if not connection:
-        raise HTTPException(status_code=400, detail="Debes indicar una cadena de conexión.")
+        raise HTTPException(status_code=400, detail="Debes indicar una conexión.")
     provider = providers.get_provider(provider_name)
     result = await asyncio.to_thread(provider.test_connection, connection)
     return {
@@ -94,12 +153,15 @@ async def create_project(request: Request, admin: dict = Depends(require_admin))
         account_id = int(data.get("account_id") or 0) or None
     except (TypeError, ValueError):
         account_id = None
+    connection = _connection_from_payload(data)
+    if not connection:
+        raise HTTPException(status_code=400, detail="Debes indicar una conexión.")
     try:
         project_id = projects_srv.create_project(
             slug=data.get("slug", ""),
             nombre=data.get("nombre", ""),
             account_id=account_id,
-            connection=data.get("connection", ""),
+            connection=connection,
             project_ref=data.get("project_ref", ""),
             schedule=data.get("schedule") or None,
             provider=data.get("provider") or None,
@@ -109,7 +171,7 @@ async def create_project(request: Request, admin: dict = Depends(require_admin))
     except projects_srv.ProjectError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     scheduler_jobs.resync()
-    audit_srv.log_action("web_proyecto_crear", "ok", web_user_id=admin["id"],
+    audit_srv.log_action("app_proyecto_crear", "ok", app_user_id=admin["id"],
                          project_id=project_id, detalle=f"slug '{data.get('slug', '').strip()}'")
     return {"id": project_id}
 
@@ -133,12 +195,24 @@ async def update_project(project_id: int, request: Request, admin: dict = Depend
     except (TypeError, ValueError):
         account_id = None
     try:
+        fields = data.get("connection_fields")
+        if isinstance(fields, dict) and not (fields.get("password") or "").strip():
+            current = projects_srv.get_project(project_id, include_secret=True, owner_user_id=admin["id"])
+            if current and current.get("provider") == "postgres":
+                try:
+                    existing = postgres_provider.parse_dsn(current.get("connection_plain") or "")
+                    if existing.get("password"):
+                        fields = {**fields, "password": existing["password"]}
+                        data = {**data, "connection_fields": fields}
+                except ValueError:
+                    pass
+        connection = _connection_from_payload(data, allow_empty=True)
         projects_srv.update_project(
             project_id,
             slug=data.get("slug") or None,
             nombre=data.get("nombre") or None,
             account_id=account_id,
-            connection=data.get("connection") or None,
+            connection=connection,
             # "" explícito = convertir a PostgreSQL genérica; clave ausente = sin cambio.
             project_ref=data.get("project_ref") if "project_ref" in data else None,
             activo=as_bool(data.get("activo"), None) if "activo" in data else None,
@@ -150,7 +224,7 @@ async def update_project(project_id: int, request: Request, admin: dict = Depend
     except projects_srv.ProjectError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     scheduler_jobs.resync()
-    audit_srv.log_action("web_proyecto_editar", "ok", web_user_id=admin["id"],
+    audit_srv.log_action("app_proyecto_editar", "ok", app_user_id=admin["id"],
                          project_id=project_id)
     return {"ok": True}
 
@@ -164,7 +238,7 @@ async def delete_project(project_id: int, admin: dict = Depends(require_admin)):
     except projects_srv.ProjectError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     scheduler_jobs.resync()
-    audit_srv.log_action("web_proyecto_eliminar", "ok", web_user_id=admin["id"],
+    audit_srv.log_action("app_proyecto_eliminar", "ok", app_user_id=admin["id"],
                          project_id=project_id, detalle="eliminación lógica, historial conservado")
     return {"ok": True}
 
@@ -183,7 +257,7 @@ async def restore_project(project_id: int, request: Request, admin: dict = Depen
     except projects_srv.ProjectError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     scheduler_jobs.resync()
-    audit_srv.log_action("web_proyecto_restaurar", "ok", web_user_id=admin["id"],
+    audit_srv.log_action("app_proyecto_restaurar", "ok", app_user_id=admin["id"],
                          project_id=project_id)
     return {"ok": True}
 
