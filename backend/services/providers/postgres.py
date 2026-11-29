@@ -11,7 +11,7 @@ import os
 import shutil
 import subprocess
 import time
-from urllib.parse import parse_qs, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse, urlunparse
 
 from services.pg_errors import friendly_db_error
 from services.providers.base import ConnectionTest, ProviderCapabilities
@@ -41,6 +41,84 @@ def parse_dsn(connection: str) -> dict:
         "dbname": unquote(parsed.path.lstrip("/")) or None,
         "sslmode": query.get("sslmode", [None])[0],
     }
+
+
+def connection_info(connection: str) -> dict:
+    """Devuelve campos seguros para UI, sin contraseña."""
+    try:
+        data = parse_dsn(connection)
+    except ValueError:
+        return {}
+    return {
+        "host": data.get("host") or "",
+        "port": data.get("port") or 5432,
+        "maintenance_db": data.get("dbname") or "",
+        "username": data.get("user") or "",
+        "sslmode": data.get("sslmode") or "prefer",
+        "has_password": bool(data.get("password")),
+    }
+
+
+def build_dsn(
+    *,
+    host: str,
+    port: int | str = 5432,
+    dbname: str,
+    username: str | None = None,
+    password: str | None = None,
+    sslmode: str | None = None,
+) -> str:
+    """Construye una URI PostgreSQL desde campos tipo pgAdmin."""
+    host = (host or "").strip()
+    dbname = (dbname or "").strip().lstrip("/")
+    username = (username or "").strip() or None
+    password = password if password is not None else None
+    if not host:
+        raise ValueError("El host es obligatorio.")
+    if not dbname:
+        raise ValueError("La base de datos de mantenimiento es obligatoria.")
+    try:
+        port_num = int(port)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("El puerto debe ser un número entero.") from exc
+    if not 1 <= port_num <= 65535:
+        raise ValueError("El puerto debe estar entre 1 y 65535.")
+
+    userinfo = ""
+    if username:
+        userinfo = quote(username, safe="")
+        if password is not None and password != "":
+            userinfo += ":" + quote(password, safe="")
+        userinfo += "@"
+    elif password is not None and password != "":
+        # Password without user is unusual, but keep explicit failure.
+        raise ValueError("El usuario es obligatorio cuando se indica contraseña.")
+
+    netloc = f"{userinfo}{host}:{port_num}"
+    query = {}
+    sslmode = (sslmode or "").strip()
+    if sslmode:
+        query["sslmode"] = sslmode
+    return urlunparse(("postgresql", netloc, "/" + quote(dbname, safe=""), "", urlencode(query), ""))
+
+
+def mask_dsn(connection: str) -> str:
+    """Enmascara la contraseña dentro de una URI PostgreSQL."""
+    parsed = urlparse((connection or "").strip())
+    if parsed.scheme not in ("postgres", "postgresql"):
+        return "••••"
+    username = unquote(parsed.username) if parsed.username else ""
+    host = parsed.hostname or ""
+    port = f":{parsed.port}" if parsed.port else ""
+    dbname = unquote(parsed.path.lstrip("/")) if parsed.path else ""
+    auth = ""
+    if username:
+        auth = quote(username, safe="")
+        if parsed.password is not None:
+            auth += ":••••"
+        auth += "@"
+    query = f"?{parsed.query}" if parsed.query else ""
+    return urlunparse((parsed.scheme, f"{auth}{host}{port}", f"/{dbname}" if dbname else "", "", query, ""))
 
 
 def validate_dsn(connection: str) -> tuple[bool, str]:
