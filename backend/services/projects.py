@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, urlparse
 from apscheduler.triggers.cron import CronTrigger
 
 from core import crypto, db
+from services.providers import postgres as postgres_provider
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 PROVIDERS = ("supabase", "postgres")
@@ -161,9 +162,10 @@ def _dict(row, include_secret: bool = False) -> dict | None:
             row["backup_options"] if "backup_options" in row.keys() else None
         ),
         # Rellenado por consultas con JOIN cuando está disponible
-        "connection_masked": crypto.mask(connection_plain)
+        "connection_masked": postgres_provider.mask_dsn(connection_plain)
         if not include_secret
         else connection_plain,
+        "connection_info": postgres_provider.connection_info(connection_plain),
         "ultimo_backup": row["ultimo_backup"] if "ultimo_backup" in row.keys() else None,
         "tamaño_archivo": row["ultimo_tamano"] if "ultimo_tamano" in row.keys() else None,
     }
