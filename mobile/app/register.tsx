@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { ApiError, api } from '@/services/api';
 import { useSession } from '@/services/session';
 import AppButton from '@/components/AppButton';
+import AuthField from '@/components/AuthField';
 import { theme } from '@/theme';
 
 export default function RegisterScreen() {
@@ -44,24 +45,25 @@ export default function RegisterScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.brandMark}><Ionicons name="shield-checkmark" size={26} color={theme.colors.primary} /></View>
-        <Text style={styles.eyebrow}>TU ESPACIO PRIVADO</Text>
-        <Text style={styles.title}>Crea tu cuenta</Text>
-        <Text style={styles.subtitle}>Tus conexiones y copias se sincronizarán al iniciar sesión en tus dispositivos.</Text>
-        <View style={styles.form}>
-          <Text style={styles.label}>Usuario</Text>
-          <TextInput value={username} onChangeText={setUsername} autoCapitalize="none" autoCorrect={false} textContentType="username" placeholder="Elige un usuario" placeholderTextColor="#94a3b8" style={styles.input} accessibilityLabel="Usuario" />
-          <Text style={[styles.label, styles.secondLabel]}>Contraseña</Text>
-          <TextInput value={password} onChangeText={setPassword} secureTextEntry textContentType="newPassword" placeholder="Mínimo 12 caracteres" placeholderTextColor="#94a3b8" style={styles.input} accessibilityLabel="Contraseña" />
-          <Text style={[styles.label, styles.secondLabel]}>Confirma la contraseña</Text>
-          <TextInput value={confirmation} onChangeText={setConfirmation} secureTextEntry textContentType="newPassword" placeholder="Escríbela de nuevo" placeholderTextColor="#94a3b8" style={styles.input} accessibilityLabel="Confirmación de contraseña" />
+      <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          <View style={styles.brandMark}><Ionicons name="shield-checkmark" size={25} color={theme.colors.primary} /></View>
+          <Text style={styles.eyebrow}>CONFIGURACIÓN EN UN MOMENTO</Text>
+          <Text style={styles.title}>Crea tu cuenta</Text>
+          <Text style={styles.subtitle}>Tu espacio privado para conectar bases y mantener tus copias a mano.</Text>
+          <View style={styles.form}>
+            <AuthField label="Usuario" value={username} onChangeText={setUsername} placeholder="Elige un nombre de usuario" icon="person-outline" textContentType="username" autoCapitalize="none" />
+            <View style={styles.fieldGap} />
+            <AuthField label="Contraseña" value={password} onChangeText={setPassword} placeholder="Crea una contraseña segura" icon="lock-closed-outline" secure textContentType="newPassword" autoCapitalize="none" hint={`${Math.min(password.length, 12)} de 12 caracteres mínimos`} />
+            <View style={styles.fieldGap} />
+            <AuthField label="Repite la contraseña" value={confirmation} onChangeText={setConfirmation} placeholder="Escríbela otra vez" icon="checkmark-circle-outline" secure textContentType="newPassword" autoCapitalize="none" hint={confirmation ? password === confirmation ? 'Las contraseñas coinciden' : 'Aún no coinciden' : undefined} />
           {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <AppButton title="Crear cuenta" icon="arrow-forward" loading={loading} disabled={!username.trim() || password.length < 12 || !confirmation} onPress={() => void submit()} />
+          <View style={styles.submitButton}><AppButton title="Crear mi cuenta" icon="arrow-forward" loading={loading} disabled={!username.trim() || password.length < 12 || !confirmation || password !== confirmation} onPress={() => void submit()} /></View>
           <Pressable accessibilityRole="button" onPress={() => router.replace('/login')} style={styles.loginLink}>
-            <Text style={styles.loginText}>Ya tengo cuenta · Iniciar sesión</Text>
+            <Text style={styles.loginPrompt}>¿Ya tienes cuenta?</Text><Text style={styles.loginText}>Iniciar sesión</Text>
           </Pressable>
         </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -69,16 +71,17 @@ export default function RegisterScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
-  screen: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 28 },
-  brandMark: { width: 54, height: 54, borderRadius: 18, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 24 },
-  eyebrow: { color: theme.colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.7, marginBottom: 10 },
-  title: { color: theme.colors.text, fontSize: 30, fontWeight: '800', letterSpacing: -0.8 },
-  subtitle: { color: theme.colors.textSecondary, fontSize: 14, lineHeight: 21, marginTop: 10, maxWidth: 340 },
-  form: { marginTop: 26 },
-  label: { color: theme.colors.text, fontSize: 13, fontWeight: '700', marginBottom: 8 },
-  secondLabel: { marginTop: 16 },
-  input: { minHeight: 52, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.small, paddingHorizontal: 15, color: theme.colors.text, fontSize: 15 },
+  keyboard: { flex: 1 },
+  screen: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 25 },
+  brandMark: { width: 50, height: 50, borderRadius: 16, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
+  eyebrow: { color: theme.colors.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.1, marginBottom: 9 },
+  title: { color: theme.colors.text, fontSize: 30, lineHeight: 36, fontWeight: '800', letterSpacing: -0.6 },
+  subtitle: { color: theme.colors.textSecondary, fontSize: 14, lineHeight: 21, marginTop: 8, maxWidth: 340 },
+  form: { marginTop: 20, padding: 17, borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, ...theme.shadow.card },
+  fieldGap: { height: 14 },
+  submitButton: { marginTop: 19 },
   error: { color: theme.colors.danger, marginTop: 14, lineHeight: 20 },
-  loginLink: { minHeight: 46, alignItems: 'center', justifyContent: 'center', marginTop: 5 },
-  loginText: { color: theme.colors.primary, fontSize: 14, fontWeight: '700' },
+  loginLink: { minHeight: 46, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', marginTop: 5 },
+  loginPrompt: { color: theme.colors.textSecondary, fontSize: 13 },
+  loginText: { color: theme.colors.primary, fontSize: 13, fontWeight: '700' },
 });
