@@ -109,6 +109,42 @@ def test_dump_command_sin_opciones(db):
     assert "--no-privileges" not in args
 
 
+def test_build_dsn_y_mask_dsn():
+    dsn = postgres.build_dsn(
+        host="db.example.com",
+        port=6543,
+        dbname="app",
+        username="alice",
+        password="p@ss:word",
+        sslmode="require",
+    )
+    assert dsn.startswith("postgresql://alice:")
+    parsed = postgres.parse_dsn(dsn)
+    assert parsed["host"] == "db.example.com"
+    assert parsed["port"] == 6543
+    assert parsed["dbname"] == "app"
+    assert parsed["user"] == "alice"
+    assert parsed["password"] == "p@ss:word"
+    assert parsed["sslmode"] == "require"
+    masked = postgres.mask_dsn(dsn)
+    assert "p%40ss%3Aword" not in masked
+    assert "alice:••••@db.example.com:6543/app" in masked
+    assert "sslmode=require" in masked
+
+
+def test_connection_info_no_expone_password():
+    info = postgres.connection_info("postgresql://alice:secret@h:5432/db?sslmode=verify-full")
+    assert info == {
+        "host": "h",
+        "port": 5432,
+        "maintenance_db": "db",
+        "username": "alice",
+        "sslmode": "verify-full",
+        "has_password": True,
+    }
+    assert "secret" not in str(info)
+
+
 def test_dump_command_compatible_con_dsn_antiguo(db):
     from backup import runner
 
