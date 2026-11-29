@@ -7,6 +7,14 @@ export type Project = {
   provider: string;
   account_nombre?: string | null;
   connection_masked?: string | null;
+  connection_info?: {
+    host?: string;
+    port?: number;
+    maintenance_db?: string;
+    username?: string;
+    sslmode?: string;
+    has_password?: boolean;
+  };
   account_id?: number | null;
   project_ref?: string;
   schedule?: string | null;
@@ -44,10 +52,22 @@ export async function listProjects(request: SessionRequest, estado: 'activos' | 
   return request<Project[]>('/projects?estado=' + estado);
 }
 
-export async function testPostgresConnection(request: SessionRequest, connection: string, provider = 'postgres') {
-  return request<{ ok: boolean; detalle: string; server_version?: string; latency_ms?: number }>(
+export type PostgresConnectionFields = {
+  host: string;
+  port: string;
+  maintenance_db: string;
+  username: string;
+  password: string;
+  sslmode: string;
+};
+
+export async function testPostgresConnection(
+  request: SessionRequest,
+  data: { connection?: string; connection_fields?: PostgresConnectionFields; provider?: string; project_id?: number },
+) {
+  return request<{ ok: boolean; detalle: string; server_version?: string; latency_ms?: number; database?: string; host?: string }>(
     '/projects/test-connection',
-    { method: 'POST', body: JSON.stringify({ connection, provider }) },
+    { method: 'POST', body: JSON.stringify({ provider: 'postgres', ...data }) },
   );
 }
 
@@ -61,6 +81,7 @@ export async function updateProject(request: SessionRequest, projectId: number, 
   account_id?: number | null;
   project_ref?: string;
   connection?: string;
+  connection_fields?: PostgresConnectionFields;
   schedule: string;
   activo: boolean;
   backup_options?: { no_owner: boolean; no_privileges: boolean };
@@ -103,7 +124,8 @@ export async function importSupabaseProjects(request: SessionRequest, payload: {
 export async function createPostgresProject(request: SessionRequest, data: {
   slug?: string;
   nombre: string;
-  connection: string;
+  connection?: string;
+  connection_fields?: PostgresConnectionFields;
   schedule?: string;
   backup_options: { no_owner: boolean; no_privileges: boolean };
 }) {
