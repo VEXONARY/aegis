@@ -1,23 +1,40 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import { formatBytes, formatRelative, providerName } from '@/services/format';
-import { friendlyBackupProblem, friendlyError } from '@/services/messages';
-import { BackupJob, getBackupJob, Project, restoreProject, startBackup } from '@/services/projects';
+import { friendlyBackupProblem, friendlyConnectionProblem, friendlyError } from '@/services/messages';
+import { BackupJob, ConnectionState, getBackupJob, getProjectConnection, Project, restoreProject, startBackup } from '@/services/projects';
 import type { SessionRequest } from '@/services/session';
 import { deleteItem, getItem, setItem } from '@/services/storage';
 import { theme } from '@/theme';
 
-type Props = { project: Project; canStartBackup: boolean; request: SessionRequest; onCompleted: () => void; archived?: boolean };
+type Props = {
+  project: Project;
+  canStartBackup: boolean;
+  request: SessionRequest;
+  onCompleted: () => void;
+  archived?: boolean;
+  /** Cambia cada vez que la lista se recarga, para volver a comprobar la conexión. */
+  checkKey?: number;
+};
 const ACTIVE_JOB_KEY = (id: number) => 'backup.job.' + id;
 const REQUEST_KEY = (id: number) => 'backup.request.' + id;
 const RUNNING = ['queued', 'running'];
 
 type Status = { label: string; color: string; soft: string; icon: keyof typeof Ionicons.glyphMap };
+
+type Connection = { state: ConnectionState | 'checking'; reason?: string };
+
+const CONNECTION_LOOK: Record<Connection['state'], { label: string; color: string }> = {
+  checking: { label: 'Comprobando conexión…', color: theme.colors.textMuted },
+  conectada: { label: 'Conectada', color: theme.colors.success },
+  desconectada: { label: 'Sin conexión', color: theme.colors.danger },
+  sin_comprobar: { label: 'No pudimos comprobar la conexión', color: theme.colors.textMuted },
+};
 
 function statusFor(archived: boolean, busy: boolean, hasBackup: boolean): Status {
   if (archived) return { label: 'Archivada', color: theme.colors.textSecondary, soft: theme.colors.surfaceSoft, icon: 'archive-outline' };
@@ -26,11 +43,34 @@ function statusFor(archived: boolean, busy: boolean, hasBackup: boolean): Status
   return { label: 'Sin copias todavía', color: theme.colors.secondary, soft: theme.colors.accentSoft, icon: 'time-outline' };
 }
 
-export default function ProjectCard({ project, canStartBackup, request, onCompleted, archived = false }: Props) {
+export default function ProjectCard({ project, canStartBackup, request, onCompleted, archived = false, checkKey = 0 }: Props) {
   const { notify } = useFeedback();
   const [job, setJob] = useState<BackupJob | null>(null);
   const [starting, setStarting] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [connection, setConnection] = useState<Connection>({ state: 'checking' });
+  const [manualCheck, setManualCheck] = useState(0);
+
+  const checkConnection = useCallback(async (isActive: () => boolean) => {
+    setConnection({ state: 'checking' });
+    try {
+      const result = await getProjectConnection(request, project.id);
+      if (!isActive()) return;
+      setConnection({
+        state: result.estado,
+        reason: result.estado === 'desconectada' ? friendlyConnectionProblem(result.detalle) : undefined,
+      });
+    } catch {
+      if (isActive()) setConnection({ state: 'sin_comprobar' });
+    }
+  }, [project.id, request]);
+
+  useEffect(() => {
+    if (archived) return;
+    let active = true;
+    void checkConnection(() => active);
+    return () => { active = false; };
+  }, [archived, checkConnection, checkKey, manualCheck]);
 
   useEffect(() => {
     let active = true;
@@ -111,11 +151,14 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
         ? 'No tiene copias guardadas.'
         : 'Haz la primera para tenerla a salvo.';
 
+  const look = CONNECTION_LOOK[connection.state];
+  const connectionLabel = archived ? '' : `${look.label}. `;
+
   return (
     <View style={[styles.card, archived && styles.archived]}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${project.nombre}. ${status.label}. Ver detalles`}
+        accessibilityLabel={`${project.nombre}. ${connectionLabel}${status.label}. Ver detalles`}
         android_ripple={{ color: theme.colors.primarySoft }}
         onPress={() => router.push({ pathname: '/projects/[id]', params: { id: String(project.id) } })}
         style={({ pressed }) => [styles.head, pressed && styles.pressed]}
@@ -126,6 +169,27 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
         </View>
         <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
       </Pressable>
+
+      {!archived && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={connection.reason ? `${look.label}. ${connection.reason}` : look.label}
+          accessibilityHint="Vuelve a comprobar la conexión"
+          disabled={connection.state === 'checking'}
+          hitSlop={8}
+          onPress={() => setManualCheck((value) => value + 1)}
+          style={({ pressed }) => [styles.connection, pressed && styles.pressed]}
+        >
+          <View style={styles.connectionLine}>
+            {connection.state === 'checking'
+              ? <ActivityIndicator size="small" color={look.color} style={styles.connectionSpinner} />
+              : <View style={[styles.dot, { backgroundColor: look.color }]} />}
+            <Text style={[styles.connectionText, { color: connection.state === 'conectada' ? theme.colors.text : look.color }]}>{look.label}</Text>
+            {connection.state === 'desconectada' && <Ionicons name="refresh" size={13} color={theme.colors.textMuted} />}
+          </View>
+          {connection.reason ? <Text style={styles.connectionReason} numberOfLines={2}>{connection.reason}</Text> : null}
+        </Pressable>
+      )}
 
       <View style={styles.statusRow}>
         <View style={[styles.pill, { backgroundColor: status.soft }]}>
@@ -160,6 +224,12 @@ const styles = StyleSheet.create({
   identity: { flex: 1, marginRight: 10 },
   name: { color: theme.colors.text, fontSize: 17, fontWeight: '700' },
   meta: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 3 },
+  connection: { marginTop: 8, alignSelf: 'flex-start' },
+  connectionLine: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 20 },
+  connectionSpinner: { transform: [{ scale: 0.7 }], width: 10, height: 10 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  connectionText: { fontSize: 13, fontWeight: '600' },
+  connectionReason: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 3, marginLeft: 15 },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 14 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.pill },
   pillText: { fontSize: 12, fontWeight: '700' },

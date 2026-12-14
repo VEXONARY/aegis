@@ -67,12 +67,14 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+  const [checkKey, setCheckKey] = useState(0);
 
   const load = useCallback(async (pull = false) => {
     if (pull) setRefreshing(true);
     else setLoading(true);
     try {
       setProjects(await listProjects(request, showArchived ? 'eliminados' : 'activos'));
+      setCheckKey((value) => value + 1);
       setError('');
     } catch (cause) {
       setError(friendlyError(cause, 'No pudimos cargar tus bases.'));
@@ -146,6 +148,7 @@ export default function HomeScreen() {
                   canStartBackup={isAdmin && !showArchived}
                   request={request}
                   onCompleted={() => void load(true)}
+                  checkKey={checkKey}
                 />
               ))}
               {!projects.length && (
