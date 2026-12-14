@@ -1,7 +1,15 @@
 /** Las fechas del servidor pueden venir sin zona horaria; se interpretan como UTC. */
 export function parseServerDate(value?: string | null): Date | null {
   if (!value) return null;
-  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
+  // PostgreSQL devuelve «2026-12-14 22:01:44.95+00»: se pasa a ISO («…T…+00:00»).
+  let text = value.trim().replace(' ', 'T');
+  const zone = /([+-])(\d{2}):?(\d{2})?$/.exec(text);
+  if (zone && text.includes('T') && zone.index > text.indexOf('T')) {
+    text = text.slice(0, zone.index) + `${zone[1]}${zone[2]}:${zone[3] ?? '00'}`;
+  } else if (!/Z$/i.test(text)) {
+    text += 'Z';
+  }
+  const date = new Date(text);
   return Number.isNaN(date.valueOf()) ? null : date;
 }
 
