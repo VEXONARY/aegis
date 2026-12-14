@@ -28,7 +28,9 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
         return looksHuman(detail) ? detail : fallback;
     }
   }
-  if (error instanceof Error && looksHuman(error.message)) return error.message;
+  // Solo los Error que lanza la propia app traen un texto pensado para el usuario;
+  // TypeError, ReferenceError, etc. son fallos de programación.
+  if (error instanceof Error && error.name === 'Error' && looksHuman(error.message)) return error.message;
   return fallback;
 }
 
