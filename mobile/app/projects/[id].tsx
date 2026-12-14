@@ -1,21 +1,21 @@
-import { router, useLocalSearchParams, useFocusEffect } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { File, Paths } from 'expo-file-system';
+import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { archiveProject, BackupHistoryItem, getProjectHistory, ProjectHistory } from '@/services/projects';
-import { apiUrl } from '@/services/api';
-import { useSession } from '@/services/session';
 import AppButton from '@/components/AppButton';
+import { useFeedback } from '@/components/Feedback';
+import Notice from '@/components/Notice';
+import { apiUrl } from '@/services/api';
+import { formatBytes, formatDateTime, formatRelative, providerName } from '@/services/format';
+import { friendlyBackupProblem, friendlyError } from '@/services/messages';
+import { archiveProject, BackupHistoryItem, getProjectHistory, ProjectHistory } from '@/services/projects';
+import { describeSchedule } from '@/services/schedule';
+import { useSession } from '@/services/session';
 import { theme } from '@/theme';
-
-function formatDate(value: string) {
-  const date = new Date(value.includes('T') ? value : value.replace(' ', 'T') + 'Z');
-  return Number.isNaN(date.valueOf()) ? value : date.toLocaleString();
-}
 
 function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
   item: BackupHistoryItem;
@@ -23,47 +23,73 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
   canDownload: boolean;
   renewAccessToken: () => Promise<string>;
 }) {
+  const { notify } = useFeedback();
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const success = item.resultado === 'ok';
+  const size = formatBytes(item.tamaño_archivo);
+
   async function download() {
     setDownloading(true);
     setProgress(0);
     let file: File | undefined;
     try {
       const accessToken = await renewAccessToken();
-      const name = projectSlug + '-backup-' + item.id + '.dump';
       file = await File.downloadFileAsync(
         apiUrl('/backups/' + item.id + '/download?format=dump'),
-        new File(Paths.cache, name),
+        new File(Paths.cache, `${projectSlug}-copia-${item.id}.dump`),
         {
           headers: { Authorization: 'Bearer ' + accessToken },
           idempotent: true,
-          onProgress: ({ bytesWritten, totalBytes }) => setProgress(totalBytes > 0 ? Math.floor(bytesWritten / totalBytes * 100) : null),
+          onProgress: ({ bytesWritten, totalBytes }) => setProgress(totalBytes > 0 ? Math.floor((bytesWritten / totalBytes) * 100) : null),
         },
       );
-      if (!await Sharing.isAvailableAsync()) throw new Error('No hay una opción para compartir archivos en este dispositivo.');
+      if (!await Sharing.isAvailableAsync()) throw new Error('Este dispositivo no permite guardar o compartir archivos desde la app.');
       await Sharing.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Guardar copia de seguridad' });
     } catch (error) {
-      Alert.alert('No se pudo entregar la copia', error instanceof Error ? error.message : 'Intenta de nuevo.');
+      notify('danger', 'No pudimos descargar la copia', friendlyError(error));
     } finally {
       file?.delete();
       setDownloading(false);
       setProgress(null);
     }
   }
+
   return (
     <View style={styles.historyRow}>
-      <View style={[styles.result, success ? styles.success : styles.failure]}>
+      <View style={[styles.result, { backgroundColor: success ? theme.colors.successSoft : theme.colors.dangerSoft }]}>
         <Ionicons name={success ? 'checkmark' : 'close'} size={18} color={success ? theme.colors.success : theme.colors.danger} />
       </View>
       <View style={styles.historyInfo}>
-        <Text style={styles.historyDate}>{formatDate(item.fecha)}</Text>
-        <Text style={styles.historyDetail}>{item.detalle || (success ? 'Copia lista para guardar' : 'No se pudo completar esta copia')}</Text>
+        <Text style={styles.historyTitle}>{success ? 'Copia guardada' : 'La copia falló'}</Text>
+        <Text style={styles.historyDetail}>
+          {formatDateTime(item.fecha)}{success && size ? `, ${size}` : ''}
+        </Text>
+        {!success && <Text style={styles.historyProblem}>{friendlyBackupProblem(item.detalle)}</Text>}
       </View>
-      {canDownload && success && <Pressable disabled={downloading} onPress={() => void download()} style={styles.downloadButton}>
-        {downloading ? <Text style={styles.downloadingText}>{progress === null ? '…' : progress + '%'}</Text> : <><Ionicons name="download-outline" size={15} color={theme.colors.primary} /><Text style={styles.downloadText}>Guardar</Text></>}
-      </Pressable>}
+      {canDownload && success && (
+        <Pressable
+          disabled={downloading}
+          onPress={() => void download()}
+          accessibilityRole="button"
+          accessibilityLabel={`Descargar la copia del ${formatDateTime(item.fecha)}`}
+          style={({ pressed }) => [styles.downloadButton, pressed && styles.pressed]}
+        >
+          {downloading
+            ? <Text style={styles.downloadText}>{progress === null ? '…' : `${progress}%`}</Text>
+            : <Ionicons name="download-outline" size={20} color={theme.colors.secondary} />}
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }) {
+  return (
+    <View style={styles.infoRow}>
+      <Ionicons name={icon} size={18} color={theme.colors.textMuted} />
+      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={styles.infoValue} numberOfLines={2}>{value}</Text>
     </View>
   );
 }
@@ -71,17 +97,21 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
 export default function ProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { request, renewAccessToken, user } = useSession();
+  const { confirm, notify } = useFeedback();
+  const isAdmin = user?.rol === 'admin';
   const [data, setData] = useState<ProjectHistory | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
 
   const load = useCallback(async (pull = false) => {
     if (pull) setRefreshing(true);
     else setLoading(true);
     try {
       setData(await getProjectHistory(request, Number(id)));
-    } catch (error) {
-      Alert.alert('No se pudo cargar el historial', error instanceof Error ? error.message : 'Intenta de nuevo.');
+      setError('');
+    } catch (cause) {
+      setError(friendlyError(cause, 'No pudimos cargar esta base.'));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -90,70 +120,127 @@ export default function ProjectScreen() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  function confirmArchive() {
+  async function confirmArchive() {
     if (!data) return;
-    Alert.alert('Archivar proyecto', 'Se detendrán las copias programadas. El historial se conservará.', [
-      { text: 'Cancelar', style: 'cancel' },
-      { text: 'Archivar', style: 'destructive', onPress: () => {
-        void archiveProject(request, Number(id)).then(() => router.replace('/(tabs)')).catch((error) => {
-          Alert.alert('No se pudo archivar', error instanceof Error ? error.message : 'Intenta de nuevo.');
-        });
-      } },
-    ]);
+    const ok = await confirm({
+      title: `¿Archivar ${data.project.nombre}?`,
+      message: 'Dejará de hacer copias automáticas y saldrá de tu lista. Las copias que ya tienes se conservan y puedes volver a activarla cuando quieras.',
+      confirmLabel: 'Archivar',
+      destructive: true,
+      icon: 'archive-outline',
+    });
+    if (!ok) return;
+    try {
+      await archiveProject(request, Number(id));
+      notify('success', 'Base archivada', 'La encontrarás en «Archivadas» en tu inicio.');
+      router.replace('/(tabs)');
+    } catch (cause) {
+      notify('danger', 'No pudimos archivarla', friendlyError(cause));
+    }
   }
 
+  if (loading) return <View style={styles.loader}><ActivityIndicator color={theme.colors.secondary} /></View>;
+
+  const project = data?.project;
+  const successful = data?.rows.filter((row) => row.resultado === 'ok') ?? [];
+  const lastSuccess = successful[0]?.fecha;
+  const location = project?.connection_info?.host
+    ? `${project.connection_info.maintenance_db || ''}${project.connection_info.maintenance_db ? ' en ' : ''}${project.connection_info.host}`
+    : project?.provider === 'supabase' ? 'Administrada por Supabase' : '';
+
   return (
-    <SafeAreaView style={styles.safe}>
-      {loading ? <ActivityIndicator style={styles.loading} color="#2563eb" /> : <ScrollView refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />} contentContainerStyle={styles.content}>
-        {data && <>
-          <View style={styles.projectCard}>
-            <View style={styles.provider}><Ionicons name={data.project.provider === 'supabase' ? 'cloud-outline' : 'server-outline'} size={15} color={theme.colors.white} /><Text style={styles.kicker}>{data.project.provider === 'supabase' ? 'SUPABASE' : 'POSTGRESQL'}</Text></View>
-            <Text style={styles.title}>{data.project.nombre}</Text>
-            {!!data.project.connection_info?.host && <Text style={styles.connection}>{data.project.connection_info.host}{data.project.connection_info.maintenance_db ? ` · ${data.project.connection_info.maintenance_db}` : ''}</Text>}
-            {user?.rol === 'admin' && <View style={styles.projectActions}>
-              <AppButton title="Editar conexión" icon="create-outline" variant="secondary" onPress={() => router.push({ pathname: '/projects/[id]/edit', params: { id: String(data.project.id) } })} />
-              <Pressable accessibilityRole="button" onPress={confirmArchive} style={styles.archiveButton}><Ionicons name="archive-outline" size={17} color={theme.colors.white} /><Text style={styles.archiveText}>Archivar</Text></Pressable>
-            </View>}
-          </View>
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Tus copias</Text>
-            {!data.rows.length ? <View style={styles.empty}><Text style={styles.emptyTitle}>Todavía no hay copias</Text><Text style={styles.emptyText}>Cuando crees una copia, podrás verla y guardarla aquí.</Text></View> :
-              data.rows.map((item) => <HistoryRow item={item} projectSlug={data.project.slug} canDownload={user?.rol === 'admin'} renewAccessToken={renewAccessToken} key={item.id} />)}
-          </View>
-        </>}
-        <Pressable style={styles.refreshButton} onPress={() => void load(true)}><Ionicons name="refresh-outline" size={17} color={theme.colors.primary} /><Text style={styles.refreshText}>Actualizar</Text></Pressable>
-      </ScrollView>}
+    <SafeAreaView style={styles.safe} edges={['bottom', 'left', 'right']}>
+      <Stack.Screen options={{ title: project?.nombre ?? '' }} />
+      <ScrollView
+        contentContainerStyle={styles.content}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={theme.colors.secondary} colors={[theme.colors.primary]} progressBackgroundColor={theme.colors.surface} />}
+      >
+        <View style={styles.column}>
+          {error ? (
+            <Notice tone="danger" title="No pudimos cargar esta base" message={error}>
+              <View style={styles.retry}><AppButton title="Reintentar" icon="refresh" variant="secondary" size="compact" onPress={() => void load()} /></View>
+            </Notice>
+          ) : project && data && (
+            <>
+              <View style={styles.header}>
+                <Text style={styles.provider}>{providerName(project.provider)}</Text>
+                <Text style={styles.title}>{project.nombre}</Text>
+                <View style={[styles.pill, { backgroundColor: lastSuccess ? theme.colors.successSoft : theme.colors.accentSoft }]}>
+                  <Ionicons name={lastSuccess ? 'shield-checkmark' : 'time-outline'} size={14} color={lastSuccess ? theme.colors.success : theme.colors.secondary} />
+                  <Text style={[styles.pillText, { color: lastSuccess ? theme.colors.success : theme.colors.secondary }]}>
+                    {lastSuccess ? `Última copia ${formatRelative(lastSuccess)}` : 'Todavía sin copias'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.infoCard}>
+                {!!location && <InfoRow icon="server-outline" label="Ubicación" value={location} />}
+                <InfoRow icon="calendar-outline" label="Copias automáticas" value={project.activo ? describeSchedule(project.schedule) : 'En pausa'} />
+                <InfoRow icon="albums-outline" label="Copias guardadas" value={String(successful.length)} />
+              </View>
+
+              {isAdmin && (
+                <View style={styles.actions}>
+                  <View style={styles.action}>
+                    <AppButton title="Ajustes" icon="settings-outline" variant="secondary" size="compact" onPress={() => router.push({ pathname: '/projects/[id]/edit', params: { id: String(project.id) } })} />
+                  </View>
+                  <View style={styles.action}>
+                    <AppButton title="Archivar" icon="archive-outline" variant="quiet" size="compact" onPress={() => void confirmArchive()} />
+                  </View>
+                </View>
+              )}
+
+              <Text style={styles.sectionTitle}>Historial de copias</Text>
+              {!data.rows.length ? (
+                <View style={styles.empty}>
+                  <Ionicons name="time-outline" size={26} color={theme.colors.textMuted} />
+                  <Text style={styles.emptyTitle}>Todavía no hay copias</Text>
+                  <Text style={styles.emptyText}>Cuando se guarde la primera, aparecerá aquí y podrás descargarla.</Text>
+                </View>
+              ) : (
+                <View style={styles.history}>
+                  {data.rows.map((item) => (
+                    <HistoryRow item={item} projectSlug={data.project.slug} canDownload={isAdmin} renewAccessToken={renewAccessToken} key={item.id} />
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
-  content: { padding: theme.spacing.lg, paddingBottom: 38 },
-  loading: { flex: 1 },
-  projectCard: { backgroundColor: theme.colors.primaryDark, borderRadius: theme.radius.large, padding: 21, ...theme.shadow.card },
-  provider: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  kicker: { color: '#CDE8E5', fontSize: 11, letterSpacing: 1, fontWeight: '700' },
-  title: { color: theme.colors.white, fontSize: 25, lineHeight: 31, fontWeight: '800', marginTop: 10 },
-  connection: { color: '#D1E9E6', fontSize: 13, marginTop: 7 },
-  projectActions: { gap: 9, marginTop: 18 },
-  archiveButton: { minHeight: 48, flexDirection: 'row', gap: 8, paddingHorizontal: 14, borderRadius: theme.radius.medium, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  archiveText: { color: theme.colors.white, fontWeight: '700', fontSize: 14 },
-  section: { marginTop: 28 },
-  sectionTitle: { color: theme.colors.text, fontSize: 20, fontWeight: '700', marginBottom: 12 },
-  historyRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 12, marginBottom: 9, backgroundColor: theme.colors.surface, borderRadius: theme.radius.medium, borderWidth: 1, borderColor: theme.colors.border },
-  result: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  success: { backgroundColor: theme.colors.successSoft },
-  failure: { backgroundColor: theme.colors.dangerSoft },
-  historyInfo: { flex: 1, marginLeft: 11 },
-  historyDate: { color: theme.colors.text, fontSize: 13, fontWeight: '700' },
-  historyDetail: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 4 },
-  downloadButton: { minHeight: 44, minWidth: 76, flexDirection: 'row', gap: 4, borderRadius: 12, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 9, marginLeft: 8 },
-  downloadText: { color: theme.colors.primaryDark, fontSize: 12, fontWeight: '700' },
-  downloadingText: { color: theme.colors.primaryDark, fontSize: 11, fontWeight: '700' },
-  empty: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.medium, padding: 18, borderWidth: 1, borderColor: theme.colors.border },
-  emptyTitle: { color: theme.colors.text, fontWeight: '700' },
-  emptyText: { color: theme.colors.textSecondary, lineHeight: 20, marginTop: 6, fontSize: 13 },
-  refreshButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, padding: 10 },
-  refreshText: { color: theme.colors.primary, fontWeight: '700' },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },
+  content: { padding: 20, paddingTop: 6, paddingBottom: 40 },
+  column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  retry: { marginTop: 12, alignSelf: 'flex-start' },
+  header: { marginBottom: 18 },
+  provider: { color: theme.colors.secondary, fontSize: 13, fontWeight: '600' },
+  title: { color: theme.colors.text, ...theme.type.display, marginTop: 4 },
+  pill: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 6, borderRadius: theme.radius.pill, marginTop: 12 },
+  pillText: { fontSize: 13, fontWeight: '600' },
+  infoCard: { borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, paddingHorizontal: 16, paddingVertical: 6 },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },
+  infoLabel: { color: theme.colors.textSecondary, fontSize: 14 },
+  infoValue: { flex: 1, color: theme.colors.text, fontSize: 14, fontWeight: '600', textAlign: 'right' },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
+  action: { flex: 1 },
+  sectionTitle: { color: theme.colors.text, ...theme.type.heading, fontSize: 19, marginTop: 30, marginBottom: 12 },
+  history: { borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, overflow: 'hidden' },
+  historyRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  result: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  historyInfo: { flex: 1 },
+  historyTitle: { color: theme.colors.text, fontSize: 15, fontWeight: '600' },
+  historyDetail: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 2 },
+  historyProblem: { color: theme.colors.danger, fontSize: 13, lineHeight: 18, marginTop: 4 },
+  downloadButton: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primarySoft },
+  downloadText: { color: theme.colors.secondary, fontSize: 12, fontWeight: '700' },
+  pressed: { opacity: 0.75 },
+  empty: { alignItems: 'center', padding: 28, borderRadius: theme.radius.large, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.borderStrong },
+  emptyTitle: { color: theme.colors.text, ...theme.type.heading, marginTop: 10 },
+  emptyText: { color: theme.colors.textSecondary, ...theme.type.small, textAlign: 'center', marginTop: 4 },
 });
