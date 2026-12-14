@@ -7,7 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import Notice from '@/components/Notice';
-import { backupFileName, downloadBackup } from '@/services/downloads';
+import { ApiError } from '@/services/api';
+import { BackupFormat, backupFileName, downloadBackup } from '@/services/downloads';
 import { formatBytes, formatDateTime, formatRelative, providerName } from '@/services/format';
 import { friendlyBackupProblem, friendlyError } from '@/services/messages';
 import { archiveProject, BackupHistoryItem, getProjectHistory, ProjectHistory } from '@/services/projects';
@@ -21,25 +22,53 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
   canDownload: boolean;
   renewAccessToken: () => Promise<string>;
 }) {
-  const { notify } = useFeedback();
+  const { notify, choose } = useFeedback();
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const success = item.resultado === 'ok';
   const size = formatBytes(item.tamaño_archivo);
 
   async function download() {
+    const format = await choose<BackupFormat>({
+      title: '¿En qué formato la quieres?',
+      message: 'Las dos tienen los mismos datos de la copia.',
+      icon: 'download-outline',
+      options: [
+        {
+          value: 'dump',
+          label: 'Copia para restaurar (.dump)',
+          description: 'La opción recomendada para recuperar tu base más adelante.',
+          icon: 'archive-outline',
+        },
+        {
+          value: 'sql',
+          label: 'Archivo de texto (.sql)',
+          description: 'Se puede abrir y leer, o ejecutar en otra base PostgreSQL.',
+          icon: 'document-text-outline',
+        },
+      ],
+    });
+    if (!format) return;
     setDownloading(true);
     setProgress(0);
     try {
       const accessToken = await renewAccessToken();
       await downloadBackup({
         backupId: item.id,
-        fileName: backupFileName(projectSlug, item.fecha, item.id),
+        format,
+        fileName: backupFileName(projectSlug, item.fecha, item.id, format),
         accessToken,
         onProgress: setProgress,
       });
     } catch (error) {
-      notify('danger', 'No pudimos descargar la copia', friendlyError(error));
+      const missingFormat = error instanceof ApiError && error.status === 404;
+      notify(
+        'danger',
+        'No pudimos descargar la copia',
+        missingFormat
+          ? `Esta copia no está disponible como .${format}. Prueba con el otro formato.`
+          : friendlyError(error),
+      );
     } finally {
       setDownloading(false);
       setProgress(null);

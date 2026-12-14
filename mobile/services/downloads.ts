@@ -5,8 +5,12 @@ import { Platform } from 'react-native';
 import { ApiError, apiUrl } from '@/services/api';
 import { parseServerDate } from '@/services/format';
 
+/** dump: copia completa para restaurar; sql: script de texto legible. */
+export type BackupFormat = 'dump' | 'sql';
+
 type DownloadOptions = {
   backupId: number;
+  format: BackupFormat;
   fileName: string;
   accessToken: string;
   /** Porcentaje 0–100, o null cuando el servidor no informa el tamaño. */
@@ -14,12 +18,12 @@ type DownloadOptions = {
 };
 
 /** «ventas-copia-2026-12-14-1831.dump»: legible y sin caracteres raros. */
-export function backupFileName(projectSlug: string, fecha: string | null | undefined, backupId: number) {
+export function backupFileName(projectSlug: string, fecha: string | null | undefined, backupId: number, format: BackupFormat) {
   const date = parseServerDate(fecha);
-  if (!date) return `${projectSlug}-copia-${backupId}.dump`;
+  if (!date) return `${projectSlug}-copia-${backupId}.${format}`;
   const pad = (value: number) => String(value).padStart(2, '0');
   const stamp = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}-${pad(date.getHours())}${pad(date.getMinutes())}`;
-  return `${projectSlug}-copia-${stamp}.dump`;
+  return `${projectSlug}-copia-${stamp}.${format}`;
 }
 
 /**
@@ -31,10 +35,14 @@ export async function downloadBackup(options: DownloadOptions) {
   return downloadOnDevice(options);
 }
 
-async function downloadInBrowser({ backupId, fileName, accessToken, onProgress }: DownloadOptions) {
+function downloadUrl(backupId: number, format: BackupFormat) {
+  return apiUrl('/backups/' + backupId + '/download?format=' + format);
+}
+
+async function downloadInBrowser({ backupId, format, fileName, accessToken, onProgress }: DownloadOptions) {
   let response: Response;
   try {
-    response = await fetch(apiUrl('/backups/' + backupId + '/download?format=dump'), {
+    response = await fetch(downloadUrl(backupId, format), {
       headers: { Authorization: 'Bearer ' + accessToken },
     });
   } catch {
@@ -61,7 +69,8 @@ async function downloadInBrowser({ backupId, fileName, accessToken, onProgress }
     chunks.push(await response.blob());
   }
 
-  const url = URL.createObjectURL(new Blob(chunks, { type: 'application/octet-stream' }));
+  const mimeType = format === 'sql' ? 'application/sql' : 'application/octet-stream';
+  const url = URL.createObjectURL(new Blob(chunks, { type: mimeType }));
   try {
     const link = document.createElement('a');
     link.href = url;
@@ -75,11 +84,11 @@ async function downloadInBrowser({ backupId, fileName, accessToken, onProgress }
   }
 }
 
-async function downloadOnDevice({ backupId, fileName, accessToken, onProgress }: DownloadOptions) {
+async function downloadOnDevice({ backupId, format, fileName, accessToken, onProgress }: DownloadOptions) {
   let file: File | undefined;
   try {
     file = await File.downloadFileAsync(
-      apiUrl('/backups/' + backupId + '/download?format=dump'),
+      downloadUrl(backupId, format),
       new File(Paths.cache, fileName),
       {
         headers: { Authorization: 'Bearer ' + accessToken },
@@ -88,7 +97,10 @@ async function downloadOnDevice({ backupId, fileName, accessToken, onProgress }:
       },
     );
     if (!await Sharing.isAvailableAsync()) throw new Error('Este dispositivo no permite guardar o compartir archivos desde la app.');
-    await Sharing.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Guardar copia de seguridad' });
+    await Sharing.shareAsync(file.uri, {
+      mimeType: format === 'sql' ? 'application/sql' : 'application/octet-stream',
+      dialogTitle: 'Guardar copia de seguridad',
+    });
   } finally {
     file?.delete();
   }
