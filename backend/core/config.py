@@ -7,6 +7,8 @@ hardcodeadas en el código.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 from pathlib import Path
 
@@ -24,9 +26,9 @@ class Settings:
 
         self.package_dir = PROJECT_ROOT
 
-        self.encryption_key: str = self._required("ENCRYPTION_KEY")
+        self.encryption_key: str = self._fernet_key("ENCRYPTION_KEY")
 
-        self.backup_encryption_key: str = self._required("BACKUP_ENCRYPTION_KEY")
+        self.backup_encryption_key: str = self._fernet_key("BACKUP_ENCRYPTION_KEY")
 
         self.api_docs_enabled: bool = os.getenv("API_DOCS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
 
@@ -97,6 +99,22 @@ class Settings:
             raise RuntimeError(
                 f"Falta la variable de entorno obligatoria {name!r}. "
                 "Revisa el archivo .env (usa .env.example como plantilla)."
+            )
+        return value
+
+    @classmethod
+    def _fernet_key(cls, name: str) -> str:
+        """Exige una clave Fernet válida al arrancar en lugar de fallar al cifrar."""
+        value = cls._required(name)
+        try:
+            valid = len(base64.urlsafe_b64decode(value.encode("ascii"))) == 32
+        except (binascii.Error, UnicodeEncodeError, ValueError):
+            valid = False
+        if not valid:
+            raise RuntimeError(
+                f"La variable {name!r} no es una clave Fernet válida (32 bytes en base64 url-safe). "
+                "Genera una con: python -c \"from cryptography.fernet import Fernet; "
+                "print(Fernet.generate_key().decode())\""
             )
         return value
 

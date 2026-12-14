@@ -11,8 +11,9 @@ os.environ.setdefault(
     "DATABASE_URL",
     os.environ.get("TEST_DATABASE_URL", "postgresql://unused:unused@127.0.0.1/unused"),
 )
-os.environ.setdefault("ENCRYPTION_KEY", "P0plo0y-XXXXXXXX_TBtQIB0zXJmn1DZBgprYJmGMw=")
-os.environ.setdefault("BACKUP_ENCRYPTION_KEY", "aZXt3kxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx=")
+# Claves Fernet válidas solo para pruebas; la configuración rechaza claves mal formadas.
+os.environ.setdefault("ENCRYPTION_KEY", "9oC_BVRVJCDj5A8qLVBo1Js8eKufqyhJILJ45WTPh80=")
+os.environ.setdefault("BACKUP_ENCRYPTION_KEY", "W65nHbHG_ehE6i-N-ZO2yQzeMWSO-b-ECCblA_T5F-0=")
 os.environ.setdefault("SESSION_SECRET", "test-session-secret")
 
 import pytest  # noqa: E402
