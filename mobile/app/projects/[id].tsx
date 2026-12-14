@@ -1,7 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { File, Paths } from 'expo-file-system';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import Notice from '@/components/Notice';
-import { apiUrl } from '@/services/api';
+import { backupFileName, downloadBackup } from '@/services/downloads';
 import { formatBytes, formatDateTime, formatRelative, providerName } from '@/services/format';
 import { friendlyBackupProblem, friendlyError } from '@/services/messages';
 import { archiveProject, BackupHistoryItem, getProjectHistory, ProjectHistory } from '@/services/projects';
@@ -32,24 +30,17 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
   async function download() {
     setDownloading(true);
     setProgress(0);
-    let file: File | undefined;
     try {
       const accessToken = await renewAccessToken();
-      file = await File.downloadFileAsync(
-        apiUrl('/backups/' + item.id + '/download?format=dump'),
-        new File(Paths.cache, `${projectSlug}-copia-${item.id}.dump`),
-        {
-          headers: { Authorization: 'Bearer ' + accessToken },
-          idempotent: true,
-          onProgress: ({ bytesWritten, totalBytes }) => setProgress(totalBytes > 0 ? Math.floor((bytesWritten / totalBytes) * 100) : null),
-        },
-      );
-      if (!await Sharing.isAvailableAsync()) throw new Error('Este dispositivo no permite guardar o compartir archivos desde la app.');
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Guardar copia de seguridad' });
+      await downloadBackup({
+        backupId: item.id,
+        fileName: backupFileName(projectSlug, item.fecha, item.id),
+        accessToken,
+        onProgress: setProgress,
+      });
     } catch (error) {
       notify('danger', 'No pudimos descargar la copia', friendlyError(error));
     } finally {
-      file?.delete();
       setDownloading(false);
       setProgress(null);
     }
