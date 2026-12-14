@@ -45,7 +45,7 @@ export default function NewProjectScreen() {
     setResult(null);
     try {
       const response = await testPostgresConnection(request, { connection_fields: connection });
-      setResult(response.ok ? { ok: true, latency: response.latency_ms, version: response.server_version } : { ok: false, detail: response.detalle });
+      setResult(response.ok ? { ok: true, latency: response.latency_ms, version: response.server_version, detail: response.detalle } : { ok: false, detail: response.detalle });
     } catch (error) {
       setResult({ ok: false, message: friendlyError(error) });
     } finally {
