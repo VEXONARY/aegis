@@ -29,11 +29,12 @@ type Status = { label: string; color: string; soft: string; icon: keyof typeof I
 
 type Connection = { state: ConnectionState | 'checking'; reason?: string };
 
-const CONNECTION_LOOK: Record<Connection['state'], { label: string; color: string }> = {
-  checking: { label: 'Comprobando conexión…', color: theme.colors.textMuted },
-  conectada: { label: 'Conectada', color: theme.colors.success },
-  desconectada: { label: 'Sin conexión', color: theme.colors.danger },
-  sin_comprobar: { label: 'No pudimos comprobar la conexión', color: theme.colors.textMuted },
+// short: lo que cabe en la esquina de la tarjeta; label: lo que lee el lector de pantalla.
+const CONNECTION_LOOK: Record<Connection['state'], { short: string; label: string; color: string; soft: string }> = {
+  checking: { short: 'Comprobando', label: 'Comprobando la conexión', color: theme.colors.textMuted, soft: theme.colors.surfaceSoft },
+  conectada: { short: 'Conectada', label: 'Conectada', color: theme.colors.success, soft: theme.colors.successSoft },
+  desconectada: { short: 'Sin conexión', label: 'Sin conexión', color: theme.colors.danger, soft: theme.colors.dangerSoft },
+  sin_comprobar: { short: 'Sin comprobar', label: 'No pudimos comprobar la conexión', color: theme.colors.textMuted, soft: theme.colors.surfaceSoft },
 };
 
 function statusFor(archived: boolean, busy: boolean, hasBackup: boolean): Status {
@@ -152,44 +153,45 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
         : 'Haz la primera para tenerla a salvo.';
 
   const look = CONNECTION_LOOK[connection.state];
+  const openDetail = () => router.push({ pathname: '/projects/[id]', params: { id: String(project.id) } });
   const connectionLabel = archived ? '' : `${look.label}. `;
 
   return (
     <View style={[styles.card, archived && styles.archived]}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${project.nombre}. ${connectionLabel}${status.label}. Ver detalles`}
-        android_ripple={{ color: theme.colors.primarySoft }}
-        onPress={() => router.push({ pathname: '/projects/[id]', params: { id: String(project.id) } })}
-        style={({ pressed }) => [styles.head, pressed && styles.pressed]}
-      >
-        <View style={styles.identity}>
-          <Text style={styles.name} numberOfLines={1}>{project.nombre}</Text>
-          <Text style={styles.meta} numberOfLines={1}>{providerName(project.provider)}{project.account_nombre ? ` en ${project.account_nombre}` : ''}</Text>
-        </View>
-        <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
-      </Pressable>
-
-      {!archived && (
+      <View style={styles.head}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={connection.reason ? `${look.label}. ${connection.reason}` : look.label}
-          accessibilityHint="Vuelve a comprobar la conexión"
-          disabled={connection.state === 'checking'}
-          hitSlop={8}
-          onPress={() => setManualCheck((value) => value + 1)}
-          style={({ pressed }) => [styles.connection, pressed && styles.pressed]}
+          accessibilityLabel={`${project.nombre}. ${connectionLabel}${status.label}. Ver detalles`}
+          onPress={openDetail}
+          style={({ pressed }) => [styles.identity, pressed && styles.pressed]}
         >
-          <View style={styles.connectionLine}>
+          <Text style={styles.name} numberOfLines={2}>{project.nombre}</Text>
+          <Text style={styles.meta} numberOfLines={1}>{providerName(project.provider)}{project.account_nombre ? ` en ${project.account_nombre}` : ''}</Text>
+        </Pressable>
+
+        {!archived && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={connection.reason ? `${look.label}. ${connection.reason}` : look.label}
+            accessibilityHint="Vuelve a comprobar la conexión"
+            disabled={connection.state === 'checking'}
+            hitSlop={8}
+            onPress={() => setManualCheck((value) => value + 1)}
+            style={({ pressed }) => [styles.connection, { backgroundColor: look.soft }, pressed && styles.pressed]}
+          >
             {connection.state === 'checking'
               ? <ActivityIndicator size="small" color={look.color} style={styles.connectionSpinner} />
               : <View style={[styles.dot, { backgroundColor: look.color }]} />}
-            <Text style={[styles.connectionText, { color: connection.state === 'conectada' ? theme.colors.text : look.color }]}>{look.label}</Text>
-            {connection.state === 'desconectada' && <Ionicons name="refresh" size={13} color={theme.colors.textMuted} />}
-          </View>
-          {connection.reason ? <Text style={styles.connectionReason} numberOfLines={2}>{connection.reason}</Text> : null}
+            <Text style={[styles.connectionText, { color: look.color }]}>{look.short}</Text>
+          </Pressable>
+        )}
+
+        <Pressable accessibilityElementsHidden importantForAccessibility="no" onPress={openDetail} hitSlop={8} style={styles.chevron}>
+          <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
         </Pressable>
-      )}
+      </View>
+
+      {connection.reason && !archived ? <Text style={styles.connectionReason} numberOfLines={2}>{connection.reason}</Text> : null}
 
       <View style={styles.statusRow}>
         <View style={[styles.pill, { backgroundColor: status.soft }]}>
@@ -219,17 +221,17 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
 const styles = StyleSheet.create({
   card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.large, padding: 16, marginBottom: 12, borderWidth: 1, borderColor: theme.colors.border },
   archived: { opacity: 0.85 },
-  head: { minHeight: 48, flexDirection: 'row', alignItems: 'center' },
+  head: { minHeight: 48, flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   pressed: { opacity: 0.8 },
-  identity: { flex: 1, marginRight: 10 },
+  identity: { flex: 1 },
   name: { color: theme.colors.text, fontSize: 17, fontWeight: '700' },
   meta: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 3 },
-  connection: { marginTop: 8, alignSelf: 'flex-start' },
-  connectionLine: { flexDirection: 'row', alignItems: 'center', gap: 7, minHeight: 20 },
-  connectionSpinner: { transform: [{ scale: 0.7 }], width: 10, height: 10 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  connectionText: { fontSize: 13, fontWeight: '600' },
-  connectionReason: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 3, marginLeft: 15 },
+  connection: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: theme.radius.pill, marginTop: 1 },
+  connectionSpinner: { transform: [{ scale: 0.6 }], width: 10, height: 10 },
+  dot: { width: 7, height: 7, borderRadius: 4 },
+  connectionText: { fontSize: 12, fontWeight: '700' },
+  chevron: { paddingTop: 2 },
+  connectionReason: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 8 },
   statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12, marginBottom: 14 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, borderRadius: theme.radius.pill },
   pillText: { fontSize: 12, fontWeight: '700' },
