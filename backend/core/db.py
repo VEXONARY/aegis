@@ -54,7 +54,9 @@ class _PostgresConnection:
         return self._conn.execute(self._sql(sql), tuple(params))
 
     def executemany(self, sql: str, seq_of_params: Iterable[Iterable[Any]]):
-        return self._conn.executemany(self._sql(sql), seq_of_params)
+        # En psycopg 3, executemany vive en el cursor, no en la conexión.
+        with self._conn.cursor() as cursor:
+            cursor.executemany(self._sql(sql), [tuple(params) for params in seq_of_params])
 
 
 # Abrir una conexión TLS contra Supabase cuesta ~1 s; reutilizarlas evita
