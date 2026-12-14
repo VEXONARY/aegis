@@ -107,7 +107,9 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
     ? 'Esto puede tardar unos minutos.'
     : hasBackup
       ? `Última copia ${formatRelative(project.ultimo_backup)}${size ? `, ${size}` : ''}`
-      : 'Haz la primera para tenerla a salvo.';
+      : archived
+        ? 'No tiene copias guardadas.'
+        : 'Haz la primera para tenerla a salvo.';
 
   return (
     <View style={[styles.card, archived && styles.archived]}>
