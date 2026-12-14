@@ -51,6 +51,8 @@ class Settings:
         self.database_url: str = self._required("DATABASE_URL")
         if not self.database_url.startswith(("postgres://", "postgresql://")):
             raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
+        # Conexiones simultáneas máximas a la base de la app (el pooler de Supabase limita clientes).
+        self.db_pool_max_size: int = max(1, self._int_env("DB_POOL_MAX_SIZE", 5))
         self.backup_dir: Path = Path(os.getenv("BACKUP_DIR", str(PROJECT_ROOT / "data" / "backups")))
 
         self.backup_keep_count: int = self._int_env("BACKUP_KEEP_COUNT", 10)

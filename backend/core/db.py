@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import atexit
 import re
+import threading
 from pathlib import Path
 from typing import Any, Iterable
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from core.config import settings
 
@@ -18,17 +21,28 @@ APP_SEARCH_PATH = "identity, integrations, app, backups, audit, public"
 
 
 class _PostgresConnection:
-    """Adaptador de consultas de PostgreSQL para los servicios existentes."""
+    """Adaptador de consultas de PostgreSQL para los servicios existentes.
 
-    def __init__(self, conn):
-        self._conn = conn
+    Al entrar toma una conexión del pool; al salir confirma la transacción
+    (o la deshace si hubo error) y la devuelve al pool sin cerrarla.
+    """
+
+    def __init__(self, pool: ConnectionPool):
+        self._pool = pool
+        self._context = None
+        self._conn = None
 
     def __enter__(self):
-        self._conn.__enter__()
+        self._context = self._pool.connection()
+        self._conn = self._context.__enter__()
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        return self._conn.__exit__(exc_type, exc, tb)
+        try:
+            return self._context.__exit__(exc_type, exc, tb)
+        finally:
+            self._context = None
+            self._conn = None
 
     @staticmethod
     def _sql(sql: str) -> str:
@@ -43,20 +57,70 @@ class _PostgresConnection:
         return self._conn.executemany(self._sql(sql), seq_of_params)
 
 
-def connect():
+# Abrir una conexión TLS contra Supabase cuesta ~1 s; reutilizarlas evita
+# pagar ese coste en cada consulta (antes, ~3 por petición HTTP).
+_pool: ConnectionPool | None = None
+_pool_url: str | None = None
+_pool_lock = threading.Lock()
+
+
+def _configure(conn) -> None:
+    conn.execute("SET search_path TO " + APP_SEARCH_PATH)
+    conn.commit()
+
+
+def _get_pool() -> ConnectionPool:
+    global _pool, _pool_url
     cfg = settings()
-    # TLS is required by default. This lets isolated local/CI PostgreSQL
-    # services explicitly select sslmode=disable in their disposable URL.
-    sslmode = conninfo_to_dict(cfg.database_url).get("sslmode", "require")
-    raw = psycopg.connect(
-        cfg.database_url,
-        sslmode=sslmode,
-        connect_timeout=10,
-        row_factory=dict_row,
-        prepare_threshold=None,
-    )
-    raw.execute("SET search_path TO " + APP_SEARCH_PATH)
-    return _PostgresConnection(raw)
+    if _pool is not None and _pool_url == cfg.database_url:
+        return _pool
+    with _pool_lock:
+        if _pool is not None and _pool_url == cfg.database_url:
+            return _pool
+        if _pool is not None:
+            _pool.close()
+        # TLS is required by default. This lets isolated local/CI PostgreSQL
+        # services explicitly select sslmode=disable in their disposable URL.
+        sslmode = conninfo_to_dict(cfg.database_url).get("sslmode", "require")
+        _pool = ConnectionPool(
+            cfg.database_url,
+            min_size=1,
+            max_size=cfg.db_pool_max_size,
+            max_idle=300,
+            timeout=30,
+            # Comprueba cada conexión antes de prestarla: el pooler puede cortar las inactivas.
+            check=ConnectionPool.check_connection,
+            configure=_configure,
+            kwargs={
+                "sslmode": sslmode,
+                "connect_timeout": 10,
+                "row_factory": dict_row,
+                "prepare_threshold": None,
+            },
+            name="aegis",
+            open=True,
+        )
+        _pool_url = cfg.database_url
+        return _pool
+
+
+def close_pool() -> None:
+    """Cierra las conexiones del pool (al apagar el servicio)."""
+    global _pool, _pool_url
+    with _pool_lock:
+        if _pool is not None:
+            _pool.close()
+        _pool = None
+        _pool_url = None
+
+
+# Sin esto, scripts y pruebas terminan con PythonFinalizationError al no
+# poder unir los hilos del pool durante el apagado del intérprete.
+atexit.register(close_pool)
+
+
+def connect():
+    return _PostgresConnection(_get_pool())
 
 
 def init_db() -> None:

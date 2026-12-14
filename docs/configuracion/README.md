@@ -13,6 +13,7 @@ Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo so
 | Variable | Uso |
 |---|---|
 | `DATABASE_URL` | URI obligatoria de PostgreSQL. |
+| `DB_POOL_MAX_SIZE` | Conexiones simultáneas máximas que el backend mantiene abiertas y reutiliza (por defecto 5). Ajústalo al límite de clientes del pooler. |
 | `BACKUP_DIR` | Directorio de archivos de backup cifrados. |
 | `BACKUP_KEEP_COUNT` | Cantidad local máxima por proyecto. |
 | `BACKUP_TIMEOUT_SECONDS` | Tiempo límite de `pg_dump`. |
