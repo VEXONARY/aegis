@@ -20,6 +20,9 @@ from core.config import settings
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
+# Segundos máximos para comprobar una base desde la lista (más corto que la prueba manual).
+CONNECTION_STATUS_TIMEOUT = 8
+
 
 @router.post("/{project_id}/backup-jobs", status_code=202)
 async def enqueue_backup(project_id: int, request: Request, admin: dict = Depends(require_admin)):
@@ -185,6 +188,28 @@ async def get_project(project_id: int, user: dict = Depends(get_current_user)):
     if not project["activo"] and user.get("rol") != "admin":
         raise HTTPException(status_code=404, detail="Proyecto no encontrado.")
     return project
+
+
+@router.get("/{project_id}/connection")
+async def project_connection(project_id: int, user: dict = Depends(get_current_user)):
+    """Comprueba si Aegis puede conectarse ahora mismo a una base guardada."""
+    project = projects_srv.get_project(project_id, include_secret=True, owner_user_id=user["id"])
+    if project is None or (not project["activo"] and user.get("rol") != "admin"):
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado.")
+    provider = providers.provider_for_project(project)
+    result = await asyncio.to_thread(
+        provider.test_connection, project.get("connection_plain") or "", CONNECTION_STATUS_TIMEOUT
+    )
+    if not result.checked:
+        estado = "sin_comprobar"
+    else:
+        estado = "conectada" if result.ok else "desconectada"
+    return {
+        "estado": estado,
+        "detalle": result.detalle,
+        "server_version": result.server_version,
+        "latency_ms": result.latency_ms,
+    }
 
 
 @router.put("/{project_id}")
