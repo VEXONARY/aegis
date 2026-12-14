@@ -29,12 +29,16 @@ def pytest_collection_modifyitems(items):
 @pytest.fixture(autouse=True)
 def _reset_rate_limit():
     from api.rate_limit import limiter
+    from api.throttle import throttle
 
     yield
     try:
         limiter._storage.reset()
     except Exception:  # noqa: BLE001
         pass
+    # El mini-WAF por IP guarda estado en memoria: todas las pruebas usan la misma IP.
+    throttle._hits.clear()
+    throttle._blocked_until.clear()
 
 
 @pytest.fixture()
