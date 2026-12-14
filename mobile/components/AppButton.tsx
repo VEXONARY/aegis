@@ -8,9 +8,19 @@ type Props = {
   onPress: () => void;
   icon?: keyof typeof Ionicons.glyphMap;
   variant?: 'primary' | 'secondary' | 'quiet' | 'danger';
+  size?: 'regular' | 'compact';
   disabled?: boolean;
   loading?: boolean;
+  /** Texto que se muestra mientras la acción está en curso. */
+  loadingTitle?: string;
   accessibilityLabel?: string;
+};
+
+const palette = {
+  primary: { background: theme.colors.primary, label: theme.colors.onPrimary, border: theme.colors.primary },
+  secondary: { background: theme.colors.primarySoft, label: theme.colors.secondary, border: theme.colors.borderStrong },
+  quiet: { background: 'transparent', label: theme.colors.textSecondary, border: 'transparent' },
+  danger: { background: theme.colors.danger, label: '#2A0710', border: theme.colors.danger },
 };
 
 export default function AppButton({
@@ -18,17 +28,14 @@ export default function AppButton({
   onPress,
   icon,
   variant = 'primary',
+  size = 'regular',
   disabled = false,
   loading = false,
+  loadingTitle,
   accessibilityLabel,
 }: Props) {
   const inactive = disabled || loading;
-  const labelStyle = {
-    primary: styles.primaryLabel,
-    secondary: styles.secondaryLabel,
-    quiet: styles.quietLabel,
-    danger: styles.dangerLabel,
-  }[variant];
+  const colors = palette[variant];
   return (
     <Pressable
       accessibilityRole="button"
@@ -38,17 +45,21 @@ export default function AppButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        styles[variant],
-        inactive && styles.inactive,
-        pressed && !inactive && styles.pressed,
+        size === 'compact' && styles.compact,
+        { backgroundColor: colors.background, borderColor: colors.border },
+        variant === 'primary' && !inactive && theme.shadow.glow,
+        pressed && !inactive && (variant === 'primary' ? styles.primaryPressed : styles.pressed),
+        disabled && !loading && styles.disabled,
       ]}
     >
-      {loading ? <ActivityIndicator color={variant === 'primary' ? theme.colors.white : theme.colors.primary} /> : (
-        <View style={styles.content}>
-          {icon && <Ionicons name={icon} size={19} color={variant === 'primary' || variant === 'danger' ? theme.colors.white : theme.colors.primary} />}
-          <Text style={[styles.label, labelStyle]}>{title}</Text>
-        </View>
-      )}
+      <View style={styles.content}>
+        {loading
+          ? <ActivityIndicator size="small" color={colors.label} />
+          : icon && <Ionicons name={icon} size={size === 'compact' ? 17 : 19} color={colors.label} />}
+        <Text style={[styles.label, size === 'compact' && styles.compactLabel, { color: colors.label }]}>
+          {loading && loadingTitle ? loadingTitle : title}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -58,19 +69,15 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 18,
     borderRadius: theme.radius.medium,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  compact: { minHeight: 44, paddingHorizontal: 14, borderRadius: theme.radius.small },
   content: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 9 },
-  primary: { backgroundColor: theme.colors.primary },
-  secondary: { backgroundColor: theme.colors.primarySoft },
-  quiet: { backgroundColor: theme.colors.surface },
-  danger: { backgroundColor: theme.colors.danger },
   label: { fontSize: 15, fontWeight: '700', letterSpacing: 0.1 },
-  primaryLabel: { color: theme.colors.white },
-  secondaryLabel: { color: theme.colors.primaryDark },
-  quietLabel: { color: theme.colors.textSecondary },
-  dangerLabel: { color: theme.colors.white },
-  inactive: { opacity: 0.5 },
-  pressed: { opacity: 0.82 },
+  compactLabel: { fontSize: 14 },
+  disabled: { opacity: 0.42 },
+  pressed: { opacity: 0.75 },
+  primaryPressed: { backgroundColor: theme.colors.primaryPressed },
 });
