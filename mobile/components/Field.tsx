@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { forwardRef, useState } from 'react';
+import { ComponentRef, forwardRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, TextInputProps, View } from 'react-native';
 
 import { theme } from '@/theme';
@@ -19,7 +19,9 @@ type Props = {
 } & Pick<TextInputProps,
   'keyboardType' | 'textContentType' | 'autoCapitalize' | 'maxLength' | 'returnKeyType' | 'onSubmitEditing' | 'autoFocus' | 'autoComplete' | 'editable'>;
 
-const Field = forwardRef<TextInput, Props>(function Field({
+export type FieldHandle = ComponentRef<typeof TextInput>;
+
+const Field = forwardRef<FieldHandle, Props>(function Field({
   label, value, onChangeText, placeholder, icon, secure = false, optional = false, hint, hintTone = 'neutral', error,
   accessibilityLabel, autoCapitalize = 'none', ...inputProps
 }, ref) {

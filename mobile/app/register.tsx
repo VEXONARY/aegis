@@ -1,13 +1,13 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppButton from '@/components/AppButton';
 import { BrandMark } from '@/components/Brand';
 import { useFeedback } from '@/components/Feedback';
-import Field from '@/components/Field';
+import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import { api } from '@/services/api';
 import { friendlyError } from '@/services/messages';
@@ -33,8 +33,8 @@ export default function RegisterScreen() {
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
-  const confirmationRef = useRef<TextInput>(null);
+  const passwordRef = useRef<FieldHandle>(null);
+  const confirmationRef = useRef<FieldHandle>(null);
 
   const longEnough = password.length >= MIN_LENGTH;
   const matches = Boolean(confirmation) && password === confirmation;

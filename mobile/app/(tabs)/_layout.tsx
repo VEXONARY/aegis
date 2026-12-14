@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, Tabs } from 'expo-router';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ColorValue, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSession } from '@/services/session';
@@ -9,7 +9,9 @@ import { theme } from '@/theme';
 type IconName = keyof typeof Ionicons.glyphMap;
 
 function tabIcon(active: IconName, idle: IconName) {
-  return ({ color, focused }: { color: string; focused: boolean }) => <Ionicons name={focused ? active : idle} size={23} color={color} />;
+  return ({ color, focused }: { color: ColorValue; focused: boolean }) => (
+    <Ionicons name={focused ? active : idle} size={23} color={typeof color === 'string' ? color : theme.colors.secondary} />
+  );
 }
 
 export default function TabLayout() {

@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppButton from '@/components/AppButton';
 import { BrandLockup } from '@/components/Brand';
-import Field from '@/components/Field';
+import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import { ApiError, api } from '@/services/api';
 import { friendlyError } from '@/services/messages';
@@ -21,8 +21,8 @@ export default function LoginScreen() {
   const [codeRequired, setCodeRequired] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const passwordRef = useRef<TextInput>(null);
-  const codeRef = useRef<TextInput>(null);
+  const passwordRef = useRef<FieldHandle>(null);
+  const codeRef = useRef<FieldHandle>(null);
 
   const ready = Boolean(username.trim() && password && (!codeRequired || code.trim().length >= 6));
 
