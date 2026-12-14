@@ -101,7 +101,8 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: theme.colors.secondary, backgroundColor: theme.colors.surface },
   invalid: { borderColor: theme.colors.danger },
-  input: { flex: 1, minWidth: 0, minHeight: 52, color: theme.colors.text, fontSize: 16, paddingVertical: 0 },
+  // El contorno del campo ya indica el foco; se quita el anillo propio del navegador.
+  input: { flex: 1, minWidth: 0, minHeight: 52, color: theme.colors.text, fontSize: 16, paddingVertical: 0, outlineWidth: 0 },
   eye: { width: 40, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -8 },
   messageRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 7 },
   message: { flex: 1, color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18 },
