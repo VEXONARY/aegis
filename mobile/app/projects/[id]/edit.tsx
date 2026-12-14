@@ -81,7 +81,7 @@ export default function EditProjectScreen() {
       const response = await testPostgresConnection(request, { connection_fields: connection, provider: project.provider, project_id: Number(id) });
       setResult(response.ok ? { ok: true, latency: response.latency_ms, version: response.server_version } : { ok: false, detail: response.detalle });
     } catch (error) {
-      setResult({ ok: false, detail: friendlyError(error) });
+      setResult({ ok: false, message: friendlyError(error) });
     } finally {
       setTesting(false);
     }
