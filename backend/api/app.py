@@ -7,6 +7,7 @@ import logging
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from api.rate_limit import _client_address, limiter, should_log_rate_limit
@@ -88,6 +89,14 @@ def create_app() -> FastAPI:
                     status_code=429,
                 )
         return await call_next(request)
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings().cors_allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
 
     # Esquema de seguridad Bearer para el botón "Authorize" de Swagger.
     # Solo afecta a la documentación: la autenticación real la leen las deps.

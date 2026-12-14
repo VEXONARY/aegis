@@ -11,6 +11,7 @@ Copia `backend/.env.example` a `backend/.env`. Configura valores únicos para `E
 | `BACKUP_MIN_FREE_MB` | Espacio libre mínimo antes de iniciar una copia. |
 | `OFFSITE_*` | Destino S3 compatible opcional. |
 | `API_HOST`, `API_PORT` | Dirección de escucha de la API. |
+| `CORS_ALLOWED_ORIGINS` | Orígenes web autorizados por CORS, separados por comas. Por defecto permite `http://localhost:8081` y `http://127.0.0.1:8081` para Expo Web local. |
 | `API_DOCS_ENABLED` | Habilita o deshabilita OpenAPI. |
 | `JWT_TTL_MINUTES`, `REFRESH_TTL_DAYS` | Duración de sesiones. |
 

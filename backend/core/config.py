@@ -60,6 +60,14 @@ class Settings:
 
         self.api_host: str = os.getenv("API_HOST", "0.0.0.0")
         self.api_port: int = self._int_env("API_PORT", 8080)
+        self.cors_allowed_origins: list[str] = [
+            origin.strip().rstrip("/")
+            for origin in os.getenv(
+                "CORS_ALLOWED_ORIGINS",
+                "http://localhost:8081,http://127.0.0.1:8081",
+            ).split(",")
+            if origin.strip()
+        ]
 
         # Proxies confiados para uvicorn (proxy_headers): permite a FastAPI
         # ver el esquema real (https) y la IP real cuando Tailscale Serve
