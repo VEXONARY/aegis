@@ -16,7 +16,7 @@ export type SessionTokens = {
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
 
 export function apiUrl(path: string) {
-  if (!API_URL) throw new ApiError('Configura EXPO_PUBLIC_API_URL en mobile/.env.local.', 0);
+  if (!API_URL) throw new ApiError('La app no tiene configurado el servidor (EXPO_PUBLIC_API_URL).', 0);
   return API_URL + path;
 }
 
@@ -46,7 +46,7 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new ApiError(
-      body.detail || 'No se pudo completar la solicitud.',
+      typeof body.detail === 'string' && body.detail ? body.detail : 'No se pudo completar la solicitud.',
       response.status,
       Boolean(body.totp_required),
     );
