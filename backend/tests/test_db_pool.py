@@ -47,3 +47,85 @@ def test_las_escrituras_se_confirman(db):
     user_id = create_app_user("pool-user", "PoolPass-12345", rol="admin")
     row = db.fetch_one("SELECT username FROM app_users WHERE id = ?", (user_id,))
     assert row["username"] == "pool-user"
+
+
+def _count_calls(monkeypatch):
+    """Cuenta COMMIT y comprobaciones de conexión (consulta vacía) contra el servidor."""
+    calls = {"commit": 0, "check": 0}
+    original_commit = psycopg.Connection.commit
+    original_execute = psycopg.Connection.execute
+
+    def commit(self):
+        # Solo cuenta un COMMIT real: con autocommit, commit() no viaja al servidor.
+        if self.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+            calls["commit"] += 1
+        return original_commit(self)
+
+    def execute(self, query, *args, **kwargs):
+        if query == "":
+            calls["check"] += 1
+        return original_execute(self, query, *args, **kwargs)
+
+    monkeypatch.setattr(psycopg.Connection, "commit", commit)
+    monkeypatch.setattr(psycopg.Connection, "execute", execute)
+    return calls
+
+
+def test_una_consulta_suelta_no_abre_transaccion(db, monkeypatch):
+    db.fetch_one("SELECT 1")
+    calls = _count_calls(monkeypatch)
+
+    db.fetch_one("SELECT 1")
+    db.fetch_all("SELECT 1")
+
+    # Una sentencia sola ya es atómica: sin BEGIN/COMMIT se ahorran dos viajes.
+    assert calls["commit"] == 0
+
+
+def test_no_comprueba_una_conexion_usada_hace_poco(db, monkeypatch):
+    db.fetch_one("SELECT 1")
+    calls = _count_calls(monkeypatch)
+
+    for _ in range(3):
+        db.fetch_one("SELECT 1")
+
+    assert calls["check"] == 0
+
+
+def test_comprueba_la_conexion_si_lleva_tiempo_inactiva(db, monkeypatch):
+    db.fetch_one("SELECT 1")
+    monkeypatch.setattr(db, "CHECK_IDLE_SECONDS", 0)
+    calls = _count_calls(monkeypatch)
+
+    db.fetch_one("SELECT 1")
+
+    assert calls["check"] == 1
+
+
+def test_un_bloque_connect_sigue_siendo_atomico(db):
+    from services.app_users import create_app_user
+
+    create_app_user("atomico", "AtomicoPass-12345", rol="admin")
+    try:
+        with db.connect() as conn:
+            conn.execute("UPDATE app_users SET username = ? WHERE username = ?", ("cambiado", "atomico"))
+            raise RuntimeError("fallo a mitad del bloque")
+    except RuntimeError:
+        pass
+
+    assert db.fetch_one("SELECT 1 AS hay FROM app_users WHERE username = ?", ("atomico",)) is not None
+
+
+def test_execute_many_es_atomico(db):
+    from services.app_users import create_app_user
+
+    create_app_user("lote", "LotePass-12345", rol="admin")
+    try:
+        db.execute_many(
+            "UPDATE app_users SET username = ? WHERE username = ?",
+            [("lote-2", "lote"), (None, "lote-2")],  # La segunda viola NOT NULL.
+        )
+    except psycopg.Error:
+        pass
+
+    assert db.fetch_one("SELECT 1 AS hay FROM app_users WHERE username = ?", ("lote",)) is not None

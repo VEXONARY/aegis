@@ -5,6 +5,8 @@ from __future__ import annotations
 import atexit
 import re
 import threading
+import time
+import weakref
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -23,25 +25,43 @@ APP_SEARCH_PATH = "identity, integrations, app, backups, audit, public"
 class _PostgresConnection:
     """Adaptador de consultas de PostgreSQL para los servicios existentes.
 
-    Al entrar toma una conexión del pool; al salir confirma la transacción
-    (o la deshace si hubo error) y la devuelve al pool sin cerrarla.
+    Al entrar toma una conexión del pool y, si es transaccional, abre una
+    transacción; al salir la confirma (o la deshace si hubo error) y devuelve
+    la conexión al pool sin cerrarla. Las conexiones del pool van en
+    autocommit: una consulta suelta no paga BEGIN ni COMMIT.
     """
 
-    def __init__(self, pool: ConnectionPool):
+    def __init__(self, pool: ConnectionPool, transactional: bool = True):
         self._pool = pool
+        self._transactional = transactional
         self._context = None
+        self._transaction = None
         self._conn = None
 
     def __enter__(self):
         self._context = self._pool.connection()
         self._conn = self._context.__enter__()
+        if self._transactional:
+            try:
+                self._transaction = self._conn.transaction()
+                self._transaction.__enter__()
+            except BaseException as error:
+                self._context.__exit__(type(error), error, error.__traceback__)
+                raise
         return self
 
     def __exit__(self, exc_type, exc, tb):
         try:
+            if self._transaction is not None:
+                try:
+                    self._transaction.__exit__(exc_type, exc, tb)
+                except BaseException as error:
+                    self._context.__exit__(type(error), error, error.__traceback__)
+                    raise
             return self._context.__exit__(exc_type, exc, tb)
         finally:
             self._context = None
+            self._transaction = None
             self._conn = None
 
     @staticmethod
@@ -66,9 +86,25 @@ _pool_url: str | None = None
 _pool_lock = threading.Lock()
 
 
+# Una conexión usada hace menos de esto no se comprueba antes de prestarla:
+# el pooler solo corta conexiones que llevan mucho más tiempo inactivas.
+CHECK_IDLE_SECONDS = 30
+_last_returned: "weakref.WeakKeyDictionary[Any, float]" = weakref.WeakKeyDictionary()
+
+
 def _configure(conn) -> None:
     conn.execute("SET search_path TO " + APP_SEARCH_PATH)
-    conn.commit()
+
+
+def _check(conn) -> None:
+    returned = _last_returned.get(conn)
+    if returned is not None and time.monotonic() - returned < CHECK_IDLE_SECONDS:
+        return
+    ConnectionPool.check_connection(conn)
+
+
+def _mark_returned(conn) -> None:
+    _last_returned[conn] = time.monotonic()
 
 
 def _get_pool() -> ConnectionPool:
@@ -90,10 +126,12 @@ def _get_pool() -> ConnectionPool:
             max_size=cfg.db_pool_max_size,
             max_idle=300,
             timeout=30,
-            # Comprueba cada conexión antes de prestarla: el pooler puede cortar las inactivas.
-            check=ConnectionPool.check_connection,
+            # Comprueba antes de prestarla una conexión que llevaba tiempo inactiva.
+            check=_check,
             configure=_configure,
+            reset=_mark_returned,
             kwargs={
+                "autocommit": True,
                 "sslmode": sslmode,
                 "connect_timeout": 10,
                 "row_factory": dict_row,
@@ -122,7 +160,13 @@ atexit.register(close_pool)
 
 
 def connect():
+    """Bloque transaccional: todo lo que se ejecute dentro se confirma junto."""
     return _PostgresConnection(_get_pool())
+
+
+def _single():
+    """Una sola sentencia: ya es atómica, no necesita BEGIN/COMMIT."""
+    return _PostgresConnection(_get_pool(), transactional=False)
 
 
 def init_db() -> None:
@@ -205,18 +249,18 @@ def _apply_migration(conn, migration: Path, applied: set[str]) -> None:
 
 
 def fetch_one(sql: str, params: Iterable[Any] = ()):
-    with connect() as conn:
+    with _single() as conn:
         return conn.execute(sql, tuple(params)).fetchone()
 
 
 def fetch_all(sql: str, params: Iterable[Any] = ()):
-    with connect() as conn:
+    with _single() as conn:
         return conn.execute(sql, tuple(params)).fetchall()
 
 
 def execute(sql: str, params: Iterable[Any] = ()) -> int:
     """Ejecuta una escritura y devuelve el id insertado cuando corresponde."""
-    with connect() as conn:
+    with _single() as conn:
         match = re.match(r"\s*INSERT\s+INTO\s+(\w+)", sql, re.IGNORECASE)
         if match and "returning" not in sql.lower():
             table = match.group(1).lower()
