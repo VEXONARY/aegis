@@ -124,7 +124,7 @@ export default function RegisterScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
   flex: { flex: 1 },
-  screen: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingBottom: 28 },
+  screen: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingTop: 40, paddingBottom: 28 },
   column: { width: '100%', maxWidth: 440, alignSelf: 'center' },
   title: { color: theme.colors.text, ...theme.type.display, marginTop: 20 },
   subtitle: { color: theme.colors.textSecondary, ...theme.type.body, marginTop: 8 },
