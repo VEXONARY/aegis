@@ -1,13 +1,16 @@
-import { useState } from 'react';
 import { router } from 'expo-router';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
-import { ApiError, api } from '@/services/api';
-import { useSession } from '@/services/session';
 import AppButton from '@/components/AppButton';
-import AuthField from '@/components/AuthField';
+import { BrandLockup } from '@/components/Brand';
+import Field from '@/components/Field';
+import Notice from '@/components/Notice';
+import { ApiError, api } from '@/services/api';
+import { friendlyError } from '@/services/messages';
+import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function LoginScreen() {
@@ -15,21 +18,28 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [totpRequired, setTotpRequired] = useState(false);
+  const [codeRequired, setCodeRequired] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const passwordRef = useRef<TextInput>(null);
+  const codeRef = useRef<TextInput>(null);
+
+  const ready = Boolean(username.trim() && password && (!codeRequired || code.trim().length >= 6));
 
   async function submit() {
+    if (!ready || loading) return;
     setError('');
     setLoading(true);
     try {
       await signIn(await api.login(username.trim(), password, code.trim()));
       router.replace('/(tabs)');
     } catch (cause) {
-      if (cause instanceof ApiError) {
-        if (cause.totpRequired) setTotpRequired(true);
-        setError(cause.message);
-      } else setError('Ocurrió un error inesperado. Inténtalo de nuevo.');
+      if (cause instanceof ApiError && cause.totpRequired && !codeRequired) {
+        setCodeRequired(true);
+        setTimeout(() => codeRef.current?.focus(), 150);
+      } else {
+        setError(friendlyError(cause, 'No pudimos iniciar tu sesión. Inténtalo de nuevo.'));
+      }
     } finally {
       setLoading(false);
     }
@@ -37,26 +47,71 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.keyboard} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={styles.brandMark}><Ionicons name="shield-checkmark" size={25} color={theme.colors.primary} /></View>
-          <Text style={styles.eyebrow}>AEGIS · TUS COPIAS, BAJO CONTROL</Text>
-          <Text style={styles.title}>Hola de nuevo</Text>
-          <Text style={styles.subtitle}>Inicia sesión para encontrar tus bases y copias en un solo lugar.</Text>
-          <View style={styles.form}>
-            <AuthField label="Usuario" value={username} onChangeText={setUsername} placeholder="Tu nombre de usuario" icon="person-outline" textContentType="username" autoCapitalize="none" />
-            <View style={styles.fieldGap} />
-            <AuthField label="Contraseña" value={password} onChangeText={setPassword} placeholder="Tu contraseña" icon="lock-closed-outline" secure textContentType="password" autoCapitalize="none" />
-            {totpRequired && <View style={styles.additionalField}>
-              <AuthField label="Código de verificación" value={code} onChangeText={setCode} placeholder="Código de 6 u 8 dígitos" icon="shield-checkmark-outline" keyboardType="number-pad" maxLength={8} textContentType="oneTimeCode" autoCapitalize="none" />
-            </View>}
-          {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
-          <View style={styles.submitButton}><AppButton title="Iniciar sesión" icon="arrow-forward" loading={loading} disabled={!username || !password || (totpRequired && !code)} onPress={() => void submit()} /></View>
-          <Pressable accessibilityRole="button" onPress={() => router.push('/register')} style={styles.registerLink}>
-            <Text style={styles.registerPrompt}>¿Aún no tienes cuenta?</Text><Text style={styles.registerText}>Crear una cuenta</Text>
-          </Pressable>
-        </View>
-          <View style={styles.footer}><Ionicons name="lock-closed-outline" size={14} color={theme.colors.success} /><Text style={styles.footerText}>Tus datos se transmiten de forma segura</Text></View>
+          <View style={styles.column}>
+            <View style={styles.brand}><BrandLockup size={112} /></View>
+            <Text style={styles.title}>Hola de nuevo</Text>
+            <Text style={styles.subtitle}>Entra para ver tus bases y sus copias de seguridad.</Text>
+
+            <View style={styles.form}>
+              <Field
+                label="Usuario"
+                icon="person-outline"
+                value={username}
+                onChangeText={setUsername}
+                placeholder="Tu nombre de usuario"
+                textContentType="username"
+                autoComplete="username"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordRef.current?.focus()}
+              />
+              <Field
+                ref={passwordRef}
+                label="Contraseña"
+                icon="lock-closed-outline"
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Tu contraseña"
+                secure
+                textContentType="password"
+                autoComplete="password"
+                returnKeyType="go"
+                onSubmitEditing={() => void submit()}
+              />
+              {codeRequired && (
+                <>
+                  <Notice tone="info" icon="phone-portrait-outline" title="Falta un paso" message="Tu cuenta usa verificación en dos pasos. Abre tu app de autenticación y escribe el código que aparece." />
+                  <View style={styles.gap} />
+                  <Field
+                    ref={codeRef}
+                    label="Código de verificación"
+                    icon="keypad-outline"
+                    value={code}
+                    onChangeText={(text) => setCode(text.replace(/[^0-9]/g, ''))}
+                    placeholder="123456"
+                    keyboardType="number-pad"
+                    maxLength={8}
+                    textContentType="oneTimeCode"
+                    autoComplete="one-time-code"
+                    returnKeyType="go"
+                    onSubmitEditing={() => void submit()}
+                  />
+                </>
+              )}
+              {!!error && <View style={styles.error}><Notice tone="danger" title="No pudimos iniciar tu sesión" message={error} /></View>}
+              <AppButton title="Entrar" loadingTitle="Entrando…" icon="log-in-outline" loading={loading} disabled={!ready} onPress={() => void submit()} />
+            </View>
+
+            <Pressable accessibilityRole="link" onPress={() => router.push('/register')} style={styles.switchLink}>
+              <Text style={styles.switchPrompt}>¿Es tu primera vez?</Text>
+              <Text style={styles.switchText}>Crea una cuenta</Text>
+            </Pressable>
+            <View style={styles.footer}>
+              <Ionicons name="lock-closed" size={13} color={theme.colors.textMuted} />
+              <Text style={styles.footerText}>Tu información viaja cifrada</Text>
+            </View>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -65,20 +120,18 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
-  keyboard: { flex: 1 },
-  screen: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 26 },
-  brandMark: { width: 50, height: 50, borderRadius: 16, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center', marginBottom: 20 },
-  eyebrow: { color: theme.colors.primary, fontSize: 10, fontWeight: '800', letterSpacing: 1.1, marginBottom: 9 },
-  title: { color: theme.colors.text, fontSize: 32, lineHeight: 38, fontWeight: '800', letterSpacing: -0.7 },
-  subtitle: { color: theme.colors.textSecondary, fontSize: 14, lineHeight: 21, marginTop: 8, maxWidth: 340 },
-  form: { marginTop: 23, padding: 17, borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, ...theme.shadow.card },
-  fieldGap: { height: 16 },
-  additionalField: { marginTop: 16 },
-  submitButton: { marginTop: 19 },
-  error: { color: theme.colors.danger, marginTop: 14, lineHeight: 20 },
-  registerLink: { minHeight: 48, flexDirection: 'row', gap: 5, alignItems: 'center', justifyContent: 'center', marginTop: 7 },
-  registerPrompt: { color: theme.colors.textSecondary, fontSize: 13 },
-  registerText: { color: theme.colors.primary, fontSize: 13, fontWeight: '700' },
-  footer: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
+  flex: { flex: 1 },
+  screen: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 28 },
+  column: { width: '100%', maxWidth: 440, alignSelf: 'center' },
+  brand: { alignItems: 'center', marginBottom: 30 },
+  title: { color: theme.colors.text, ...theme.type.display, textAlign: 'center' },
+  subtitle: { color: theme.colors.textSecondary, ...theme.type.body, textAlign: 'center', marginTop: 8 },
+  form: { marginTop: 28, padding: 20, borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
+  gap: { height: 14 },
+  error: { marginBottom: 16 },
+  switchLink: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
+  switchPrompt: { color: theme.colors.textSecondary, fontSize: 14 },
+  switchText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },
+  footer: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
   footerText: { color: theme.colors.textMuted, fontSize: 12 },
 });
