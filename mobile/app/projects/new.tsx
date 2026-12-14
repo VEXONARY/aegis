@@ -1,6 +1,6 @@
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
@@ -17,7 +17,7 @@ import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function NewProjectScreen() {
-  const { user, request } = useSession();
+  const { ready, user, request } = useSession();
   const { notify } = useFeedback();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
@@ -30,6 +30,7 @@ export default function NewProjectScreen() {
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<ConnectionCheckResult | null>(null);
 
+  if (!ready) return <View style={styles.loader}><ActivityIndicator color={theme.colors.secondary} /></View>;
   if (user?.rol !== 'admin') return <Redirect href="/(tabs)" />;
 
   function checkConnectionFields() {
@@ -109,6 +110,7 @@ export default function NewProjectScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },
   flex: { flex: 1 },
   content: { padding: 20, paddingTop: 8, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },

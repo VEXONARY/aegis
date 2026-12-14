@@ -19,7 +19,7 @@ import { theme } from '@/theme';
 
 export default function EditProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { user, request } = useSession();
+  const { ready, user, request } = useSession();
   const { notify } = useFeedback();
   const [project, setProject] = useState<Project | null>(null);
   const [name, setName] = useState('');
@@ -63,6 +63,7 @@ export default function EditProjectScreen() {
 
   useEffect(() => { void load(); }, [load]);
 
+  if (!ready) return <View style={styles.loader}><ActivityIndicator color={theme.colors.secondary} /></View>;
   if (user?.rol !== 'admin') return <Redirect href="/(tabs)" />;
 
   const isPostgres = project?.provider === 'postgres';
