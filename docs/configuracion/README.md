@@ -2,6 +2,14 @@
 
 Copia `backend/.env.example` a `backend/.env`. Configura valores únicos para `ENCRYPTION_KEY`, `BACKUP_ENCRYPTION_KEY` y `SESSION_SECRET`.
 
+`ENCRYPTION_KEY` y `BACKUP_ENCRYPTION_KEY` deben ser claves Fernet (32 bytes en base64 url-safe, 44 caracteres). El servicio no arranca si alguna está mal formada. Genera cada una con:
+
+```sh
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+```
+
+Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo solo antes de guardar conexiones o backups, o tras migrar los datos.
+
 | Variable | Uso |
 |---|---|
 | `DATABASE_URL` | URI obligatoria de PostgreSQL. |
