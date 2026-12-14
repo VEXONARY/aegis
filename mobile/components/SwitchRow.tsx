@@ -15,6 +15,8 @@ export default function SwitchRow({ label, detail, value, onChange }: { label: s
         accessibilityLabel={label}
         trackColor={{ true: theme.colors.primary, false: theme.colors.borderStrong }}
         thumbColor={value ? theme.colors.white : theme.colors.textSecondary}
+        // En navegador react-native-web usa su propio color si no se indica este.
+        {...({ activeThumbColor: theme.colors.white } as object)}
       />
     </View>
   );
