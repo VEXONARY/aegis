@@ -18,6 +18,20 @@ type ConfirmOptions = {
   icon?: keyof typeof Ionicons.glyphMap;
 };
 type DialogState = ConfirmOptions & { resolve: (value: boolean) => void; alertOnly?: boolean };
+export type ChoiceOption<T extends string> = {
+  value: T;
+  label: string;
+  description?: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+};
+type ChooseOptions<T extends string> = {
+  title: string;
+  message?: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+  options: ChoiceOption<T>[];
+  cancelLabel?: string;
+};
+type ChoiceState = ChooseOptions<string> & { resolve: (value: string | null) => void };
 
 type FeedbackValue = {
   /** Aviso breve que desaparece solo. */
@@ -26,6 +40,8 @@ type FeedbackValue = {
   confirm: (options: ConfirmOptions) => Promise<boolean>;
   /** Mensaje que requiere que la persona lo lea y pulse «Entendido». */
   inform: (options: { title: string; message?: string; tone?: Tone; buttonLabel?: string }) => Promise<void>;
+  /** Pide elegir una opción. Resuelve su valor, o null si la persona cancela. */
+  choose: <T extends string>(options: ChooseOptions<T>) => Promise<T | null>;
 };
 
 export const toneStyle: Record<Tone, { color: string; soft: string; icon: keyof typeof Ionicons.glyphMap }> = {
@@ -40,6 +56,7 @@ const FeedbackContext = createContext<FeedbackValue | null>(null);
 export function FeedbackProvider({ children }: PropsWithChildren) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [choice, setChoice] = useState<ChoiceState | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const notify = useCallback((tone: Tone, title: string, message?: string) => {
@@ -58,20 +75,31 @@ export function FeedbackProvider({ children }: PropsWithChildren) {
       setDialog({ title, message, confirmLabel: buttonLabel, icon: toneStyle[tone].icon, alertOnly: true, resolve: () => resolve() });
     }), []);
 
+  const choose = useCallback(<T extends string>(options: ChooseOptions<T>) => new Promise<T | null>((resolve) => {
+    setChoice({ ...options, resolve: resolve as (value: string | null) => void });
+  }), []);
+
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   function close(result: boolean) {
     dialog?.resolve(result);
     setDialog(null);
+    choice?.resolve(null);
+    setChoice(null);
   }
 
-  const value = useMemo(() => ({ notify, confirm, inform }), [notify, confirm, inform]);
+  function pick(value: string) {
+    choice?.resolve(value);
+    setChoice(null);
+  }
+
+  const value = useMemo(() => ({ notify, confirm, inform, choose }), [notify, confirm, inform, choose]);
 
   return (
     <FeedbackContext.Provider value={value}>
       {children}
       {toast && <ToastView key={toast.id} toast={toast} onClose={() => setToast(null)} />}
-      <Modal visible={Boolean(dialog)} transparent animationType="fade" onRequestClose={() => close(false)} statusBarTranslucent>
+      <Modal visible={Boolean(dialog || choice)} transparent animationType="fade" onRequestClose={() => close(false)} statusBarTranslucent>
         <Pressable style={styles.overlay} onPress={() => close(false)} accessibilityLabel="Cerrar">
           {dialog && (
             <Pressable style={styles.dialog} onPress={() => {}} accessibilityViewIsModal accessibilityRole="alert">
@@ -87,6 +115,36 @@ export function FeedbackProvider({ children }: PropsWithChildren) {
               <View style={styles.dialogActions}>
                 <AppButton title={dialog.confirmLabel} variant={dialog.destructive ? 'danger' : 'primary'} onPress={() => close(true)} />
                 {!dialog.alertOnly && <AppButton title={dialog.cancelLabel ?? 'Cancelar'} variant="quiet" onPress={() => close(false)} />}
+              </View>
+            </Pressable>
+          )}
+          {choice && !dialog && (
+            <Pressable style={styles.dialog} onPress={() => {}} accessibilityViewIsModal>
+              <View style={[styles.dialogIcon, { backgroundColor: theme.colors.primarySoft }]}>
+                <Ionicons name={choice.icon ?? 'help-circle-outline'} size={26} color={theme.colors.secondary} />
+              </View>
+              <Text style={styles.dialogTitle}>{choice.title}</Text>
+              {!!choice.message && <Text style={styles.dialogMessage}>{choice.message}</Text>}
+              <View style={styles.choices}>
+                {choice.options.map((option) => (
+                  <Pressable
+                    key={option.value}
+                    accessibilityRole="button"
+                    accessibilityLabel={option.description ? `${option.label}. ${option.description}` : option.label}
+                    onPress={() => pick(option.value)}
+                    style={({ pressed }) => [styles.choice, pressed && styles.choicePressed]}
+                  >
+                    {option.icon && <Ionicons name={option.icon} size={22} color={theme.colors.secondary} />}
+                    <View style={styles.choiceCopy}>
+                      <Text style={styles.choiceLabel}>{option.label}</Text>
+                      {!!option.description && <Text style={styles.choiceDescription}>{option.description}</Text>}
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={theme.colors.textMuted} />
+                  </Pressable>
+                ))}
+              </View>
+              <View style={styles.dialogActions}>
+                <AppButton title={choice.cancelLabel ?? 'Cancelar'} variant="quiet" onPress={() => close(false)} />
               </View>
             </Pressable>
           )}
@@ -158,4 +216,20 @@ const styles = StyleSheet.create({
   dialogTitle: { color: theme.colors.text, ...theme.type.title },
   dialogMessage: { color: theme.colors.textSecondary, ...theme.type.body, marginTop: 8 },
   dialogActions: { gap: 8, marginTop: 22 },
+  choices: { gap: 10, marginTop: 20 },
+  choice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    minHeight: 64,
+    borderRadius: theme.radius.medium,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    backgroundColor: theme.colors.surface,
+  },
+  choicePressed: { borderColor: theme.colors.primary, backgroundColor: theme.colors.primarySoft },
+  choiceCopy: { flex: 1 },
+  choiceLabel: { color: theme.colors.text, fontSize: 15, fontWeight: '700' },
+  choiceDescription: { color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18, marginTop: 2 },
 });
