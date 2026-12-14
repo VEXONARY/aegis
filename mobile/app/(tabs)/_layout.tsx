@@ -27,9 +27,9 @@ export default function TabLayout() {
       tabBarInactiveTintColor: theme.colors.textMuted,
       tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
       tabBarStyle: {
-        height: 64 + insets.bottom,
+        height: 72 + insets.bottom,
         paddingTop: 8,
-        paddingBottom: Math.max(insets.bottom, 10),
+        paddingBottom: insets.bottom + 12,
         backgroundColor: theme.colors.surface,
         borderTopColor: theme.colors.border,
       },
