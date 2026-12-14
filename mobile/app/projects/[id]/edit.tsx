@@ -1,11 +1,18 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import PostgresConnectionForm, { defaultPostgresConnectionFields } from '@/components/PostgresConnectionForm';
 import AppButton from '@/components/AppButton';
 import BackupSchedulePicker from '@/components/BackupSchedulePicker';
+import ConnectionCheck, { ConnectionCheckResult } from '@/components/ConnectionCheck';
+import { useFeedback } from '@/components/Feedback';
+import Field from '@/components/Field';
+import FormSection from '@/components/FormSection';
+import Notice from '@/components/Notice';
+import PostgresConnectionForm, { ConnectionErrors, defaultPostgresConnectionFields, validateConnection } from '@/components/PostgresConnectionForm';
+import SwitchRow, { RestoreOptions } from '@/components/SwitchRow';
+import { friendlyError } from '@/services/messages';
 import { getProject, Project, testPostgresConnection, updateProject } from '@/services/projects';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
@@ -13,15 +20,17 @@ import { theme } from '@/theme';
 export default function EditProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user, request } = useSession();
+  const { notify } = useFeedback();
   const [project, setProject] = useState<Project | null>(null);
   const [name, setName] = useState('');
+  const [nameError, setNameError] = useState('');
   const [connection, setConnection] = useState(defaultPostgresConnectionFields());
+  const [errors, setErrors] = useState<ConnectionErrors>({});
   const [schedule, setSchedule] = useState('');
   const [active, setActive] = useState(true);
   const [noOwner, setNoOwner] = useState(false);
   const [noPrivileges, setNoPrivileges] = useState(false);
-  const [testResult, setTestResult] = useState('');
-  const [testFailed, setTestFailed] = useState(false);
+  const [result, setResult] = useState<ConnectionCheckResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -45,161 +54,134 @@ export default function EditProjectScreen() {
         sslmode: value.connection_info?.sslmode || 'prefer',
       });
     } catch (error) {
-      Alert.alert('No se pudo cargar el proyecto', error instanceof Error ? error.message : 'Intenta de nuevo.');
+      notify('danger', 'No pudimos abrir los ajustes', friendlyError(error));
       router.back();
     } finally {
       setLoading(false);
     }
-  }, [id, request]);
+  }, [id, notify, request]);
 
   useEffect(() => { void load(); }, [load]);
 
   if (user?.rol !== 'admin') return <Redirect href="/(tabs)" />;
 
-  function canTest() {
-    return Boolean(connection.host.trim() && connection.maintenance_db.trim() && connection.port.trim());
+  const isPostgres = project?.provider === 'postgres';
+
+  function checkConnectionFields() {
+    const found = validateConnection(connection);
+    setErrors(found);
+    return Object.keys(found).length === 0;
   }
 
   async function testConnection() {
-    if (!project) return;
-    if (project.provider !== 'postgres') {
-      Alert.alert('No disponible', 'La prueba por campos está disponible para conexiones PostgreSQL directas.');
-      return;
-    }
-    if (!canTest()) {
-      Alert.alert('Faltan datos', 'Completa host, puerto y base de datos de mantenimiento para probar la conexión.');
-      return;
-    }
+    if (!project || !checkConnectionFields()) return;
     setTesting(true);
-    setTestResult('');
+    setResult(null);
     try {
-      const result = await testPostgresConnection(request, {
-        connection_fields: connection,
-        provider: project.provider,
-        project_id: Number(id),
-      });
-      setTestFailed(!result.ok);
-      setTestResult((result.detalle || 'Resultado de conexión') +
-        (result.server_version ? ' · PostgreSQL ' + result.server_version : '') +
-        (result.latency_ms != null ? ' · ' + result.latency_ms + ' ms' : ''));
+      const response = await testPostgresConnection(request, { connection_fields: connection, provider: project.provider, project_id: Number(id) });
+      setResult(response.ok ? { ok: true, latency: response.latency_ms, version: response.server_version } : { ok: false, detail: response.detalle });
     } catch (error) {
-      setTestFailed(true);
-      setTestResult(error instanceof Error ? error.message : 'No se pudo probar la conexión.');
+      setResult({ ok: false, detail: friendlyError(error) });
     } finally {
       setTesting(false);
     }
   }
 
   async function save() {
-    if (!project || !name.trim()) {
-      Alert.alert('Falta el nombre', 'El nombre visible es obligatorio.');
-      return;
-    }
-    if (project.provider === 'postgres' && (!connection.host.trim() || !connection.maintenance_db.trim())) {
-      Alert.alert('Faltan datos', 'Host y base de datos de mantenimiento son obligatorios.');
+    if (!project) return;
+    const missingName = !name.trim();
+    setNameError(missingName ? 'Ponle un nombre para reconocerla.' : '');
+    const validConnection = !isPostgres || checkConnectionFields();
+    if (missingName || !validConnection) {
+      notify('warning', 'Faltan algunos datos', 'Revisa los campos marcados en rojo.');
       return;
     }
     setSaving(true);
-    const payload = {
-      nombre: name.trim(),
-      provider: project.provider,
-      account_id: project.account_id,
-      project_ref: project.project_ref || '',
-      ...(project.provider === 'postgres'
-        ? { connection_fields: { ...connection, password: connection.password.trim() } }
-        : {}),
-      schedule: schedule.trim(),
-      activo: active,
-      ...(project.provider === 'postgres' ? { backup_options: { no_owner: noOwner, no_privileges: noPrivileges } } : {}),
-    };
     try {
-      await updateProject(request, Number(id), payload);
+      await updateProject(request, Number(id), {
+        nombre: name.trim(),
+        provider: project.provider,
+        account_id: project.account_id,
+        project_ref: project.project_ref || '',
+        ...(isPostgres ? { connection_fields: { ...connection, password: connection.password.trim() } } : {}),
+        schedule: schedule.trim(),
+        activo: active,
+        ...(isPostgres ? { backup_options: { no_owner: noOwner, no_privileges: noPrivileges } } : {}),
+      });
+      notify('success', 'Cambios guardados');
       router.back();
     } catch (error) {
-      Alert.alert('No se pudo actualizar el proyecto', error instanceof Error ? error.message : 'Intenta de nuevo.');
+      notify('danger', 'No pudimos guardar los cambios', friendlyError(error));
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading || !project) return <SafeAreaView style={styles.safe}><ActivityIndicator style={styles.loader} color="#2563eb" /></SafeAreaView>;
+  if (loading || !project) {
+    return <View style={styles.loader}><ActivityIndicator color={theme.colors.secondary} /></View>;
+  }
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView style={styles.safe} edges={['bottom', 'left', 'right']}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Text style={styles.kicker}>{project.provider === 'supabase' ? 'SUPABASE' : 'POSTGRESQL'}</Text>
-          <Text style={styles.title}>Editar proyecto</Text>
-          <Text style={styles.slug}>{project.slug}</Text>
-          <Text style={styles.section}>General</Text>
-          <Text style={styles.label}>Nombre visible <Text style={styles.required}>*</Text></Text>
-          <TextInput value={name} onChangeText={setName} style={styles.input} accessibilityLabel="Nombre visible" />
+          <View style={styles.column}>
+            <FormSection title="Nombre">
+              <Field label="Nombre" icon="pricetag-outline" value={name} onChangeText={(text) => { setName(text); setNameError(''); }} autoCapitalize="sentences" error={nameError} />
+            </FormSection>
 
-          {project.provider === 'postgres' ? (
-            <>
-              <PostgresConnectionForm
-                value={connection}
-                onChange={(next) => { setConnection(next); setTestResult(''); }}
-                passwordLabel="Contraseña"
-                passwordPlaceholder={project.connection_info?.has_password ? 'Vacío para conservar la actual' : 'Contraseña de la base de datos'}
-                passwordHint={project.connection_info?.has_password ? 'Deja la contraseña vacía para conservar la actual.' : undefined}
-                showPasswordHint={Boolean(project.connection_info?.has_password)}
+            <FormSection title="Conexión" subtitle={isPostgres ? 'Cambia solo lo que sea necesario.' : undefined}>
+              {isPostgres ? (
+                <>
+                  <PostgresConnectionForm
+                    value={connection}
+                    errors={errors}
+                    onChange={(next) => { setConnection(next); setResult(null); setErrors({}); }}
+                    passwordPlaceholder={project.connection_info?.has_password ? 'Sin cambios' : 'Contraseña de la base'}
+                    passwordHint={project.connection_info?.has_password ? 'Déjala vacía para mantener la contraseña actual.' : undefined}
+                  />
+                  <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />
+                </>
+              ) : (
+                <View style={styles.notice}>
+                  <Notice tone="info" icon="cloud-outline" title="Esta base viene de Supabase" message="Supabase administra su conexión, así que aquí solo puedes cambiar el nombre, las copias automáticas y si está activa." />
+                </View>
+              )}
+            </FormSection>
+
+            <FormSection title="Copias">
+              <BackupSchedulePicker value={schedule} onChange={setSchedule} />
+              {isPostgres && <RestoreOptions noOwner={noOwner} noPrivileges={noPrivileges} onNoOwner={setNoOwner} onNoPrivileges={setNoPrivileges} />}
+            </FormSection>
+
+            <FormSection title="Estado">
+              <SwitchRow
+                label={active ? 'Base activa' : 'Base en pausa'}
+                detail={active ? 'Aegis hace las copias automáticas según el horario.' : 'Aegis no hará copias automáticas hasta que la actives.'}
+                value={active}
+                onChange={setActive}
               />
-              <AppButton title="Comprobar conexión" icon="pulse-outline" variant="secondary" loading={testing} disabled={!canTest()} onPress={() => void testConnection()} />
-              {!!testResult && <Text accessibilityRole="alert" style={[styles.result, testFailed && styles.error]}>{testResult}</Text>}
-            </>
-          ) : (
-            <View style={styles.infoBox}>
-              <Text style={styles.infoTitle}>Conexión administrada por Supabase</Text>
-              <Text style={styles.infoText}>Esta conexión se importó desde Supabase. La URI cifrada se conserva en el servidor; por ahora edita nombre, programación y estado desde aquí.</Text>
-              {!!project.connection_masked && <Text style={styles.infoMasked}>{project.connection_masked}</Text>}
-            </View>
-          )}
-          <View style={styles.schedule}><BackupSchedulePicker value={schedule} onChange={setSchedule} /></View>
-          {project.provider === 'postgres' && <View style={styles.options}>
-            <Text style={styles.optionsTitle}>Compatibilidad de restauración</Text>
-            <Option label="Usar el usuario del nuevo servidor como propietario" value={noOwner} onChange={setNoOwner} />
-            <Option label="Omitir los permisos originales" value={noPrivileges} onChange={setNoPrivileges} />
-          </View>}
-          <View style={styles.activeRow}><Text style={styles.activeText}>Proyecto activo</Text><Switch value={active} onValueChange={setActive} trackColor={{ true: '#2563eb' }} /></View>
-          <AppButton title="Guardar cambios" icon="checkmark-circle-outline" loading={saving} disabled={!name.trim()} onPress={() => void save()} />
-          <Pressable onPress={() => router.back()} style={styles.cancel}><Text style={styles.cancelText}>Cancelar</Text></Pressable>
+              <View style={styles.gap} />
+            </FormSection>
+
+            <AppButton title="Guardar cambios" loadingTitle="Guardando…" icon="checkmark" loading={saving} onPress={() => void save()} />
+            <View style={styles.cancel}><AppButton title="Descartar cambios" variant="quiet" disabled={saving} onPress={() => router.back()} /></View>
+            <Text style={styles.reference}>Identificador interno: {project.slug}</Text>
+          </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
-function Option({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  return <View style={styles.optionRow}><Text style={styles.optionLabel}>{label}</Text><Switch value={value} onValueChange={onChange} trackColor={{ true: '#2563eb' }} /></View>;
-}
-
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.background },
-  loader: { flex: 1 },
-  content: { padding: theme.spacing.lg, paddingBottom: 36 },
-  kicker: { color: theme.colors.primary, fontSize: 11, fontWeight: '800', letterSpacing: 1.3, marginTop: 6 },
-  title: { color: theme.colors.text, fontSize: 28, fontWeight: '800', marginTop: 7 },
-  slug: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 5 },
-  section: { color: theme.colors.text, fontSize: 16, fontWeight: '700', marginTop: 8, marginBottom: 2 },
-  label: { color: theme.colors.text, fontSize: 14, fontWeight: '700', marginTop: 20, marginBottom: 8 },
-  optional: { color: theme.colors.textMuted, fontWeight: '500' },
-  required: { color: theme.colors.danger },
-  input: { minHeight: 52, borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: theme.radius.small, paddingHorizontal: 14, color: theme.colors.text, fontSize: 15 },
-  hint: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 18, marginTop: 7 },
-  infoBox: { borderWidth: 1, borderColor: theme.colors.primarySoft, backgroundColor: theme.colors.surfaceSoft, borderRadius: theme.radius.medium, padding: 15, marginTop: 18 },
-  infoTitle: { color: theme.colors.primaryDark, fontSize: 14, fontWeight: '700' },
-  infoText: { color: theme.colors.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 6 },
-  infoMasked: { color: theme.colors.textSecondary, fontSize: 12, marginTop: 8, fontFamily: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }) },
-  schedule: { marginTop: 24 },
-  result: { color: theme.colors.success, fontSize: 13, lineHeight: 19, marginTop: 9 },
-  error: { color: theme.colors.danger },
-  options: { borderWidth: 1, borderColor: theme.colors.border, backgroundColor: theme.colors.surface, borderRadius: theme.radius.large, padding: 16, marginTop: 20 },
-  optionsTitle: { color: theme.colors.text, fontWeight: '700', marginBottom: 7 },
-  optionRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  optionLabel: { flex: 1, paddingRight: 10, color: theme.colors.textSecondary, fontSize: 13, fontWeight: '600' },
-  activeRow: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 },
-  activeText: { color: theme.colors.text, fontSize: 14, fontWeight: '700' },
-  cancel: { minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 },
-  cancelText: { color: '#64748b', fontWeight: '700' },
+  flex: { flex: 1 },
+  loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },
+  content: { padding: 20, paddingTop: 8, paddingBottom: 40 },
+  column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  notice: { marginBottom: 16 },
+  gap: { height: 8 },
+  cancel: { marginTop: 6 },
+  reference: { color: theme.colors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 14 },
 });
