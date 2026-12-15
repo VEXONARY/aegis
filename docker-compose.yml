@@ -9,7 +9,9 @@ services:
     expose:
       - "8080"
     ports:
-      - "127.0.0.1:8080:8080" # API privada; publicar remotamente solo por Tailscale Serve
+      # Por defecto solo en este equipo. Para usarla desde el móvil en la red local,
+      # define API_BIND_ADDRESS con la IP local del PC en el .env de la raíz.
+      - "${API_BIND_ADDRESS:-127.0.0.1}:${API_PORT:-8080}:8080"
     volumes:
       - ./data:/data                # Backups y logs locales persistidos fuera del contenedor
     cap_drop:
