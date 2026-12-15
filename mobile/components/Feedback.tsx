@@ -153,7 +153,7 @@ export function FeedbackProvider({ children }: PropsWithChildren) {
                   </Pressable>
                 ))}
               </View>
-              <View style={styles.dialogActions}>
+              <View style={[styles.dialogActions, styles.choiceActions]}>
                 <AppButton title={choice.cancelLabel ?? 'Cancelar'} variant="quiet" onPress={() => close(false)} />
               </View>
             </Pressable>
@@ -227,10 +227,10 @@ const styles = StyleSheet.create({
   dialogMessage: { color: theme.colors.textSecondary, ...theme.type.body, marginTop: 8 },
   dialogActions: { gap: 8, marginTop: 22 },
   choices: { gap: 10, marginTop: 18 },
+  choiceActions: { marginTop: 12 },
   choiceHeading: { color: theme.colors.secondary, fontSize: 13, fontWeight: '700', marginBottom: 6 },
   choiceTag: {
-    minWidth: 52,
-    paddingHorizontal: 8,
+    width: 58,
     paddingVertical: 5,
     borderRadius: 8,
     backgroundColor: theme.colors.primarySoft,

@@ -30,21 +30,20 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
 
   async function download() {
     const format = await choose<BackupFormat>({
-      title: '¿En qué formato la quieres?',
-      message: 'Las dos tienen los mismos datos de la copia.',
-      icon: 'download-outline',
+      label: `Copia del ${formatDateTime(item.fecha)}`,
+      title: '¿Cómo la quieres?',
       options: [
         {
           value: 'dump',
-          label: 'Copia para restaurar (.dump)',
-          description: 'La opción recomendada para recuperar tu base más adelante.',
-          icon: 'archive-outline',
+          tag: 'DUMP',
+          label: 'Para recuperar tu base',
+          description: 'La opción recomendada.',
         },
         {
           value: 'sql',
-          label: 'Archivo de texto (.sql)',
-          description: 'Se puede abrir y leer, o ejecutar en otra base PostgreSQL.',
-          icon: 'document-text-outline',
+          tag: 'SQL',
+          label: 'Para abrir y leer',
+          description: 'Un archivo de texto con tus datos.',
         },
       ],
     });
@@ -66,7 +65,7 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
         'danger',
         'No pudimos descargar la copia',
         missingFormat
-          ? `Esta copia no está disponible como .${format}. Prueba con el otro formato.`
+          ? 'Esta copia no está disponible así. Prueba con la otra opción.'
           : friendlyError(error),
       );
     } finally {
