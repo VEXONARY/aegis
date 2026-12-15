@@ -23,11 +23,15 @@ export type ChoiceOption<T extends string> = {
   label: string;
   description?: string;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** Nombre corto que se muestra en lugar del icono, p. ej. «SQL». */
+  tag?: string;
 };
 type ChooseOptions<T extends string> = {
   title: string;
   message?: string;
   icon?: keyof typeof Ionicons.glyphMap;
+  /** Texto breve sobre el título (p. ej. de qué se trata); sustituye al icono. */
+  label?: string;
   options: ChoiceOption<T>[];
   cancelLabel?: string;
 };
@@ -120,9 +124,13 @@ export function FeedbackProvider({ children }: PropsWithChildren) {
           )}
           {choice && !dialog && (
             <Pressable style={styles.dialog} onPress={() => {}} accessibilityViewIsModal>
-              <View style={[styles.dialogIcon, { backgroundColor: theme.colors.primarySoft }]}>
-                <Ionicons name={choice.icon ?? 'help-circle-outline'} size={26} color={theme.colors.secondary} />
-              </View>
+              {choice.label ? (
+                <Text style={styles.choiceHeading}>{choice.label}</Text>
+              ) : (
+                <View style={[styles.dialogIcon, { backgroundColor: theme.colors.primarySoft }]}>
+                  <Ionicons name={choice.icon ?? 'help-circle-outline'} size={26} color={theme.colors.secondary} />
+                </View>
+              )}
               <Text style={styles.dialogTitle}>{choice.title}</Text>
               {!!choice.message && <Text style={styles.dialogMessage}>{choice.message}</Text>}
               <View style={styles.choices}>
@@ -134,7 +142,9 @@ export function FeedbackProvider({ children }: PropsWithChildren) {
                     onPress={() => pick(option.value)}
                     style={({ pressed }) => [styles.choice, pressed && styles.choicePressed]}
                   >
-                    {option.icon && <Ionicons name={option.icon} size={22} color={theme.colors.secondary} />}
+                    {option.tag ? (
+                      <View style={styles.choiceTag}><Text style={styles.choiceTagText}>{option.tag}</Text></View>
+                    ) : option.icon && <Ionicons name={option.icon} size={22} color={theme.colors.secondary} />}
                     <View style={styles.choiceCopy}>
                       <Text style={styles.choiceLabel}>{option.label}</Text>
                       {!!option.description && <Text style={styles.choiceDescription}>{option.description}</Text>}
@@ -216,13 +226,24 @@ const styles = StyleSheet.create({
   dialogTitle: { color: theme.colors.text, ...theme.type.title },
   dialogMessage: { color: theme.colors.textSecondary, ...theme.type.body, marginTop: 8 },
   dialogActions: { gap: 8, marginTop: 22 },
-  choices: { gap: 10, marginTop: 20 },
+  choices: { gap: 10, marginTop: 18 },
+  choiceHeading: { color: theme.colors.secondary, fontSize: 13, fontWeight: '700', marginBottom: 6 },
+  choiceTag: {
+    minWidth: 52,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: theme.colors.primarySoft,
+    alignItems: 'center',
+  },
+  choiceTagText: { color: theme.colors.secondary, fontSize: 13, fontWeight: '800' },
   choice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 14,
-    minHeight: 64,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    minHeight: 56,
     borderRadius: theme.radius.medium,
     borderWidth: 1,
     borderColor: theme.colors.border,
