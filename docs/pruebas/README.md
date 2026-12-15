@@ -7,7 +7,7 @@ cd backend
 pytest -p no:cacheprovider
 ```
 
-Sin `TEST_DATABASE_URL`, las pruebas que requieren persistencia se omiten.
+Sin `TEST_DATABASE_URL`, las pruebas que requieren persistencia se omiten. Las pruebas ignoran `DB_HOST` y el resto de variables `DB_*` del `.env`, para no tocar nunca la base real.
 
 GitHub Actions reparte las pruebas PostgreSQL en tres shards paralelos. Cada shard tiene su propia base desechable y usa `pytest-split`; `backend/.test_durations` conserva los tiempos de referencia para equilibrarlos. Si cambia significativamente el conjunto de pruebas, actualiza esos tiempos ejecutando una pasada completa:
 

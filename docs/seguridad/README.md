@@ -1,6 +1,6 @@
 # Seguridad
 
-- PostgreSQL es obligatorio y solo el backend conoce `DATABASE_URL`.
+- PostgreSQL es obligatorio y solo el backend conoce los datos de conexión (`DB_*` o `DATABASE_URL`).
 - Cada cuenta queda aislada por `owner_user_id`; todas las operaciones de recursos aplican ese filtro.
 - Los proyectos y cuentas ajenos responden como inexistentes, sin revelar su existencia.
 - Los PAT y las cadenas de conexión se cifran en reposo; se redactan en logs y errores.

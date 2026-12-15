@@ -12,7 +12,8 @@ Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo so
 
 | Variable | Uso |
 |---|---|
-| `DATABASE_URL` | URI obligatoria de PostgreSQL. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE` | Conexión obligatoria a PostgreSQL. `DB_PORT` vale `5432` y `DB_SSLMODE` vale `require` si no se indican. |
+| `DATABASE_URL` | Alternativa en una sola URI; solo se usa si `DB_HOST` está vacío. |
 | `DB_POOL_MAX_SIZE` | Conexiones simultáneas máximas que el backend mantiene abiertas y reutiliza (por defecto 5). Ajústalo al límite de clientes del pooler. |
 | `BACKUP_DIR` | Directorio de archivos de backup cifrados. |
 | `BACKUP_KEEP_COUNT` | Cantidad local máxima por proyecto. |
@@ -24,4 +25,4 @@ Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo so
 | `API_DOCS_ENABLED` | Habilita o deshabilita OpenAPI. |
 | `JWT_TTL_MINUTES`, `REFRESH_TTL_DAYS` | Duración de sesiones. |
 
-`DATABASE_URL` y las claves son secretos exclusivos del servidor. La app móvil solo necesita `EXPO_PUBLIC_API_URL`.
+Los datos de conexión a la base (`DB_*` o `DATABASE_URL`) y las claves son secretos exclusivos del servidor. La app móvil solo necesita `EXPO_PUBLIC_API_URL`.
