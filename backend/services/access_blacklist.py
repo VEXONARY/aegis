@@ -62,6 +62,10 @@ class AccessBlacklist:
 class PersistentAccessBlacklist:
     """Lista persistente para el proceso de aplicación (misma interfaz)."""
 
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._last_purge = 0.0
+
     def revoke(self, jti: str, exp: int) -> None:
         from core import db
         db.execute(
@@ -75,12 +79,21 @@ class PersistentAccessBlacklist:
             return False
         from core import db
         now = int(time.time())
-        with db.connect() as conn:
-            conn.execute("DELETE FROM access_token_revocations WHERE expires_at < ?", (now,))
-            return conn.execute(
-                "SELECT 1 FROM access_token_revocations WHERE jti = ? AND expires_at >= ?",
-                (jti, now),
-            ).fetchone() is not None
+        self._purge_expired(now)
+        # El filtro por expires_at basta para decidir: la limpieza solo libera espacio.
+        return db.fetch_one(
+            "SELECT 1 FROM access_token_revocations WHERE jti = ? AND expires_at >= ?",
+            (jti, now),
+        ) is not None
+
+    def _purge_expired(self, now: int) -> None:
+        """Borra revocaciones caducadas como mucho una vez por minuto, no en cada petición."""
+        with self._lock:
+            if time.monotonic() - self._last_purge < _COOLDOWN_REFRESH_SECONDS and self._last_purge:
+                return
+            self._last_purge = time.monotonic()
+        from core import db
+        db.execute("DELETE FROM access_token_revocations WHERE expires_at < ?", (now,))
 
 
 blacklist = PersistentAccessBlacklist()

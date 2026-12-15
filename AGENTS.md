@@ -25,6 +25,6 @@
 
 ## Seguridad
 
-- `DATABASE_URL` debe apuntar a PostgreSQL y permanecer solo en el servidor.
+- La conexión a la base (`DB_*` o `DATABASE_URL`) debe apuntar a PostgreSQL y permanecer solo en el servidor.
 - Nunca guardes `.env`, tokens, cadenas de conexión o backups generados en Git.
 - Mantén el cifrado y la redacción de secretos en los flujos de conexión y backups.

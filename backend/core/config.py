@@ -7,10 +7,13 @@ hardcodeadas en el código.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from psycopg.conninfo import make_conninfo
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
@@ -24,9 +27,9 @@ class Settings:
 
         self.package_dir = PROJECT_ROOT
 
-        self.encryption_key: str = self._required("ENCRYPTION_KEY")
+        self.encryption_key: str = self._fernet_key("ENCRYPTION_KEY")
 
-        self.backup_encryption_key: str = self._required("BACKUP_ENCRYPTION_KEY")
+        self.backup_encryption_key: str = self._fernet_key("BACKUP_ENCRYPTION_KEY")
 
         self.api_docs_enabled: bool = os.getenv("API_DOCS_ENABLED", "").strip().lower() in ("1", "true", "yes", "on")
 
@@ -46,9 +49,10 @@ class Settings:
 
         self.session_secret: str = self._required("SESSION_SECRET")
 
-        self.database_url: str = self._required("DATABASE_URL")
-        if not self.database_url.startswith(("postgres://", "postgresql://")):
-            raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
+        # Cadena de conexión de psycopg para la base de la app (URL o «clave=valor»).
+        self.database_url: str = self._database_conninfo()
+        # Conexiones simultáneas máximas a la base de la app (el pooler de Supabase limita clientes).
+        self.db_pool_max_size: int = max(1, self._int_env("DB_POOL_MAX_SIZE", 5))
         self.backup_dir: Path = Path(os.getenv("BACKUP_DIR", str(PROJECT_ROOT / "data" / "backups")))
 
         self.backup_keep_count: int = self._int_env("BACKUP_KEEP_COUNT", 10)
@@ -99,6 +103,48 @@ class Settings:
                 "Revisa el archivo .env (usa .env.example como plantilla)."
             )
         return value
+
+    @classmethod
+    def _fernet_key(cls, name: str) -> str:
+        """Exige una clave Fernet válida al arrancar en lugar de fallar al cifrar."""
+        value = cls._required(name)
+        try:
+            valid = len(base64.urlsafe_b64decode(value.encode("ascii"))) == 32
+        except (binascii.Error, UnicodeEncodeError, ValueError):
+            valid = False
+        if not valid:
+            raise RuntimeError(
+                f"La variable {name!r} no es una clave Fernet válida (32 bytes en base64 url-safe). "
+                "Genera una con: python -c \"from cryptography.fernet import Fernet; "
+                "print(Fernet.generate_key().decode())\""
+            )
+        return value
+
+    @classmethod
+    def _database_conninfo(cls) -> str:
+        """Conexión a la base de la app desde DB_HOST, DB_PORT, DB_NAME, DB_USER,
+        DB_PASSWORD y DB_SSLMODE. Si no hay DB_HOST, se usa DATABASE_URL."""
+        if os.getenv("DB_HOST", "").strip():
+            port = os.getenv("DB_PORT", "").strip() or "5432"
+            if not port.isdigit():
+                raise RuntimeError("DB_PORT debe ser un número de puerto, por ejemplo 5432.")
+            return make_conninfo(
+                host=cls._required("DB_HOST"),
+                port=port,
+                dbname=cls._required("DB_NAME"),
+                user=cls._required("DB_USER"),
+                password=cls._required("DB_PASSWORD"),
+                sslmode=os.getenv("DB_SSLMODE", "").strip() or "require",
+            )
+        url = os.getenv("DATABASE_URL", "").strip()
+        if not url:
+            raise RuntimeError(
+                "Falta la conexión a la base de datos: define DB_HOST, DB_PORT, DB_NAME, "
+                "DB_USER, DB_PASSWORD y DB_SSLMODE en el archivo .env (usa .env.example)."
+            )
+        if not url.startswith(("postgres://", "postgresql://")):
+            raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
+        return url
 
     @staticmethod
     def _int_env(name: str, default: int) -> int:

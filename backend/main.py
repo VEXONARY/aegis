@@ -115,6 +115,7 @@ async def main() -> None:
             await jobs_task
         except asyncio.CancelledError:
             pass
+        db_core.close_pool()
 
 
 if __name__ == "__main__":

@@ -95,7 +95,8 @@ def create_app() -> FastAPI:
         allow_origins=settings().cors_allowed_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        # Idempotency-Key: la app la envía al pedir una copia (POST /backup-jobs).
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
     )
 
     # Esquema de seguridad Bearer para el botón "Authorize" de Swagger.

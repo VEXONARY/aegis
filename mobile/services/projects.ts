@@ -71,6 +71,20 @@ export async function testPostgresConnection(
   );
 }
 
+export type ConnectionState = 'conectada' | 'desconectada' | 'sin_comprobar';
+
+export type ProjectConnection = {
+  estado: ConnectionState;
+  detalle: string;
+  server_version?: string | null;
+  latency_ms?: number | null;
+};
+
+/** Comprueba si Aegis puede conectarse ahora mismo a una base guardada. */
+export async function getProjectConnection(request: SessionRequest, projectId: number) {
+  return request<ProjectConnection>('/projects/' + projectId + '/connection');
+}
+
 export async function getProject(request: SessionRequest, projectId: number) {
   return request<Project>('/projects/' + projectId);
 }

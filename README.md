@@ -4,7 +4,7 @@ Aegis permite administrar conexiones PostgreSQL y copias de seguridad desde una 
 
 ## Requisitos
 
-- PostgreSQL 16 o compatible y `DATABASE_URL` configurada.
+- PostgreSQL 16 o compatible y la conexión configurada en `backend/.env` (`DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`…).
 - Python según `backend/requirements.txt` y `pg_dump` disponible en el servidor.
 - Node.js y Expo para desarrollar el cliente en `mobile/`.
 - Claves únicas para `ENCRYPTION_KEY`, `BACKUP_ENCRYPTION_KEY` y `SESSION_SECRET`.

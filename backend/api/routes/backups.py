@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from urllib.parse import quote
 
@@ -64,12 +65,18 @@ async def download_backup(
 
     audit_srv.log_action("app_backup_descarga", "ok", app_user_id=admin["id"],
                          project_id=row["project_id"], detalle=f"backup={backup_id}, formato={file_format}")
-    filename = f"{row['slug']}_{row['fecha'].replace(':', '').replace(' ', '_')}.{file_format}"
+    filename = f"{row['slug']}_{_filename_stamp(row['fecha'])}.{file_format}"
     return StreamingResponse(
         crypto.iter_decrypted_file(artifact),
         media_type="application/octet-stream",
         headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(filename)}"},
     )
+
+
+def _filename_stamp(fecha) -> str:
+    """«2026-12-14 23:31:03.4+00» → «2026-12-14_2331» (fecha UTC de la copia)."""
+    match = re.match(r"(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})", str(fecha or ""))
+    return f"{match.group(1)}_{match.group(2)}{match.group(3)}" if match else "copia"
 
 
 def _relative_ruta(ruta: str | None) -> str | None:

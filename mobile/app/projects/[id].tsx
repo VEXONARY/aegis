@@ -1,7 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { File, Paths } from 'expo-file-system';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +7,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import Notice from '@/components/Notice';
-import { apiUrl } from '@/services/api';
+import { ApiError } from '@/services/api';
+import { BackupFormat, backupFileName, downloadBackup } from '@/services/downloads';
 import { formatBytes, formatDateTime, formatRelative, providerName } from '@/services/format';
 import { friendlyBackupProblem, friendlyError } from '@/services/messages';
 import { archiveProject, BackupHistoryItem, getProjectHistory, ProjectHistory } from '@/services/projects';
@@ -23,33 +22,53 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
   canDownload: boolean;
   renewAccessToken: () => Promise<string>;
 }) {
-  const { notify } = useFeedback();
+  const { notify, choose } = useFeedback();
   const [downloading, setDownloading] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const success = item.resultado === 'ok';
   const size = formatBytes(item.tamaño_archivo);
 
   async function download() {
+    const format = await choose<BackupFormat>({
+      label: `Copia del ${formatDateTime(item.fecha)}`,
+      title: '¿Cómo la quieres?',
+      options: [
+        {
+          value: 'dump',
+          tag: 'DUMP',
+          label: 'Para recuperar tu base',
+          description: 'La opción recomendada.',
+        },
+        {
+          value: 'sql',
+          tag: 'SQL',
+          label: 'Para abrir y leer',
+          description: 'Un archivo de texto con tus datos.',
+        },
+      ],
+    });
+    if (!format) return;
     setDownloading(true);
     setProgress(0);
-    let file: File | undefined;
     try {
       const accessToken = await renewAccessToken();
-      file = await File.downloadFileAsync(
-        apiUrl('/backups/' + item.id + '/download?format=dump'),
-        new File(Paths.cache, `${projectSlug}-copia-${item.id}.dump`),
-        {
-          headers: { Authorization: 'Bearer ' + accessToken },
-          idempotent: true,
-          onProgress: ({ bytesWritten, totalBytes }) => setProgress(totalBytes > 0 ? Math.floor((bytesWritten / totalBytes) * 100) : null),
-        },
-      );
-      if (!await Sharing.isAvailableAsync()) throw new Error('Este dispositivo no permite guardar o compartir archivos desde la app.');
-      await Sharing.shareAsync(file.uri, { mimeType: 'application/octet-stream', dialogTitle: 'Guardar copia de seguridad' });
+      await downloadBackup({
+        backupId: item.id,
+        format,
+        fileName: backupFileName(projectSlug, item.fecha, item.id, format),
+        accessToken,
+        onProgress: setProgress,
+      });
     } catch (error) {
-      notify('danger', 'No pudimos descargar la copia', friendlyError(error));
+      const missingFormat = error instanceof ApiError && error.status === 404;
+      notify(
+        'danger',
+        'No pudimos descargar la copia',
+        missingFormat
+          ? 'Esta copia no está disponible así. Prueba con la otra opción.'
+          : friendlyError(error),
+      );
     } finally {
-      file?.delete();
       setDownloading(false);
       setProgress(null);
     }
@@ -73,11 +92,12 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
           onPress={() => void download()}
           accessibilityRole="button"
           accessibilityLabel={`Descargar la copia del ${formatDateTime(item.fecha)}`}
-          style={({ pressed }) => [styles.downloadButton, pressed && styles.pressed]}
+          hitSlop={6}
+          style={({ pressed }) => [styles.downloadButton, pressed && styles.downloadPressed]}
         >
           {downloading
             ? <Text style={styles.downloadText}>{progress === null ? '…' : `${progress}%`}</Text>
-            : <Ionicons name="download-outline" size={20} color={theme.colors.secondary} />}
+            : <Ionicons name="arrow-down" size={22} color={theme.colors.secondary} />}
         </Pressable>
       )}
     </View>
@@ -237,9 +257,9 @@ const styles = StyleSheet.create({
   historyTitle: { color: theme.colors.text, fontSize: 15, fontWeight: '600' },
   historyDetail: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 2 },
   historyProblem: { color: theme.colors.danger, fontSize: 13, lineHeight: 18, marginTop: 4 },
-  downloadButton: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primarySoft },
+  downloadButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  downloadPressed: { backgroundColor: theme.colors.primarySoft },
   downloadText: { color: theme.colors.secondary, fontSize: 12, fontWeight: '700' },
-  pressed: { opacity: 0.75 },
   empty: { alignItems: 'center', padding: 28, borderRadius: theme.radius.large, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.borderStrong },
   emptyTitle: { color: theme.colors.text, ...theme.type.heading, marginTop: 10 },
   emptyText: { color: theme.colors.textSecondary, ...theme.type.small, textAlign: 'center', marginTop: 4 },

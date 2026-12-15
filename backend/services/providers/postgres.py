@@ -184,6 +184,7 @@ def test_connection(connection: str, timeout: int = 15) -> ConnectionTest:
         return ConnectionTest(
             ok=True,
             detalle="verificación omitida (psql no está instalado)",
+            checked=False,
         )
 
     data = parse_dsn(connection)

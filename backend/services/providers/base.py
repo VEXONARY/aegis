@@ -27,3 +27,5 @@ class ConnectionTest:
     database: str | None = None
     server_version: str | None = None
     latency_ms: float | None = None
+    # False cuando no se pudo comprobar de verdad (p. ej. falta psql en el servidor).
+    checked: bool = True

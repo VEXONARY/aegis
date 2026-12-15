@@ -1,6 +1,6 @@
 # Persistencia
 
-PostgreSQL es obligatorio para el servicio. `DATABASE_URL` no puede estar vacía; si falta, la configuración detiene el arranque. El esquema inicial está en `backend/db/schema.postgres.sql` y las migraciones incrementales en `backend/db/migrations/postgres/`.
+PostgreSQL es obligatorio para el servicio. La conexión se define con `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `DB_SSLMODE` (o con `DATABASE_URL` si `DB_HOST` está vacío); si falta, la configuración detiene el arranque. El esquema inicial está en `backend/db/schema.postgres.sql` y las migraciones incrementales en `backend/db/migrations/postgres/`.
 
 ## Schemas
 
