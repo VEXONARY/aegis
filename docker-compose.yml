@@ -1,8 +1,8 @@
 services:
   backend:
     build: ./backend
-    image: supabase-backups-api:latest
-    container_name: supabase-backups-api
+    image: aegis:latest
+    container_name: aegis
     restart: unless-stopped
     user: "1000:1000"
     env_file: ./backend/.env
