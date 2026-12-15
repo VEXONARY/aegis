@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from dotenv import load_dotenv
+from psycopg.conninfo import make_conninfo
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
@@ -48,9 +49,8 @@ class Settings:
 
         self.session_secret: str = self._required("SESSION_SECRET")
 
-        self.database_url: str = self._required("DATABASE_URL")
-        if not self.database_url.startswith(("postgres://", "postgresql://")):
-            raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
+        # Cadena de conexión de psycopg para la base de la app (URL o «clave=valor»).
+        self.database_url: str = self._database_conninfo()
         # Conexiones simultáneas máximas a la base de la app (el pooler de Supabase limita clientes).
         self.db_pool_max_size: int = max(1, self._int_env("DB_POOL_MAX_SIZE", 5))
         self.backup_dir: Path = Path(os.getenv("BACKUP_DIR", str(PROJECT_ROOT / "data" / "backups")))
@@ -119,6 +119,32 @@ class Settings:
                 "print(Fernet.generate_key().decode())\""
             )
         return value
+
+    @classmethod
+    def _database_conninfo(cls) -> str:
+        """Conexión a la base de la app desde DB_HOST, DB_PORT, DB_NAME, DB_USER,
+        DB_PASSWORD y DB_SSLMODE. Si no hay DB_HOST, se usa DATABASE_URL."""
+        if os.getenv("DB_HOST", "").strip():
+            port = os.getenv("DB_PORT", "").strip() or "5432"
+            if not port.isdigit():
+                raise RuntimeError("DB_PORT debe ser un número de puerto, por ejemplo 5432.")
+            return make_conninfo(
+                host=cls._required("DB_HOST"),
+                port=port,
+                dbname=cls._required("DB_NAME"),
+                user=cls._required("DB_USER"),
+                password=cls._required("DB_PASSWORD"),
+                sslmode=os.getenv("DB_SSLMODE", "").strip() or "require",
+            )
+        url = os.getenv("DATABASE_URL", "").strip()
+        if not url:
+            raise RuntimeError(
+                "Falta la conexión a la base de datos: define DB_HOST, DB_PORT, DB_NAME, "
+                "DB_USER, DB_PASSWORD y DB_SSLMODE en el archivo .env (usa .env.example)."
+            )
+        if not url.startswith(("postgres://", "postgresql://")):
+            raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
+        return url
 
     @staticmethod
     def _int_env(name: str, default: int) -> int:
