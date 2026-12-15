@@ -92,11 +92,12 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
           onPress={() => void download()}
           accessibilityRole="button"
           accessibilityLabel={`Descargar la copia del ${formatDateTime(item.fecha)}`}
-          style={({ pressed }) => [styles.downloadButton, pressed && styles.pressed]}
+          hitSlop={6}
+          style={({ pressed }) => [styles.downloadButton, pressed && styles.downloadPressed]}
         >
           {downloading
             ? <Text style={styles.downloadText}>{progress === null ? '…' : `${progress}%`}</Text>
-            : <Ionicons name="download-outline" size={20} color={theme.colors.secondary} />}
+            : <Ionicons name="arrow-down" size={22} color={theme.colors.secondary} />}
         </Pressable>
       )}
     </View>
@@ -256,9 +257,9 @@ const styles = StyleSheet.create({
   historyTitle: { color: theme.colors.text, fontSize: 15, fontWeight: '600' },
   historyDetail: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 2 },
   historyProblem: { color: theme.colors.danger, fontSize: 13, lineHeight: 18, marginTop: 4 },
-  downloadButton: { width: 46, height: 46, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primarySoft },
+  downloadButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  downloadPressed: { backgroundColor: theme.colors.primarySoft },
   downloadText: { color: theme.colors.secondary, fontSize: 12, fontWeight: '700' },
-  pressed: { opacity: 0.75 },
   empty: { alignItems: 'center', padding: 28, borderRadius: theme.radius.large, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.borderStrong },
   emptyTitle: { color: theme.colors.text, ...theme.type.heading, marginTop: 10 },
   emptyText: { color: theme.colors.textSecondary, ...theme.type.small, textAlign: 'center', marginTop: 4 },
