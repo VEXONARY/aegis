@@ -94,6 +94,8 @@ _last_returned: "weakref.WeakKeyDictionary[Any, float]" = weakref.WeakKeyDiction
 
 def _configure(conn) -> None:
     conn.execute("SET search_path TO " + APP_SEARCH_PATH)
+    # Fechas siempre en UTC, sea cual sea la zona horaria del servidor.
+    conn.execute("SET TimeZone TO 'UTC'")
 
 
 def _check(conn) -> None:

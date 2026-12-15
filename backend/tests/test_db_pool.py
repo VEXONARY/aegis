@@ -129,3 +129,15 @@ def test_execute_many_es_atomico(db):
         pass
 
     assert db.fetch_one("SELECT 1 AS hay FROM app_users WHERE username = ?", ("lote",)) is not None
+
+
+def test_la_sesion_usa_utc_aunque_el_servidor_tenga_otra_zona(db, monkeypatch):
+    """El VPS usa -05 y Supabase UTC: la app siempre trabaja en UTC."""
+    from core import db as db_mod
+
+    db_mod.close_pool()
+    monkeypatch.setenv("PGTZ", "America/Lima")  # Simula un servidor con otra zona horaria.
+    try:
+        assert db_mod.fetch_one("SHOW TimeZone")["TimeZone"] == "UTC"
+    finally:
+        db_mod.close_pool()
