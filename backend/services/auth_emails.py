@@ -21,7 +21,9 @@ def _wrap(title: str, body_html: str) -> str:
 
 def verification_code(username: str, code: str, minutes: int) -> tuple[str, str, str]:
     """Devuelve (asunto, html, texto) del correo con el código de verificación."""
-    subject = f"Tu código de Aegis: {code}"
+    # El código no va en el asunto: se vería en notificaciones de bloqueo y
+    # en los registros de los servidores de correo.
+    subject = "Tu código para confirmar tu correo en Aegis"
     text = (
         f"Hola {username}:\n\n"
         f"Tu código para confirmar tu correo en Aegis es: {code}\n\n"

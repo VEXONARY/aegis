@@ -55,6 +55,7 @@ def test_registro_envia_codigo_y_no_inicia_sesion(client, db, sent_emails):
     assert mail["to"] == "ana@ejemplo.com"
     code = _code(mail)
     assert code in mail["html"]
+    assert code not in mail["subject"]
 
     row = _user_row(db, "ana")
     assert row["email"] == "ana@ejemplo.com"
