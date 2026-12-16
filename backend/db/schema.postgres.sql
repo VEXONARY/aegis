@@ -16,7 +16,14 @@ CREATE TABLE IF NOT EXISTS identity.app_users (
     locked_until TEXT,
     totp_secret TEXT,
     totp_pending_secret TEXT,
-    totp_enabled SMALLINT NOT NULL DEFAULT 0
+    totp_enabled SMALLINT NOT NULL DEFAULT 0,
+    -- Correo y celular (migración 0004). Los índices únicos sin distinguir
+    -- mayúsculas sobre lower(username) y lower(email) los crea esa migración,
+    -- porque en una base existente estas columnas aún no existen aquí.
+    email TEXT,
+    phone TEXT,
+    email_verified SMALLINT NOT NULL DEFAULT 0,
+    email_verified_at TIMESTAMPTZ
 );
 
 CREATE TABLE IF NOT EXISTS integrations.accounts (
@@ -75,6 +82,18 @@ CREATE TABLE IF NOT EXISTS identity.refresh_sessions (
     expires_at DOUBLE PRECISION NOT NULL
 );
 
+-- Código de verificación de correo vigente por cuenta (solo su hash HMAC).
+CREATE TABLE IF NOT EXISTS identity.email_verifications (
+    app_user_id BIGINT PRIMARY KEY REFERENCES identity.app_users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    send_count INTEGER NOT NULL DEFAULT 1,
+    window_started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS identity.access_token_revocations (
     jti TEXT PRIMARY KEY,
     expires_at BIGINT NOT NULL
@@ -101,6 +120,7 @@ CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit.audit_log (timestamp DES
 CREATE INDEX IF NOT EXISTS idx_refresh_sessions_user ON identity.refresh_sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_refresh_sessions_expiry ON identity.refresh_sessions (expires_at);
 CREATE INDEX IF NOT EXISTS idx_access_token_revocations_expiry ON identity.access_token_revocations (expires_at);
+CREATE INDEX IF NOT EXISTS idx_email_verifications_created ON identity.email_verifications (created_at);
 CREATE INDEX IF NOT EXISTS idx_backup_jobs_queue ON backups.backup_jobs (status, created_at);
 
 ALTER TABLE identity.app_users ENABLE ROW LEVEL SECURITY;
@@ -109,6 +129,7 @@ ALTER TABLE app.projects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE backups.backup_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit.audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.refresh_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE identity.email_verifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.access_token_revocations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE backups.backup_jobs ENABLE ROW LEVEL SECURITY;
 
