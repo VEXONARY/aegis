@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -15,7 +15,9 @@ import { theme } from '@/theme';
 
 export default function LoginScreen() {
   const { signIn } = useSession();
-  const [username, setUsername] = useState('');
+  const params = useLocalSearchParams<{ identifier?: string; verified?: string }>();
+  const justVerified = params.verified === '1';
+  const [username, setUsername] = useState(typeof params.identifier === 'string' ? params.identifier : '');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [codeRequired, setCodeRequired] = useState(false);
@@ -34,7 +36,9 @@ export default function LoginScreen() {
       await signIn(await api.login(username.trim(), password, code.trim()));
       router.replace('/(tabs)');
     } catch (cause) {
-      if (cause instanceof ApiError && cause.totpRequired && !codeRequired) {
+      if (cause instanceof ApiError && cause.emailVerificationRequired) {
+        router.push({ pathname: '/verify', params: { email: cause.email } });
+      } else if (cause instanceof ApiError && cause.totpRequired && !codeRequired) {
         setCodeRequired(true);
         setTimeout(() => codeRef.current?.focus(), 150);
       } else {
@@ -55,19 +59,22 @@ export default function LoginScreen() {
             <Text style={styles.subtitle}>Entra para ver tus bases y sus copias de seguridad.</Text>
 
             <View style={styles.form}>
+              {justVerified && <View style={styles.error}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu contraseña para entrar." /></View>}
               <Field
-                label="Usuario"
+                label="Usuario o correo"
                 icon="person-outline"
                 value={username}
                 onChangeText={setUsername}
-                placeholder="Tu nombre de usuario"
+                placeholder="ana.ruiz o ana@ejemplo.com"
                 textContentType="username"
                 autoComplete="username"
                 returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}
+                autoFocus={!username}
               />
               <Field
                 ref={passwordRef}
+                autoFocus={justVerified}
                 label="Contraseña"
                 icon="lock-closed-outline"
                 value={password}
