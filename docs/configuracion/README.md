@@ -24,5 +24,11 @@ Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo so
 | `CORS_ALLOWED_ORIGINS` | Orígenes web autorizados por CORS, separados por comas. Por defecto permite `http://localhost:8081` y `http://127.0.0.1:8081` para Expo Web local. |
 | `API_DOCS_ENABLED` | Habilita o deshabilita OpenAPI. |
 | `JWT_TTL_MINUTES`, `REFRESH_TTL_DAYS` | Duración de sesiones. |
+| `BREVO_API_KEY` | Clave de la API v3 de Brevo (empieza por `xkeysib-`) para enviar los códigos de verificación. Sin ella, el registro de cuentas nuevas responde que el envío de correos no está disponible. |
+| `EMAIL_SENDER_ADDRESS`, `EMAIL_SENDER_NAME` | Remitente de los correos; debe ser un correo o dominio verificado en Brevo. Obligatorio si hay `BREVO_API_KEY`. |
+| `EMAIL_CODE_TTL_MINUTES` | Minutos de validez del código (entre 5 y 60; 10 por defecto). |
+| `BREVO_API_URL` | Solo para pruebas con un simulador. Por defecto `https://api.brevo.com/v3`; solo admite `http://` en `localhost`. |
+
+El servicio no arranca si `BREVO_API_KEY` no tiene el formato de la API v3 (por ejemplo, si es una clave SMTP `xsmtpsib-`), si falta un remitente válido o si `BREVO_API_URL` no usa HTTPS. El error nunca repite la clave.
 
 Los datos de conexión a la base (`DB_*` o `DATABASE_URL`) y las claves son secretos exclusivos del servidor. La app móvil solo necesita `EXPO_PUBLIC_API_URL`.

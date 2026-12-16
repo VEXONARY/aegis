@@ -4,7 +4,7 @@ FastAPI expone los recursos consumidos por la app Expo bajo `/api`. El backend v
 
 ## Rutas principales
 
-- `/api/auth`: registro, login, refresh, perfil y TOTP.
+- `/api/auth`: registro con correo verificado, login, refresh, perfil y TOTP (detalle abajo).
 - `/api/accounts`: cuentas de proveedor propias.
 - `/api/projects`: proyectos y prueba de conexión PostgreSQL.
   - `GET /api/projects/{id}/connection`: comprueba si la base guardada responde ahora. Devuelve `estado` (`conectada`, `desconectada` o `sin_comprobar` cuando el servidor no tiene `psql`), `detalle`, `server_version` y `latency_ms`. Nunca devuelve la conexión. Tiempo máximo: 8 s.
@@ -14,3 +14,24 @@ FastAPI expone los recursos consumidos por la app Expo bajo `/api`. El backend v
 - `/api/health`: estado del servicio.
 
 La API exige PostgreSQL configurado por `DATABASE_URL`. No expone credenciales de servidor al cliente. La documentación OpenAPI se habilita solo con `API_DOCS_ENABLED=true`.
+
+## Registro e inicio de sesión
+
+| Método y ruta | Cuerpo | Respuestas |
+|---|---|---|
+| `POST /api/auth/register` | `username`, `email`, `password`, `phone` (opcional) | `202` con `detail` (siempre el mismo texto, también si el correo ya existe); `400` dato no válido; `409` el usuario no está disponible; `503` no se puede enviar correo. No inicia sesión. |
+| `POST /api/auth/verify-email` | `email`, `code` | `200` correo confirmado; `400` código incorrecto, vencido, agotado o correo desconocido (mismo mensaje). |
+| `POST /api/auth/resend-code` | `email` | `202` con el mismo `detail` en todos los casos; `503` si Brevo falla. |
+| `POST /api/auth/login` | `identifier` (usuario o correo; se acepta `username` por compatibilidad), `password`, `code` (TOTP, si aplica) | `200` con `access_token`, `refresh_token` y `user`; `401` credenciales incorrectas (mensaje uniforme) o `totp_required`; `403` con `email_verification_required: true` y `email` si la contraseña es correcta pero el correo no está confirmado. |
+
+Reglas:
+
+- `username`: 3 a 32 caracteres (letras, números, `.`, `_`, `-`), único sin distinguir mayúsculas.
+- `email`: único sin distinguir mayúsculas; se guarda en minúsculas.
+- `password`: entre 12 y 256 caracteres.
+- `phone`: opcional, de 7 a 15 dígitos con `+` inicial opcional; se guardan solo los dígitos.
+- El código tiene 6 dígitos, caduca a los `EMAIL_CODE_TTL_MINUTES` (10 por defecto), sirve una vez y admite 5 intentos. Pedir otro invalida el anterior; hay 60 s de espera entre envíos y como mucho 5 envíos por cuenta cada 24 horas.
+- Las cuentas que no confirman su correo en 24 horas se eliminan en el siguiente registro, liberando el usuario y el correo.
+- Límites por IP: registro 10/hora; verificación 10/minuto y 30/hora; reenvío 3/minuto y 10/hora; login 5/minuto y 60/hora.
+
+`/api/auth/me` y `/api/auth/refresh` incluyen `email` en el usuario.

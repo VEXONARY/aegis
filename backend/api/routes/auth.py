@@ -8,8 +8,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from api.deps import get_current_user
-from api.rate_limit import limiter
-from core import db
+from api.rate_limit import client_address, limiter
 from core.config import settings
 from core import jwt
 from core.jwt import create_token
@@ -17,6 +16,9 @@ from services import access_blacklist
 from services import audit as audit_srv
 from services import refresh_tokens
 from services import app_users as app_users_srv
+from services import email_brevo
+from services import email_verification as verification_srv
+from services import registration as registration_srv
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -37,120 +39,169 @@ def _qr_svg_data_uri(content: str) -> str:
     return "data:image/svg+xml;charset=utf-8," + urllib.parse.quote(buf.getvalue().decode("utf-8"))
 
 
-@router.post("/register")
-@limiter.limit("3/hour")
-async def register(request: Request):
-    """Crea una cuenta personal para usar la app desde varios dispositivos."""
-    data = await request.json()
-    username = (data.get("username") or "").strip()
-    password = data.get("password") or ""
-    if not username or not password:
-        return JSONResponse({"detail": "Usuario y contraseña son obligatorios."}, status_code=400)
-    try:
-        user_id = app_users_srv.create_app_user(username, password, rol="admin")
-    except app_users_srv.AppUserError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=400)
-    except db.INTEGRITY_ERRORS:
-        return JSONResponse({"detail": "No se pudo crear la cuenta. Elige otro usuario."}, status_code=409)
+REGISTER_ACCEPTED = "Te enviamos un código a tu correo. Escríbelo para activar tu cuenta."
+RESEND_ACCEPTED = "Si tu cuenta está pendiente de confirmar, te enviamos un código nuevo."
+INVALID_CODE = "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
+EMAIL_UNAVAILABLE = "Ahora no podemos enviar correos. Inténtalo de nuevo en unos minutos."
+BAD_CREDENTIALS = "Usuario o contraseña incorrectos."
 
-    user = app_users_srv.get_app_user_by_id(user_id)
-    refresh = refresh_tokens.refresh_store.create(user)
-    payload = {
+
+def _user_payload(user: dict) -> dict:
+    return {"id": user["id"], "username": user["username"], "rol": user["rol"],
+            "email": user.get("email"),
+            "totp_enabled": bool(user.get("totp_enabled"))}
+
+
+def _session_payload(user: dict, refresh: str) -> dict:
+    return {
         "access_token": create_token(user),
         "refresh_token": refresh,
         "expires_in": settings().jwt_ttl_seconds,
         "token_type": "bearer",
-        "user": {"id": user["id"], "username": user["username"], "rol": user["rol"],
-                 "totp_enabled": bool(user.get("totp_enabled"))},
+        "user": _user_payload(user),
     }
-    audit_srv.log_action("account_register", "ok", app_user_id=user_id)
-    return JSONResponse(payload, status_code=201)
+
+
+async def _json_body(request: Request) -> dict:
+    # Un JSON mal formado lo convierte en 400 el manejador global de la app.
+    data = await request.json()
+    return data if isinstance(data, dict) else {}
+
+
+def _text(data: dict, key: str) -> str:
+    value = data.get(key)
+    return value if isinstance(value, str) else ""
+
+
+@router.post("/register")
+@limiter.limit("10/hour")
+async def register(request: Request):
+    """Crea una cuenta pendiente y envía un código de verificación al correo.
+
+    No inicia sesión: la cuenta solo puede entrar después de confirmar el
+    correo. Si el correo ya está registrado, la respuesta es la misma.
+    """
+    data = await _json_body(request)
+    try:
+        outcome, user_id = registration_srv.register(
+            _text(data, "username"), _text(data, "email"),
+            _text(data, "password"), _text(data, "phone") or None,
+        )
+    except registration_srv.UsernameTaken as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=409)
+    except registration_srv.RegistrationError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=400)
+    except registration_srv.EmailUnavailable:
+        audit_srv.log_action("account_register", "error", detalle="no se pudo enviar el correo")
+        return JSONResponse({"detail": EMAIL_UNAVAILABLE}, status_code=503)
+    audit_srv.log_action("account_register", "ok" if outcome == registration_srv.CREATED else outcome,
+                         app_user_id=user_id)
+    return JSONResponse({"detail": REGISTER_ACCEPTED}, status_code=202)
+
+
+@router.post("/verify-email")
+@limiter.limit("10/minute")
+@limiter.limit("30/hour")
+async def verify_email(request: Request):
+    """Confirma el correo con el código recibido. Después, la cuenta puede entrar."""
+    data = await _json_body(request)
+    user_id = verification_srv.verify(_text(data, "email"), _text(data, "code"))
+    if user_id is None:
+        audit_srv.log_action("email_verify", "error", detalle="código incorrecto o vencido")
+        return JSONResponse({"detail": INVALID_CODE}, status_code=400)
+    audit_srv.log_action("email_verify", "ok", app_user_id=user_id)
+    return JSONResponse({"ok": True, "detail": "Tu correo está confirmado. Ya puedes entrar."})
+
+
+@router.post("/resend-code")
+@limiter.limit("3/minute")
+@limiter.limit("10/hour")
+async def resend_code(request: Request):
+    """Envía un código nuevo si la cuenta está pendiente (respuesta uniforme)."""
+    data = await _json_body(request)
+    try:
+        outcome = verification_srv.resend(_text(data, "email"))
+    except email_brevo.EmailDeliveryError:
+        audit_srv.log_action("email_code_resend", "error", detalle="no se pudo enviar el correo")
+        return JSONResponse({"detail": EMAIL_UNAVAILABLE}, status_code=503)
+    audit_srv.log_action("email_code_resend", outcome)
+    return JSONResponse({"detail": RESEND_ACCEPTED}, status_code=202)
 
 
 @router.post("/login")
 @limiter.limit("5/minute")
 @limiter.limit("60/hour")
 async def login(request: Request):
-    data = await request.json()
-    username = (data.get("username") or "").strip()
-    password = data.get("password") or ""
-    ip = request.client.host if request.client else ""
-    if not username or not password:
+    """Inicia sesión con correo o usuario y contraseña (solo cuentas verificadas)."""
+    data = await _json_body(request)
+    identifier = (_text(data, "identifier") or _text(data, "username")).strip()
+    password = _text(data, "password")
+    ip = client_address(request)
+    if not identifier or not password:
         return JSONResponse(
-            {"detail": "Usuario y contraseña son obligatorios."}, status_code=400
+            {"detail": "Escribe tu usuario o correo y tu contraseña."}, status_code=400
         )
 
-    locked_for = app_users_srv.get_lock_seconds(username, ip)
-    if locked_for > 0:
-        audit_srv.log_action(
-            "app_login", "error", app_user_id=None,
-            detalle=f"intento sobre cuenta bloqueada'{username}'",
-        )
+    key = app_users_srv.lockout_key(identifier)
+    if app_users_srv.get_lock_seconds(key, ip) > 0:
+        audit_srv.log_action("app_login", "error", detalle="intento sobre cuenta bloqueada")
         # Respuesta uniforme: no revela si la cuenta existe ni si está bloqueada.
-        return JSONResponse(
-            {"detail": "Usuario o contraseña incorrectos."}, status_code=401
-        )
+        return JSONResponse({"detail": BAD_CREDENTIALS}, status_code=401)
 
-    user = app_users_srv.authenticate(username, password)
+    user = app_users_srv.authenticate(identifier, password)
     if user is None:
-        attempts, locked_now = app_users_srv.record_failed_login(username, ip)
-        audit_srv.log_action(
-            "app_login", "error", app_user_id=None,
-            detalle=f"intento con usuario '{username}' (fallo #{attempts})",
-        )
+        attempts, locked_now = app_users_srv.record_failed_login(key, ip)
+        audit_srv.log_action("app_login", "error",
+                             detalle=f"credenciales incorrectas (fallo #{attempts})")
         if locked_now:
-            detail = (
-                f"Se bloqueó temporalmente la cuenta '{username}' por "
-                f"{app_users_srv.LOCKOUT_MINUTES} min tras "
-                f"{app_users_srv.MAX_FAILED_ATTEMPTS} intentos fallidos."
+            logging.getLogger("security").warning(
+                "Bloqueo temporal de inicio de sesión por %s min tras varios fallos.",
+                app_users_srv.LOCKOUT_MINUTES,
             )
-            logging.getLogger("security").warning(detail)
+        return JSONResponse({"detail": BAD_CREDENTIALS}, status_code=401)
+
+    # La contraseña ya es correcta: indicar que falta confirmar el correo no
+    # revela nada a quien no la conoce.
+    if not user.get("email_verified"):
+        audit_srv.log_action("app_login", "error", app_user_id=user["id"],
+                             detalle="correo sin verificar")
         return JSONResponse(
-            {"detail": "Usuario o contraseña incorrectos."}, status_code=401
+            {"detail": "Antes de entrar, confirma tu correo con el código que te enviamos.",
+             "email_verification_required": True, "email": user.get("email")},
+            status_code=403,
         )
 
     # 2FA: si la cuenta tiene TOTP activo, el primer paso solo valida la contraseña.
-    code = (data.get("code") or "").strip()
+    code = _text(data, "code").strip()
     if user.get("totp_enabled") and not app_users_srv.verify_totp_code(user["id"], code):
-        attempts, locked_now = app_users_srv.record_failed_login(username, ip)
+        attempts, locked_now = app_users_srv.record_failed_login(key, ip)
         audit_srv.log_action(
             "app_login_2fa", "error", app_user_id=user["id"],
             detalle=f"código 2FA inválido (fallo #{attempts})",
         )
         if locked_now:
-            detail = (
-                f"Se bloqueó temporalmente la cuenta '{username}' por "
-                f"{app_users_srv.LOCKOUT_MINUTES} min tras "
-                f"{app_users_srv.MAX_FAILED_ATTEMPTS} intentos fallidos de 2FA."
+            logging.getLogger("security").warning(
+                "Bloqueo temporal de inicio de sesión por %s min tras fallos de 2FA.",
+                app_users_srv.LOCKOUT_MINUTES,
             )
-            logging.getLogger("security").warning(detail)
         return JSONResponse(
             {"detail": "El código de verificación (2FA) es incorrecto.",
              "totp_required": True},
             status_code=401,
         )
 
-    app_users_srv.reset_failed_logins(username, ip)
-    token = create_token(user)
-    payload = {
-            "access_token": token,
-            "expires_in": settings().jwt_ttl_seconds,
-            "token_type": "bearer",
-            "user": {"id": user["id"], "username": user["username"], "rol": user["rol"],
-                     "totp_enabled": bool(user.get("totp_enabled"))},
-        }
-    refresh = refresh_tokens.refresh_store.create(user)
-    payload["refresh_token"] = refresh
-    response = JSONResponse(payload)
+    app_users_srv.reset_failed_logins(key, ip)
+    payload = _session_payload(user, refresh_tokens.refresh_store.create(user))
     audit_srv.log_action("app_login", "ok", app_user_id=user["id"])
-    return response
+    return JSONResponse(payload)
 
 
 @router.get("/me")
 async def me(user: dict = Depends(get_current_user)) -> dict:
     totp = app_users_srv.totp_enabled_for(user["id"])
+    raw = app_users_srv.get_app_user_by_id(user["id"]) or {}
     return {"id": user["id"], "username": user["username"], "rol": user["rol"],
-            "totp_enabled": totp}
+            "email": raw.get("email"), "totp_enabled": totp}
 
 
 @router.post("/refresh")
@@ -171,22 +222,7 @@ async def refresh_token(request: Request):
     if raw_user is None or not raw_user.get("activo"):
         refresh_tokens.refresh_store.revoke(new_refresh)
         return JSONResponse({"detail": "Sesión expirada."}, status_code=401)
-    user = {
-        "id": entry["user_id"],
-        "username": raw_user["username"],
-        "rol": raw_user["rol"],
-        "totp_enabled": bool(raw_user.get("totp_enabled")),
-    }
-    token = create_token(user)
-    payload = {
-            "access_token": token,
-            "expires_in": settings().jwt_ttl_seconds,
-            "token_type": "bearer",
-            "user": {"id": user["id"], "username": user["username"], "rol": user["rol"],
-                     "totp_enabled": bool(user.get("totp_enabled"))},
-        }
-    payload["refresh_token"] = new_refresh
-    return JSONResponse(payload)
+    return JSONResponse(_session_payload(raw_user, new_refresh))
 
 
 @router.post("/totp/setup")

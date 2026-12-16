@@ -2,8 +2,18 @@ export type MobileUser = {
   id: number;
   username: string;
   rol: string;
+  email?: string | null;
   totp_enabled: boolean;
 };
+
+export type RegisterInput = {
+  username: string;
+  email: string;
+  password: string;
+  phone?: string;
+};
+
+export type MessageResponse = { detail: string };
 
 export type SessionTokens = {
   access_token: string;
@@ -21,7 +31,15 @@ export function apiUrl(path: string) {
 }
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number, public totpRequired = false) {
+  constructor(
+    message: string,
+    public status: number,
+    public totpRequired = false,
+    /** La contraseña es correcta, pero falta confirmar el correo. */
+    public emailVerificationRequired = false,
+    /** Correo de la cuenta pendiente (solo llega junto a emailVerificationRequired). */
+    public email = '',
+  ) {
     super(message);
   }
 }
@@ -49,21 +67,35 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
       typeof body.detail === 'string' && body.detail ? body.detail : 'No se pudo completar la solicitud.',
       response.status,
       Boolean(body.totp_required),
+      Boolean(body.email_verification_required),
+      typeof body.email === 'string' ? body.email : '',
     );
   }
   return body as T;
 }
 
 export const api = {
-  login: (username: string, password: string, code: string) =>
+  /** Entra con el usuario o el correo y la contraseña. */
+  login: (identifier: string, password: string, code: string) =>
     request<SessionTokens>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ username, password, code }),
+      body: JSON.stringify({ identifier, password, code }),
     }),
-  register: (username: string, password: string) =>
-    request<SessionTokens>('/auth/register', {
+  /** Crea la cuenta y envía un código al correo. No inicia sesión. */
+  register: (input: RegisterInput) =>
+    request<MessageResponse>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ username, password }),
+      body: JSON.stringify(input),
+    }),
+  verifyEmail: (email: string, code: string) =>
+    request<MessageResponse & { ok: boolean }>('/auth/verify-email', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
+  resendCode: (email: string) =>
+    request<MessageResponse>('/auth/resend-code', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
     }),
   refresh: (refreshToken: string) =>
     request<SessionTokens>('/auth/refresh', {

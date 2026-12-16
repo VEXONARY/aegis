@@ -9,6 +9,8 @@ pytest -p no:cacheprovider
 
 Sin `TEST_DATABASE_URL`, las pruebas que requieren persistencia se omiten. Las pruebas ignoran `DB_HOST` y el resto de variables `DB_*` del `.env`, para no tocar nunca la base real.
 
+Las pruebas nunca envían correos reales: `conftest.py` fuerza una `BREVO_API_KEY` ficticia y una URL local sin servicio, y la fixture `sent_emails` sustituye el envío por una lista en memoria de la que se leen los códigos. `test_brevo.py` prueba el cliente de Brevo con `httpx.MockTransport`.
+
 GitHub Actions reparte las pruebas PostgreSQL en tres shards paralelos. Cada shard tiene su propia base desechable y usa `pytest-split`; `backend/.test_durations` conserva los tiempos de referencia para equilibrarlos. Si cambia significativamente el conjunto de pruebas, actualiza esos tiempos ejecutando una pasada completa:
 
 ```sh

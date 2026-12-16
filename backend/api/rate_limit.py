@@ -16,7 +16,7 @@ _last_alert_at = 0.0
 _alert_lock = Lock()
 
 
-def _client_address(request) -> str:
+def client_address(request) -> str:
     """IP real del cliente.
 
     Se usa la ÚLTIMA dirección de `X-Forwarded-For`, que el proxy confiable
@@ -32,6 +32,10 @@ def _client_address(request) -> str:
     return "unknown"
 
 
+# Nombre anterior, usado por el middleware y las pruebas.
+_client_address = client_address
+
+
 def should_log_rate_limit() -> bool:
     """True si se debe registrar el evento (como máximo una vez cada 5 minutos)."""
     global _last_alert_at
@@ -43,4 +47,4 @@ def should_log_rate_limit() -> bool:
         return True
 
 
-limiter = Limiter(key_func=_client_address)
+limiter = Limiter(key_func=client_address)

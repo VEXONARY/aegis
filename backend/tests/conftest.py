@@ -16,6 +16,14 @@ os.environ.setdefault(
 # sin DB_HOST la configuración usa DATABASE_URL, que aquí es la base de pruebas.
 for _name in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_SSLMODE"):
     os.environ[_name] = ""
+# Brevo nunca debe enviar correos reales en las pruebas: aunque el .env real
+# tenga una clave, aquí se fuerza una ficticia y una URL local sin servicio
+# (puerto 9, «discard»). Las pruebas sustituyen el envío con `sent_emails`.
+os.environ["BREVO_API_KEY"] = "xkeysib-pruebas-sin-envio"
+os.environ["BREVO_API_URL"] = "http://127.0.0.1:9/v3"
+os.environ["EMAIL_SENDER_ADDRESS"] = "avisos@aegis.test"
+os.environ["EMAIL_SENDER_NAME"] = "Aegis"
+os.environ["EMAIL_CODE_TTL_MINUTES"] = "10"
 # Claves Fernet válidas solo para pruebas; la configuración rechaza claves mal formadas.
 os.environ.setdefault("ENCRYPTION_KEY", "9oC_BVRVJCDj5A8qLVBo1Js8eKufqyhJILJ45WTPh80=")
 os.environ.setdefault("BACKUP_ENCRYPTION_KEY", "W65nHbHG_ehE6i-N-ZO2yQzeMWSO-b-ECCblA_T5F-0=")
@@ -86,3 +94,18 @@ def db(monkeypatch):
     db_mod.init_db()
     yield db_mod
     cfg._settings = None
+
+
+@pytest.fixture()
+def sent_emails(monkeypatch):
+    """Simula Brevo: guarda cada correo en una lista en lugar de enviarlo."""
+    from services import email_brevo
+
+    outbox: list[dict] = []
+
+    def fake_deliver(to_email, to_name, subject, html, text):
+        outbox.append({"to": to_email, "name": to_name, "subject": subject,
+                       "html": html, "text": text})
+
+    monkeypatch.setattr(email_brevo, "deliver", fake_deliver)
+    return outbox

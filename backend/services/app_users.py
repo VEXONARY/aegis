@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import secrets
 import threading
 import time
 
@@ -13,6 +14,17 @@ from services import refresh_tokens
 MAX_FAILED_ATTEMPTS = 8
 LOCKOUT_MINUTES = 15
 MIN_PASSWORD_LENGTH = 12
+# Límite superior: PBKDF2 con contraseñas de megabytes es una vía de DoS.
+MAX_PASSWORD_LENGTH = 256
+# Fallos sumados desde cualquier IP contra una misma cuenta. Es alto a
+# propósito: frena ataques distribuidos sin que un tercero pueda dejar fuera
+# al dueño con unos pocos intentos.
+ACCOUNT_MAX_FAILED_ATTEMPTS = 30
+_ANY_IP = "*"
+
+# Hash ficticio para igualar el tiempo de respuesta cuando la cuenta no
+# existe: sin él, una respuesta más rápida revelaría qué usuarios existen.
+_DUMMY_HASH: str | None = None
 
 # Fallos de login por (usuario, IP). El bloqueo es por IP de origen para que un
 # tercero no pueda dejar fuera de la cuenta a su dueño desde otra
@@ -40,6 +52,9 @@ def _dict(row) -> dict | None:
         "activo": bool(row["activo"]),
         "created_at": row["created_at"],
         "totp_enabled": bool(row["totp_enabled"]),
+        "email": row.get("email"),
+        "phone": row.get("phone"),
+        "email_verified": bool(row.get("email_verified", 1)),
     }
 
 
@@ -50,7 +65,22 @@ def _get_raw(user_id: int) -> dict | None:
     return dict(row)
 
 
-def create_app_user(username: str, password: str, rol: str = "admin") -> int:
+def username_taken(username: str) -> bool:
+    """True si el usuario ya existe (sin distinguir mayúsculas)."""
+    return db.fetch_one(
+        "SELECT id FROM app_users WHERE lower(username) = lower(?)", ((username or "").strip(),)
+    ) is not None
+
+
+def create_app_user(
+    username: str,
+    password: str,
+    rol: str = "admin",
+    *,
+    email: str | None = None,
+    phone: str | None = None,
+    email_verified: bool = True,
+) -> int:
     username = (username or "").strip()
     rol = rol.strip() if rol.strip() else "admin"
     if not username:
@@ -59,11 +89,14 @@ def create_app_user(username: str, password: str, rol: str = "admin") -> int:
         raise AppUserError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres.")
     if rol not in ("admin", "viewer"):
         raise AppUserError("Rol inválido (admin | viewer).")
-    if db.fetch_one("SELECT id FROM app_users WHERE username = ?", (username,)):
+    if len(password) > MAX_PASSWORD_LENGTH:
+        raise AppUserError(f"La contraseña no puede superar {MAX_PASSWORD_LENGTH} caracteres.")
+    if username_taken(username):
         raise AppUserError("Ese nombre de usuario ya existe.")
     return db.execute(
-        "INSERT INTO app_users (username, password_hash, rol) VALUES (?, ?, ?)",
-        (username, security.hash_password(password), rol),
+        "INSERT INTO app_users (username, password_hash, rol, email, phone, email_verified) "
+        "VALUES (?, ?, ?, ?, ?, ?)",
+        (username, security.hash_password(password), rol, email, phone, int(email_verified)),
     )
 
 
@@ -79,9 +112,42 @@ def list_app_users() -> list[dict]:
     return [_dict(r) for r in db.fetch_all("SELECT * FROM app_users ORDER BY username")]
 
 
-def authenticate(username: str, password: str) -> dict | None:
-    row = db.fetch_one("SELECT * FROM app_users WHERE username = ?", (username.strip(),))
+def _find_by_identifier(identifier: str):
+    """Busca por correo (si contiene «@») o por usuario, sin distinguir mayúsculas."""
+    identifier = (identifier or "").strip()
+    if not identifier:
+        return None
+    column = "email" if "@" in identifier else "username"
+    return db.fetch_one(
+        f"SELECT * FROM app_users WHERE lower({column}) = lower(?)", (identifier,)
+    )
+
+
+def _dummy_hash() -> str:
+    global _DUMMY_HASH
+    if _DUMMY_HASH is None:
+        _DUMMY_HASH = security.hash_password(secrets.token_urlsafe(16))
+    return _DUMMY_HASH
+
+
+def lockout_key(identifier: str) -> str:
+    """Clave del contador de fallos: el usuario real si existe.
+
+    Así alternar entre correo y usuario no duplica los intentos permitidos.
+    """
+    row = _find_by_identifier(identifier)
+    if row is not None:
+        return row["username"].lower()
+    return (identifier or "").strip().lower()
+
+
+def authenticate(identifier: str, password: str) -> dict | None:
+    """Valida correo o usuario + contraseña. No comprueba si el correo está verificado."""
+    if not password or len(password) > MAX_PASSWORD_LENGTH:
+        return None
+    row = _find_by_identifier(identifier)
     if row is None or not row["activo"]:
+        security.verify_password(password, _dummy_hash())
         return None
     if not security.verify_password(password, row["password_hash"]):
         return None
@@ -101,16 +167,22 @@ def get_lock_seconds(username: str, ip: str | None = None) -> int:
     Solo se bloquea la combinación usuario + IP de origen: un atacante no puede
     dejar fuera al dueño de la cuenta desde otra dirección.
     """
-    key = _failure_key(username, ip)
     window = LOCKOUT_MINUTES * 60
     now = time.time()
+    remaining = 0
     with _login_lock:
-        stamps = [t for t in _login_failures.get(key, []) if now - t < window]
-        if len(stamps) < MAX_FAILED_ATTEMPTS:
-            _login_failures.pop(key, None)
-            return 0
-        _login_failures[key] = stamps
-        return max(0, int((max(stamps) + window) - now))
+        for key, limit in (
+            (_failure_key(username, ip), MAX_FAILED_ATTEMPTS),
+            (_failure_key(username, _ANY_IP), ACCOUNT_MAX_FAILED_ATTEMPTS),
+        ):
+            stamps = [t for t in _login_failures.get(key, []) if now - t < window]
+            if len(stamps) < limit:
+                if not stamps:
+                    _login_failures.pop(key, None)
+                continue
+            _login_failures[key] = stamps
+            remaining = max(remaining, int((max(stamps) + window) - now))
+    return max(0, remaining)
 
 
 def record_failed_login(username: str, ip: str | None = None) -> tuple[int, bool]:
@@ -120,6 +192,7 @@ def record_failed_login(username: str, ip: str | None = None) -> tuple[int, bool
     usuario existe: el llamador responde igual en todos los casos.
     """
     key = _failure_key(username, ip)
+    account_key = _failure_key(username, _ANY_IP)
     window = LOCKOUT_MINUTES * 60
     now = time.time()
     with _login_lock:
@@ -127,8 +200,12 @@ def record_failed_login(username: str, ip: str | None = None) -> tuple[int, bool
         stamps = [t for t in _login_failures.get(key, []) if now - t < window]
         stamps.append(now)
         _login_failures[key] = stamps
+        account = [t for t in _login_failures.get(account_key, []) if now - t < window]
+        account.append(now)
+        _login_failures[account_key] = account
         attempts = len(stamps)
-        return attempts, attempts == MAX_FAILED_ATTEMPTS
+        return attempts, (attempts == MAX_FAILED_ATTEMPTS
+                          or len(account) == ACCOUNT_MAX_FAILED_ATTEMPTS)
 
 
 def reset_failed_logins(username: str, ip: str | None = None) -> None:
