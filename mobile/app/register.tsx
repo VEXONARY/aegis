@@ -11,6 +11,7 @@ import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import { api } from '@/services/api';
 import { friendlyError } from '@/services/messages';
+import { setPendingEmail } from '@/services/pendingEmail';
 import { theme } from '@/theme';
 
 const MIN_LENGTH = 12;
@@ -52,7 +53,8 @@ export default function RegisterScreen() {
       const cleanEmail = email.trim().toLowerCase();
       await api.register({ username: username.trim(), email: cleanEmail, password, phone: phone.trim() || undefined });
       notify('success', 'Revisa tu correo', 'Te enviamos un código para activar tu cuenta.');
-      router.replace({ pathname: '/verify', params: { email: cleanEmail, sent: '1' } });
+      setPendingEmail(cleanEmail);
+      router.replace({ pathname: '/verify', params: { sent: '1' } });
     } catch (cause) {
       setError(friendlyError(cause, 'No pudimos crear tu cuenta. Inténtalo de nuevo.'));
     } finally {

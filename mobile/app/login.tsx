@@ -10,14 +10,15 @@ import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import { ApiError, api } from '@/services/api';
 import { friendlyError } from '@/services/messages';
+import { clearPendingEmail, getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function LoginScreen() {
   const { signIn } = useSession();
-  const params = useLocalSearchParams<{ identifier?: string; verified?: string }>();
+  const params = useLocalSearchParams<{ verified?: string }>();
   const justVerified = params.verified === '1';
-  const [username, setUsername] = useState(typeof params.identifier === 'string' ? params.identifier : '');
+  const [username, setUsername] = useState(() => (justVerified ? getPendingEmail() : ''));
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [codeRequired, setCodeRequired] = useState(false);
@@ -34,10 +35,12 @@ export default function LoginScreen() {
     setLoading(true);
     try {
       await signIn(await api.login(username.trim(), password, code.trim()));
+      clearPendingEmail();
       router.replace('/(tabs)');
     } catch (cause) {
       if (cause instanceof ApiError && cause.emailVerificationRequired) {
-        router.push({ pathname: '/verify', params: { email: cause.email } });
+        setPendingEmail(cause.email);
+        router.push('/verify');
       } else if (cause instanceof ApiError && cause.totpRequired && !codeRequired) {
         setCodeRequired(true);
         setTimeout(() => codeRef.current?.focus(), 150);

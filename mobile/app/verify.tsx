@@ -11,15 +11,17 @@ import Field from '@/components/Field';
 import Notice from '@/components/Notice';
 import { api } from '@/services/api';
 import { friendlyError } from '@/services/messages';
+import { getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
 import { theme } from '@/theme';
 
 const CODE_LENGTH = 6;
 const RESEND_WAIT_SECONDS = 60;
 
 export default function VerifyEmailScreen() {
-  const params = useLocalSearchParams<{ email?: string; sent?: string }>();
+  const params = useLocalSearchParams<{ sent?: string }>();
   const { notify } = useFeedback();
-  const [email, setEmail] = useState(typeof params.email === 'string' ? params.email : '');
+  const [knownEmail] = useState(getPendingEmail);
+  const [email, setEmail] = useState(knownEmail);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
@@ -27,7 +29,6 @@ export default function VerifyEmailScreen() {
   const [resending, setResending] = useState(false);
   // Si llegamos justo después de registrarse, el primer código acaba de salir.
   const [wait, setWait] = useState(params.sent === '1' ? RESEND_WAIT_SECONDS : 0);
-  const knownEmail = typeof params.email === 'string' && params.email.length > 0;
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -45,7 +46,8 @@ export default function VerifyEmailScreen() {
     try {
       await api.verifyEmail(email.trim(), code);
       notify('success', 'Tu correo está confirmado', 'Ya puedes entrar con tu usuario o tu correo.');
-      router.replace({ pathname: '/login', params: { identifier: email.trim(), verified: '1' } });
+      setPendingEmail(email);
+      router.replace({ pathname: '/login', params: { verified: '1' } });
     } catch (cause) {
       setError(friendlyError(cause, 'No pudimos confirmar el código. Inténtalo de nuevo.'));
     } finally {
@@ -106,7 +108,7 @@ export default function VerifyEmailScreen() {
                 maxLength={CODE_LENGTH}
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
-                autoFocus={knownEmail}
+                autoFocus={Boolean(knownEmail)}
                 returnKeyType="go"
                 onSubmitEditing={() => void submit()}
                 hint="El código vence en unos minutos y solo sirve una vez."
