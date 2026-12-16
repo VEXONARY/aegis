@@ -11,10 +11,10 @@ import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import { api } from '@/services/api';
 import { friendlyError } from '@/services/messages';
-import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 const MIN_LENGTH = 12;
+const EMAIL_SHAPE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
 
 function Requirement({ met, text }: { met: boolean; text: string }) {
   return (
@@ -26,28 +26,33 @@ function Requirement({ met, text }: { met: boolean; text: string }) {
 }
 
 export default function RegisterScreen() {
-  const { signIn } = useSession();
   const { notify } = useFeedback();
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const emailRef = useRef<FieldHandle>(null);
+  const phoneRef = useRef<FieldHandle>(null);
   const passwordRef = useRef<FieldHandle>(null);
   const confirmationRef = useRef<FieldHandle>(null);
 
   const longEnough = password.length >= MIN_LENGTH;
   const matches = Boolean(confirmation) && password === confirmation;
-  const ready = Boolean(username.trim()) && longEnough && matches;
+  const emailLooksValid = EMAIL_SHAPE.test(email.trim());
+  const ready = Boolean(username.trim()) && emailLooksValid && longEnough && matches;
 
   async function submit() {
     if (!ready || loading) return;
     setError('');
     setLoading(true);
     try {
-      await signIn(await api.register(username.trim(), password));
-      notify('success', 'Tu cuenta está lista', 'Ahora conecta tu primera base para empezar a protegerla.');
-      router.replace('/(tabs)');
+      const cleanEmail = email.trim().toLowerCase();
+      await api.register({ username: username.trim(), email: cleanEmail, password, phone: phone.trim() || undefined });
+      notify('success', 'Revisa tu correo', 'Te enviamos un código para activar tu cuenta.');
+      router.replace({ pathname: '/verify', params: { email: cleanEmail, sent: '1' } });
     } catch (cause) {
       setError(friendlyError(cause, 'No pudimos crear tu cuenta. Inténtalo de nuevo.'));
     } finally {
@@ -62,7 +67,7 @@ export default function RegisterScreen() {
           <View style={styles.column}>
             <BrandMark size={64} glow />
             <Text style={styles.title}>Crea tu cuenta</Text>
-            <Text style={styles.subtitle}>Es tu espacio privado. Solo tú verás las bases que conectes y sus copias.</Text>
+            <Text style={styles.subtitle}>Es tu espacio privado. Solo tú verás las bases que conectes y sus copias. Te enviaremos un código a tu correo para activarla.</Text>
 
             <View style={styles.form}>
               <Field
@@ -74,8 +79,39 @@ export default function RegisterScreen() {
                 textContentType="username"
                 autoComplete="username-new"
                 returnKeyType="next"
+                onSubmitEditing={() => emailRef.current?.focus()}
+                hint="Entre 3 y 32 caracteres: letras, números, punto o guion."
+                maxLength={32}
+              />
+              <Field
+                ref={emailRef}
+                label="Correo"
+                icon="mail-outline"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="ana@ejemplo.com"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                autoComplete="email"
+                returnKeyType="next"
+                onSubmitEditing={() => phoneRef.current?.focus()}
+                error={email.trim() && !emailLooksValid ? 'Revisa el correo: debe parecerse a ana@ejemplo.com.' : undefined}
+                hint="Aquí te llegará el código para activar tu cuenta."
+              />
+              <Field
+                ref={phoneRef}
+                label="Celular"
+                optional
+                icon="call-outline"
+                value={phone}
+                onChangeText={setPhone}
+                placeholder="+593 99 123 4567"
+                keyboardType="phone-pad"
+                textContentType="telephoneNumber"
+                autoComplete="tel"
+                maxLength={20}
+                returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}
-                hint="Lo usarás para entrar."
               />
               <Field
                 ref={passwordRef}

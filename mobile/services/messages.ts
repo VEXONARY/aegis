@@ -20,8 +20,12 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
         return 'Tu cuenta no tiene permiso para hacer esto.';
       case error.status === 404:
         return 'No encontramos esta información. Puede que se haya archivado.';
+      case error.status === 409:
+        return looksHuman(detail) ? detail : fallback;
       case error.status === 429:
         return 'Hiciste varios intentos seguidos. Espera un minuto y vuelve a probar.';
+      case error.status === 503 && looksHuman(detail):
+        return detail;
       case error.status >= 500:
         return 'Aegis tuvo un problema al procesar tu solicitud. Inténtalo de nuevo en unos minutos.';
       default:
