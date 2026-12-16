@@ -10,13 +10,20 @@ from __future__ import annotations
 import base64
 import binascii
 import os
+import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from psycopg.conninfo import make_conninfo
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
+
+
+# Correo razonable: algo@dominio.tld, sin espacios. La comprobación real la
+# hace el código de verificación que llega al buzón.
+EMAIL_PATTERN = re.compile(r"[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}")
 
 
 class Settings:
@@ -94,6 +101,18 @@ class Settings:
         self.offsite_prefix: str = os.getenv("OFFSITE_PREFIX", "backups").strip() or "backups"
         self.offsite_keep_count: int = self._int_env("OFFSITE_KEEP_COUNT", 30)
 
+        # Correo transaccional con Brevo (códigos de verificación al registrarse).
+        # Sin BREVO_API_KEY el envío queda desactivado y el registro responde 503.
+        self.brevo_api_key: str = os.getenv("BREVO_API_KEY", "").strip()
+        self.brevo_api_url: str = self._brevo_api_url()
+        self.email_sender_address: str = os.getenv("EMAIL_SENDER_ADDRESS", "").strip().lower()
+        self.email_sender_name: str = os.getenv("EMAIL_SENDER_NAME", "").strip() or "Aegis"
+        ttl = self._int_env("EMAIL_CODE_TTL_MINUTES", 10)
+        self.email_code_ttl_minutes: int = min(60, max(5, ttl))
+        self.email_enabled: bool = bool(self.brevo_api_key)
+        if self.email_enabled:
+            self._validate_brevo()
+
     @staticmethod
     def _required(name: str) -> str:
         value = os.getenv(name, "").strip()
@@ -145,6 +164,33 @@ class Settings:
         if not url.startswith(("postgres://", "postgresql://")):
             raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
         return url
+
+    @staticmethod
+    def _brevo_api_url() -> str:
+        """URL base de la API de Brevo: HTTPS, salvo un simulador en este equipo."""
+        url = (os.getenv("BREVO_API_URL", "").strip() or "https://api.brevo.com/v3").rstrip("/")
+        parts = urlsplit(url)
+        local = parts.hostname in ("localhost", "127.0.0.1", "::1")
+        if parts.scheme == "https" and parts.hostname:
+            return url
+        if parts.scheme == "http" and local:
+            return url
+        raise RuntimeError(
+            "BREVO_API_URL debe usar https:// (solo se admite http:// en localhost para simular Brevo)."
+        )
+
+    def _validate_brevo(self) -> None:
+        # Las claves de la API v3 empiezan por «xkeysib-»; una clave SMTP
+        # («xsmtpsib-») no sirve aquí. El mensaje nunca repite la clave.
+        if not self.brevo_api_key.startswith("xkeysib-"):
+            raise RuntimeError(
+                "BREVO_API_KEY no parece una clave de la API de Brevo (debe empezar por «xkeysib-»)."
+            )
+        if not EMAIL_PATTERN.fullmatch(self.email_sender_address):
+            raise RuntimeError(
+                "Falta EMAIL_SENDER_ADDRESS o no es un correo válido: usa un remitente "
+                "verificado en Brevo, por ejemplo avisos@tu-dominio.com."
+            )
 
     @staticmethod
     def _int_env(name: str, default: int) -> int:
