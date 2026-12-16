@@ -11,6 +11,15 @@
       "port": 8081
     },
     {
+      "name": "mobile-web-docker-local",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "cd mobile && set EXPO_PUBLIC_API_URL=http://localhost:8090/api&& npx expo start --web --port 8081"
+      ],
+      "port": 8081
+    },
+    {
       "name": "mobile-web-docker",
       "runtimeExecutable": "cmd",
       "runtimeArgs": [
