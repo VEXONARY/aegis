@@ -145,15 +145,16 @@ def test_connection_info_no_expone_password():
     assert "secret" not in str(info)
 
 
-def test_dump_command_compatible_con_dsn_antiguo(db):
+def test_dump_command_rechaza_dsn_antiguo_clave_valor(db):
+    """Una cadena «clave=valor» pasada a --dbname admitiría cualquier
+    parámetro de libpq: ya no se acepta (auditoría 2026-12-16, hallazgo 3)."""
+    import pytest
+
     from backup import runner
 
     legacy = "host=db.example.com port=5432 user=u password=p dbname=d"
-    args, env = runner._dump_command(legacy, Path("/tmp/x.dump"), {})
-
-    assert "--dbname" in args
-    assert legacy in args
-    assert "PGPASSWORD" not in env
+    with pytest.raises(ValueError):
+        runner._dump_command(legacy, Path("/tmp/x.dump"), {})
 
 
 def test_errores_amigables_de_postgresql():

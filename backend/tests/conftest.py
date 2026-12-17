@@ -52,6 +52,8 @@ def _reset_rate_limit():
     # El mini-WAF por IP guarda estado en memoria: todas las pruebas usan la misma IP.
     throttle._hits.clear()
     throttle._blocked_until.clear()
+    from services import connection_limits
+    connection_limits.reset()
 
 
 @pytest.fixture()
@@ -109,3 +111,23 @@ def sent_emails(monkeypatch):
 
     monkeypatch.setattr(email_brevo, "deliver", fake_deliver)
     return outbox
+
+
+@pytest.fixture(autouse=True)
+def _dns_de_prueba(monkeypatch):
+    """Sin DNS real en las pruebas: los nombres resuelven a una IP pública
+    ficticia y las IP literales a sí mismas (las internas siguen bloqueadas)."""
+    import socket
+
+    from services.providers import postgres
+
+    def resolve(host, port, *args, **kwargs):
+        try:
+            import ipaddress
+            ip = str(ipaddress.ip_address(host.strip("[]")))
+        except ValueError:
+            ip = "34.120.10.20"
+        family = socket.AF_INET6 if ":" in ip else socket.AF_INET
+        return [(family, socket.SOCK_STREAM, 6, "", (ip, port))]
+
+    monkeypatch.setattr(postgres, "_getaddrinfo", resolve)

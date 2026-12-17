@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import ipaddress
 import os
 import re
 from pathlib import Path
@@ -105,6 +106,10 @@ class Settings:
         self.offsite_prefix: str = os.getenv("OFFSITE_PREFIX", "backups").strip() or "backups"
         self.offsite_keep_count: int = self._int_env("OFFSITE_KEEP_COUNT", 30)
 
+        # Redes internas a las que se permite conectar para respaldar bases
+        # (por defecto ninguna: solo direcciones públicas).
+        self.connection_allowed_networks: list = self._networks("CONNECTION_ALLOWED_NETWORKS")
+
         # Correo transaccional con Brevo (códigos de verificación al registrarse).
         # Sin BREVO_API_KEY el envío queda desactivado y el registro responde 503.
         self.brevo_api_key: str = os.getenv("BREVO_API_KEY", "").strip()
@@ -168,6 +173,22 @@ class Settings:
         if not url.startswith(("postgres://", "postgresql://")):
             raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
         return url
+
+    @staticmethod
+    def _networks(name: str) -> list:
+        networks = []
+        for part in os.getenv(name, "").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                networks.append(ipaddress.ip_network(part, strict=False))
+            except ValueError:
+                raise RuntimeError(
+                    f"{name} tiene una red no válida: {part!r}. Usa redes separadas por comas, "
+                    "por ejemplo 10.0.0.0/8,192.168.1.0/24."
+                ) from None
+        return networks
 
     @staticmethod
     def _brevo_api_url() -> str:
