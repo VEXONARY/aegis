@@ -22,3 +22,5 @@
 - **La app no pone el correo en la URL** durante la verificación; lo guarda solo en memoria.
 - Las copias se cifran antes de persistirse; los archivos temporales en claro se eliminan al iniciar.
 - No guardes claves, `.env`, cadenas de conexión ni backups dentro del control de versiones.
+
+Última auditoría: [auditoría 2026-12-16](auditoria-2026-12-16.md).
