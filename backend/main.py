@@ -95,7 +95,8 @@ async def main() -> None:
     app = create_app()
     server = uvicorn.Server(uvicorn.Config(
         app, host=cfg.api_host, port=cfg.api_port, log_level="info",
-        proxy_headers=True, forwarded_allow_ips=cfg.forwarded_allow_ips,
+        # La app aplica ProxyHeadersMiddleware con FORWARDED_ALLOW_IPS.
+        proxy_headers=False,
     ))
     scheduler = setup_scheduler(log)
     scheduler_jobs.bind(scheduler)

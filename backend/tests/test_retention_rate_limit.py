@@ -71,17 +71,3 @@ def test_audit_expone_fecha_y_origen(db):
     assert row["fecha"] == row["timestamp"]
     assert row["fecha"]
     assert row["origen"] == "App · admin"
-
-
-class _FakeRequest:
-    def __init__(self, headers):
-        self.headers = headers
-        self.client = None
-
-
-def test_client_address_usa_ultimo_xff():
-    from api.rate_limit import _client_address
-
-    assert _client_address(_FakeRequest({"X-Forwarded-For": "1.2.3.4, 5.6.7.8"})) == "5.6.7.8"
-    assert _client_address(_FakeRequest({"X-Forwarded-For": "203.0.113.7"})) == "203.0.113.7"
-    assert _client_address(_FakeRequest({})) == "unknown"

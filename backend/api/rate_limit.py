@@ -1,7 +1,7 @@
 """Rate limiting de la API (slowapi).
 
-El límite se aplica por IP real del cliente. Si existe un proxy confiable,
-se lee `X-Forwarded-For`; el backend se publica solo en loopback.
+El límite se aplica por IP del cliente (`request.client.host`). Solo un
+proxy de confianza puede cambiarla, a través de `ProxyHeadersMiddleware`.
 """
 
 from __future__ import annotations
@@ -17,17 +17,14 @@ _alert_lock = Lock()
 
 
 def client_address(request) -> str:
-    """IP real del cliente.
+    """IP del cliente que conecta.
 
-    Se usa la ÚLTIMA dirección de `X-Forwarded-For`, que el proxy confiable
-    debe recalcular. Sin header, se cae a la IP del peer directo.
+    Nunca se lee `X-Forwarded-For` aquí: cualquiera puede enviar esa cabecera.
+    Si delante hay un proxy de confianza (`FORWARDED_ALLOW_IPS`), el
+    middleware de proxy de la app ya ha puesto en `request.client` la IP que
+    ese proxy indica; en cualquier otro caso es la IP de la conexión.
     """
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
-        if parts:
-            return parts[-1]
-    if request.client is not None:
+    if request.client is not None and request.client.host:
         return request.client.host
     return "unknown"
 

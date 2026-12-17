@@ -80,14 +80,18 @@ class Settings:
             if origin.strip()
         ]
 
-        # Proxies confiados para uvicorn (proxy_headers): permite a FastAPI
-        # ver el esquema real (https) y la IP real cuando Tailscale Serve
-        # reenvían X-Forwarded-Proto/For. Solo sufijos de red privada:
-        # un cliente externo nunca puede inyectar esos headers.
-        self.forwarded_allow_ips: str = os.getenv(
-            "FORWARDED_ALLOW_IPS",
-            "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+        # Proxies de confianza: solo una conexión que venga de estas IP puede
+        # indicar la IP real del cliente con X-Forwarded-For. Debe ser la IP
+        # exacta del proxy inverso, nunca un rango por el que entren clientes
+        # (en Docker todos llegan desde la puerta de enlace 172.x).
+        self.forwarded_allow_ips: str = (
+            os.getenv("FORWARDED_ALLOW_IPS", "").strip() or "127.0.0.1"
         )
+        if "*" in [part.strip() for part in self.forwarded_allow_ips.split(",")]:
+            raise RuntimeError(
+                "FORWARDED_ALLOW_IPS no puede ser «*»: cualquiera podría falsificar su IP. "
+                "Indica solo la IP del proxy inverso, por ejemplo 127.0.0.1."
+            )
 
         self.log_level: str = os.getenv("LOG_LEVEL", "INFO").strip().upper()
 
