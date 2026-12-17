@@ -8,7 +8,9 @@ import time
 
 import pyotp
 
-from core import db, security
+import logging
+
+from core import crypto, db, security
 from services import refresh_tokens
 
 MAX_FAILED_ATTEMPTS = 8
@@ -302,6 +304,51 @@ def count_app_users() -> int:
 
 TOTP_ISSUER = "Backups Supabase"
 
+# Los secretos TOTP se guardan cifrados con ENCRYPTION_KEY (Fernet): quien lea
+# la base no puede generar los códigos de 2FA. Los tokens Fernet empiezan por
+# «gAAAA»; un secreto base32 en claro (formato antiguo) nunca lo hace.
+_FERNET_PREFIX = "gAAAA"
+
+
+def _seal(secret: str) -> str:
+    return crypto.encrypt(secret)
+
+
+def _open(stored: str | None) -> str | None:
+    """Devuelve el secreto en claro, o None si no hay o no se puede descifrar."""
+    if not stored:
+        return None
+    if not stored.startswith(_FERNET_PREFIX):
+        return stored  # formato antiguo en claro; encrypt_legacy_totp_secrets lo cifra
+    try:
+        return crypto.decrypt(stored)
+    except ValueError:
+        logging.getLogger("security").error(
+            "No se pudo descifrar un secreto TOTP: ¿cambió ENCRYPTION_KEY?"
+        )
+        return None
+
+
+def encrypt_legacy_totp_secrets() -> int:
+    """Cifra los secretos TOTP guardados en claro. Devuelve cuántas cuentas cambió."""
+    changed = 0
+    rows = db.fetch_all(
+        "SELECT id, totp_secret, totp_pending_secret FROM app_users "
+        "WHERE totp_secret IS NOT NULL OR totp_pending_secret IS NOT NULL"
+    )
+    for row in rows:
+        updates = {}
+        for column in ("totp_secret", "totp_pending_secret"):
+            value = row[column]
+            if value and not value.startswith(_FERNET_PREFIX):
+                updates[column] = _seal(value)
+        if updates:
+            assignments = ", ".join(f"{column} = ?" for column in updates)
+            db.execute(f"UPDATE app_users SET {assignments} WHERE id = ?",
+                       (*updates.values(), row["id"]))
+            changed += 1
+    return changed
+
 
 def totp_enabled_for(user_id: int) -> bool:
     row = db.fetch_one("SELECT totp_enabled FROM app_users WHERE id = ?", (user_id,))
@@ -321,11 +368,11 @@ def generate_totp_secret(user_id: int, code: str | None = None) -> dict:
     if user is None:
         raise AppUserError("El usuario no existe.")
     if user.get("totp_enabled"):
-        if not _totp_valid(user.get("totp_secret") or "", code or ""):
+        if not _totp_valid(_open(user.get("totp_secret")) or "", code or ""):
             raise AppUserError("El código TOTP actual es incorrecto o ha caducado.")
     secret = pyotp.random_base32()
     db.execute("UPDATE app_users SET totp_pending_secret = ? WHERE id = ?",
-               (secret, user_id))
+               (_seal(secret), user_id))
     otpauth = pyotp.totp.TOTP(secret).provisioning_uri(
         name=user["username"], issuer_name=TOTP_ISSUER
     )
@@ -337,14 +384,15 @@ def confirm_totp(user_id: int, code: str) -> None:
     user = _get_raw(user_id)
     if user is None:
         raise AppUserError("El usuario no existe.")
-    if not user.get("totp_pending_secret"):
+    pending = _open(user.get("totp_pending_secret"))
+    if not pending:
         raise AppUserError("No hay un secreto TOTP pendiente de confirmar.")
-    if not _totp_valid(user["totp_pending_secret"], code):
+    if not _totp_valid(pending, code):
         raise AppUserError("El código TOTP es incorrecto o ha caducado.")
     db.execute(
         "UPDATE app_users SET totp_secret = ?, totp_pending_secret = NULL, totp_enabled = 1 "
         "WHERE id = ?",
-        (user["totp_pending_secret"], user_id),
+        (_seal(pending), user_id),
     )
     # Al activar el 2FA se revocan las sesiones abiertas antes de tenerlo:
     # una cookie de refresh robada deja de servir sin pasar el segundo factor.
@@ -358,7 +406,7 @@ def disable_totp(user_id: int, code: str) -> None:
         raise AppUserError("El usuario no existe.")
     if not user.get("totp_enabled"):
         raise AppUserError("El 2FA ya está desactivado para este usuario.")
-    if not _totp_valid(user["totp_secret"], code):
+    if not _totp_valid(_open(user["totp_secret"]) or "", code):
         raise AppUserError("El código TOTP es incorrecto o ha caducado.")
     db.execute("UPDATE app_users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?",
                (user_id,))
@@ -371,7 +419,8 @@ def verify_totp_code(user_id: int, code: str | None) -> bool:
     user = _get_raw(user_id)
     if user is None or not user.get("totp_enabled") or not user.get("totp_secret"):
         return False
-    return _totp_valid(user["totp_secret"], code.strip())
+    secret = _open(user["totp_secret"])
+    return bool(secret) and _totp_valid(secret, code.strip())
 
 
 def _totp_valid(secret: str, code: str) -> bool:

@@ -18,6 +18,7 @@ from backup import scheduler_jobs
 from backup import requested_jobs
 from core import db as db_core
 from core.config import settings
+from services import app_users as app_users_srv
 from services import audit as audit_srv
 from services import backup_history as history_srv
 from services import refresh_tokens as refresh_srv
@@ -79,6 +80,10 @@ async def main() -> None:
     log = logging.getLogger("main")
 
     db_core.init_db()
+    # Secretos TOTP guardados en claro por versiones anteriores: se cifran.
+    encrypted = app_users_srv.encrypt_legacy_totp_secrets()
+    if encrypted:
+        log.info("Secretos de 2FA cifrados en %d cuenta(s)", encrypted)
     retention_purge()
     removed = cleanup_mod.sweep_plaintext_backups()
     if removed:

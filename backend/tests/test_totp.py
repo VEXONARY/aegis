@@ -31,7 +31,9 @@ def _secret_for(user_id):
     row = db.fetch_one(
         "SELECT totp_secret, totp_pending_secret FROM app_users WHERE id = ?", (user_id,)
     )
-    return row["totp_pending_secret"] or row["totp_secret"]
+    from core import crypto
+
+    return crypto.decrypt(row["totp_pending_secret"] or row["totp_secret"])
 
 
 def test_login_sin_2fa_funciona(db):
@@ -171,9 +173,11 @@ def test_resetup_no_desactiva_2fa_sin_codigo(client, db):
     assert app_users_srv.totp_enabled_for(user_id) is True
     assert _login(c, code=first_code).status_code == 200  # código original sigue valiendo
 
-    pending = db.fetch_one(
+    from core import crypto
+
+    pending = crypto.decrypt(db.fetch_one(
         "SELECT totp_pending_secret AS s FROM app_users WHERE id = ?", (user_id,)
-    )["s"]
+    )["s"])
     assert pending == r.json()["secret"]
     new_code = pyotp.TOTP(pending).now()
     r = c.post("/api/auth/totp/confirm", json={"code": new_code},
