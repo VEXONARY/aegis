@@ -23,6 +23,7 @@ Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo so
 | `API_HOST`, `API_PORT` | Dirección de escucha de la API. |
 | `CORS_ALLOWED_ORIGINS` | Orígenes web autorizados por CORS, separados por comas. Por defecto permite `http://localhost:8081` y `http://127.0.0.1:8081` para Expo Web local. |
 | `API_DOCS_ENABLED` | Habilita o deshabilita OpenAPI. |
+| `FORWARDED_ALLOW_IPS` | IP del proxy inverso que puede indicar la IP real del cliente con `X-Forwarded-For` (por defecto `127.0.0.1`). No pongas rangos por los que entren clientes, como la red de Docker `172.16.0.0/12`, ni `*` (se rechaza al arrancar): cualquiera podría falsificar su IP y saltarse los límites. |
 | `JWT_TTL_MINUTES`, `REFRESH_TTL_DAYS` | Duración de sesiones. |
 | `BREVO_API_KEY` | Clave de la API v3 de Brevo (empieza por `xkeysib-`) para enviar los códigos de verificación. Sin ella, el registro de cuentas nuevas responde que el envío de correos no está disponible. |
 | `EMAIL_SENDER_ADDRESS`, `EMAIL_SENDER_NAME` | Remitente de los correos; debe ser un correo o dominio verificado en Brevo. Obligatorio si hay `BREVO_API_KEY`. |

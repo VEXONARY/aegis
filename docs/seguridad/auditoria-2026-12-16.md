@@ -6,8 +6,8 @@ Alcance: backend FastAPI (`backend/`), app Expo (`mobile/`), despliegue Docker, 
 
 | # | Severidad | Hallazgo |
 |---|---|---|
-| 1 | Alta | La IP del cliente se puede falsificar y, en Docker, todos los clientes comparten la misma IP |
-| 2 | Alta | Dependencias del backend con vulnerabilidades conocidas (Starlette, python-multipart, cryptography) |
+| 1 | Alta | La IP del cliente se puede falsificar y, en Docker, todos los clientes comparten la misma IP — **falsificación corregida** (`ed123ce`) |
+| 2 | Alta | Dependencias del backend con vulnerabilidades conocidas (Starlette, python-multipart, cryptography) — **corregido** (`0e25cbf`) |
 | 3 | Media | El nombre de la base permite inyectar parámetros de conexión en `psql` y `pg_dump` |
 | 4 | Media | La prueba de conexión sirve para explorar la red interna del servidor |
 | 5 | Media | El secreto TOTP se guarda sin cifrar |
@@ -36,6 +36,8 @@ Alcance: backend FastAPI (`backend/`), app Expo (`mobile/`), despliegue Docker, 
 - Limitar `FORWARDED_ALLOW_IPS` a la IP exacta del proxy inverso, si lo hay, o a `127.0.0.1`.
 - Para conocer la IP real en Docker, poner delante un proxy inverso (Caddy o Nginx) que reescriba `X-Forwarded-For`, o usar `network_mode: host`.
 
+**Estado (2026-12-16, `ed123ce`).** Corregida la falsificación: la app solo usa `request.client.host`; `ProxyHeadersMiddleware` corre dentro de la app y solo acepta `X-Forwarded-For` de `FORWARDED_ALLOW_IPS`, que por defecto es `127.0.0.1` y no admite `*`. Pruebas: cambiar la cabecera ya no evita el 429 y un proxy de confianza sí indica la IP real. **Queda abierto:** con Docker Desktop en Windows las conexiones publicadas siguen llegando desde la puerta de enlace (`172.18.0.1`), así que todos los clientes comparten límite. Para separarlos hace falta un proxy inverso que conozca la IP real y cuya IP se ponga en `FORWARDED_ALLOW_IPS`, o desplegar en Linux sin el proxy de espacio de usuario de Docker.
+
 ### 2. Dependencias del backend con vulnerabilidades (Alta)
 
 `pip-audit` sobre `backend/requirements.txt` (las mismas versiones instaladas en el contenedor):
@@ -49,6 +51,8 @@ Alcance: backend FastAPI (`backend/`), app Expo (`mobile/`), despliegue Docker, 
 | python-dotenv | 1.0.1 | 1 | 1.2.2 |
 
 Starlette y python-multipart procesan cada petición HTTP, así que son las más urgentes. Actualizar `fastapi` arrastra Starlette. Después hay que ejecutar la suite completa.
+
+**Estado (2026-12-16, `0e25cbf`).** Corregido: fastapi 0.168.1 (starlette 1.10.0), uvicorn 0.58.0, python-multipart 0.0.34, cryptography 51.0.1, jinja2 3.1.6 y python-dotenv 1.2.4. `pip-audit` no encuentra vulnerabilidades, pasan las 246 pruebas y la imagen Docker se construye y arranca. Falta reconstruir el contenedor en producción.
 
 ### 3. Inyección de parámetros de conexión por el nombre de la base (Media)
 
