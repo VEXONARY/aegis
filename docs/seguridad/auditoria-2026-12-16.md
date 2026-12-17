@@ -8,8 +8,8 @@ Alcance: backend FastAPI (`backend/`), app Expo (`mobile/`), despliegue Docker, 
 |---|---|---|
 | 1 | Alta | La IP del cliente se puede falsificar y, en Docker, todos los clientes comparten la misma IP — **falsificación corregida** (`ed123ce`) |
 | 2 | Alta | Dependencias del backend con vulnerabilidades conocidas (Starlette, python-multipart, cryptography) — **corregido** (`0e25cbf`) |
-| 3 | Media | El nombre de la base permite inyectar parámetros de conexión en `psql` y `pg_dump` |
-| 4 | Media | La prueba de conexión sirve para explorar la red interna del servidor |
+| 3 | Media | El nombre de la base permite inyectar parámetros de conexión en `psql` y `pg_dump` — **corregido** (`a4cbf97`) |
+| 4 | Media | La prueba de conexión sirve para explorar la red interna del servidor — **corregido** (`a4cbf97`, `f4d6afe`) |
 | 5 | Media | El secreto TOTP se guarda sin cifrar |
 | 6 | Media | En la versión web, los tokens de sesión viven en `localStorage` |
 | 7 | Baja | `SESSION_SECRET` sin longitud mínima y usado para dos fines |
@@ -66,6 +66,8 @@ Afecta a la prueba de conexión, a la comprobación del estado y a `pg_dump` (`b
 
 **Cómo corregirlo.** Rechazar `=` y caracteres de control en el nombre de la base, el usuario y el host al validar, o pasar a `psql` y `pg_dump` una cadena construida con `psycopg.conninfo.make_conninfo`, que entrecomilla cada valor. Hay que quitar también el modo antiguo `--dbname <cadena>` para conexiones que no son URI.
 
+**Estado (2026-12-16, `a4cbf97`).** Corregido: host, usuario, nombre de la base y `sslmode` se validan al leer o construir la conexión (sin `=`, prefijos `postgres://`, caracteres de control, rutas de socket ni varios hosts) y `pg_dump` ya no acepta cadenas «clave=valor».
+
 ### 4. La prueba de conexión permite explorar la red interna (Media)
 
 `POST /api/projects/test-connection` conecta a cualquier host y puerto que indique el usuario, y la respuesta distingue «servidor no encontrado», «conexión rechazada», «tiempo agotado» y «contraseña incorrecta». Desde que el registro es abierto, cualquiera con un correo puede crear una cuenta y usar el servidor para:
@@ -77,6 +79,14 @@ Afecta a la prueba de conexión, a la comprobación del estado y a `pg_dump` (`b
 - Bloquear por defecto las direcciones privadas, de loopback, link-local y de Tailscale (`100.64.0.0/10`), resolviendo el DNS antes de conectar. Si hace falta respaldar bases internas, permitirlas solo con una lista explícita en la configuración.
 - Añadir un límite por usuario a la prueba de conexión.
 - Considerar si el registro debe seguir abierto a cualquiera o solo por invitación.
+
+**Estado (2026-12-16, `a4cbf97`, `f4d6afe`).** Corregido:
+- Antes de conectar se resuelve el host y se rechaza si alguna de sus direcciones no es pública (loopback, privada, enlace local, Tailscale/CGNAT, reservada, multicast). Se pueden autorizar redes con `CONNECTION_ALLOWED_NETWORKS`.
+- `PGHOSTADDR` fija la IP comprobada, así que un cambio de DNS entre la comprobación y la conexión no lleva a otra máquina.
+- Se aplica a la prueba de conexión, al estado de las bases y a `pg_dump`.
+- La prueba de conexión admite 10 intentos por minuto y 60 por hora por cuenta.
+
+Queda pendiente decidir si el registro debe seguir abierto a cualquiera.
 
 ### 5. Secreto TOTP sin cifrar (Media)
 

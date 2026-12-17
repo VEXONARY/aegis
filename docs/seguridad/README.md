@@ -20,6 +20,7 @@
 - **Auditoría.** Se registran `account_register`, `email_verify`, `email_code_resend` y `app_login` con su resultado. Nunca se guarda el código, la contraseña ni el texto escrito como usuario.
 - **Correo sin secretos a la vista.** El código no va en el asunto (se vería en notificaciones). La clave de Brevo viaja solo en la cabecera `api-key`, no aparece en errores ni logs, y la URL de la API debe ser HTTPS.
 - **La app no pone el correo en la URL** durante la verificación; lo guarda solo en memoria.
+- Conexiones a bases de usuarios: host, usuario, base y modo SSL se validan (sin «=» ni cadenas de conexión incrustadas) y, antes de conectar, se rechazan las direcciones internas (este equipo, redes privadas, Docker, Tailscale, enlace local) salvo las de `CONNECTION_ALLOWED_NETWORKS`. La IP comprobada se fija con `PGHOSTADDR`. La prueba de conexión admite 10 intentos por minuto y 60 por hora por cuenta.
 - Las copias se cifran antes de persistirse; los archivos temporales en claro se eliminan al iniciar.
 - No guardes claves, `.env`, cadenas de conexión ni backups dentro del control de versiones.
 
