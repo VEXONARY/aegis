@@ -8,7 +8,7 @@ Copia `backend/.env.example` a `backend/.env`. Configura valores únicos para `E
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo solo antes de guardar conexiones o backups, o tras migrar los datos.
+Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo solo antes de guardar conexiones o backups, o tras migrar los datos. Cambiar `ENCRYPTION_KEY` también obliga a volver a configurar el 2FA, porque su secreto se guarda cifrado con ella.
 
 | Variable | Uso |
 |---|---|

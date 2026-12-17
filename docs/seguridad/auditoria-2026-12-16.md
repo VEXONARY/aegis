@@ -10,7 +10,7 @@ Alcance: backend FastAPI (`backend/`), app Expo (`mobile/`), despliegue Docker, 
 | 2 | Alta | Dependencias del backend con vulnerabilidades conocidas (Starlette, python-multipart, cryptography) — **corregido** (`0e25cbf`) |
 | 3 | Media | El nombre de la base permite inyectar parámetros de conexión en `psql` y `pg_dump` — **corregido** (`a4cbf97`) |
 | 4 | Media | La prueba de conexión sirve para explorar la red interna del servidor — **corregido** (`a4cbf97`, `f4d6afe`) |
-| 5 | Media | El secreto TOTP se guarda sin cifrar |
+| 5 | Media | El secreto TOTP se guarda sin cifrar — **corregido** |
 | 6 | Media | En la versión web, los tokens de sesión viven en `localStorage` |
 | 7 | Baja | `SESSION_SECRET` sin longitud mínima y usado para dos fines |
 | 8 | Baja | `psql` y `pg_dump` heredan todos los secretos del entorno del servidor |
@@ -91,6 +91,8 @@ Queda pendiente decidir si el registro debe seguir abierto a cualquiera.
 ### 5. Secreto TOTP sin cifrar (Media)
 
 `totp_secret` y `totp_pending_secret` se guardan en claro en `identity.app_users` (`services/app_users.py`). Quien lea la base, por ejemplo con una copia robada, puede generar los códigos de 2FA de cualquier cuenta. Se pueden cifrar con `core.crypto.encrypt` (Fernet, `ENCRYPTION_KEY`), como ya se hace con los PAT y las conexiones, con una migración para cifrar los secretos existentes.
+
+**Estado (2026-12-16).** Corregido: `totp_secret` y `totp_pending_secret` se guardan cifrados con Fernet (`ENCRYPTION_KEY`). Los secretos antiguos en claro se cifran al arrancar el servicio; si un secreto no se puede descifrar (por ejemplo, tras cambiar la clave), el código se rechaza sin errores. Cambiar `ENCRYPTION_KEY` obliga a volver a configurar el 2FA.
 
 ### 6. Tokens en `localStorage` en la web (Media)
 
