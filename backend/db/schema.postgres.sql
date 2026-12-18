@@ -106,6 +106,14 @@ CREATE TABLE IF NOT EXISTS identity.password_resets (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Peticiones de código de restablecimiento por correo (hash HMAC): 3 seguidas bloquean 15 minutos.
+CREATE TABLE IF NOT EXISTS identity.password_reset_requests (
+    email_key TEXT PRIMARY KEY,
+    request_count INTEGER NOT NULL DEFAULT 0,
+    window_started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    blocked_until TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS identity.access_token_revocations (
     jti TEXT PRIMARY KEY,
     expires_at BIGINT NOT NULL
@@ -143,6 +151,7 @@ ALTER TABLE audit.audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.refresh_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.email_verifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.password_resets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE identity.password_reset_requests ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.access_token_revocations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE backups.backup_jobs ENABLE ROW LEVEL SECURITY;
 
