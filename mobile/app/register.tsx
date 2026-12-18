@@ -77,7 +77,7 @@ export default function RegisterScreen() {
                 icon="person-outline"
                 value={username}
                 onChangeText={setUsername}
-                placeholder="Por ejemplo, ana.ruiz"
+                placeholder="Por ejemplo, aegis"
                 textContentType="username"
                 autoComplete="username-new"
                 returnKeyType="next"
@@ -91,13 +91,13 @@ export default function RegisterScreen() {
                 icon="mail-outline"
                 value={email}
                 onChangeText={setEmail}
-                placeholder="ana@ejemplo.com"
+                placeholder="aegis@ejemplo.com"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
                 returnKeyType="next"
                 onSubmitEditing={() => phoneRef.current?.focus()}
-                error={email.trim() && !emailLooksValid ? 'Revisa el correo: debe parecerse a ana@ejemplo.com.' : undefined}
+                error={email.trim() && !emailLooksValid ? 'Revisa el correo: debe parecerse a aegis@ejemplo.com.' : undefined}
                 hint="Aquí te llegará el código para activar tu cuenta."
               />
               <Field

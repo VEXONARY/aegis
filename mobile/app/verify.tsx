@@ -92,7 +92,7 @@ export default function VerifyEmailScreen() {
                   icon="mail-outline"
                   value={email}
                   onChangeText={setEmail}
-                  placeholder="ana@ejemplo.com"
+                  placeholder="aegis@ejemplo.com"
                   keyboardType="email-address"
                   textContentType="emailAddress"
                   autoComplete="email"

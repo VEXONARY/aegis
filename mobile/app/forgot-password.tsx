@@ -51,14 +51,14 @@ export default function ForgotPasswordScreen() {
                 icon="mail-outline"
                 value={email}
                 onChangeText={(text) => { setEmail(text); setError(''); }}
-                placeholder="ana@ejemplo.com"
+                placeholder="aegis@ejemplo.com"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
                 autoFocus={!email}
                 returnKeyType="send"
                 onSubmitEditing={() => void submit()}
-                error={email.trim() && !emailLooksValid ? 'Revisa el correo: debe parecerse a ana@ejemplo.com.' : undefined}
+                error={email.trim() && !emailLooksValid ? 'Revisa el correo: debe parecerse a aegis@ejemplo.com.' : undefined}
               />
               {!!error && <View style={styles.notice}><Notice tone="danger" title="No pudimos enviar el código" message={error} /></View>}
               <AppButton title="Enviarme un código" loadingTitle="Enviando…" icon="mail-outline" loading={loading} disabled={!emailLooksValid} onPress={() => void submit()} />

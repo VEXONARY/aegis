@@ -60,8 +60,6 @@ export default function LoginScreen() {
         <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <View style={styles.column}>
             <View style={styles.brand}><BrandLockup size={112} /></View>
-            <Text style={styles.title}>Hola de nuevo</Text>
-            <Text style={styles.subtitle}>Entra para ver tus bases y sus copias de seguridad.</Text>
 
             <View style={styles.form}>
               {justReset && <View style={styles.error}><Notice tone="success" icon="checkmark-circle-outline" title="Tu contraseña se cambió" message="Entra con tu contraseña nueva. Cerramos tus otras sesiones por seguridad." /></View>}
@@ -71,7 +69,7 @@ export default function LoginScreen() {
                 icon="mail-outline"
                 value={email}
                 onChangeText={setEmail}
-                placeholder="ana@ejemplo.com"
+                placeholder="aegis@ejemplo.com"
                 keyboardType="email-address"
                 textContentType="emailAddress"
                 autoComplete="email"
