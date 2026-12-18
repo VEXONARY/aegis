@@ -25,7 +25,7 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
       case error.status === 409:
         return looksHuman(detail) ? detail : fallback;
       case error.status === 429:
-        return 'Hiciste varios intentos seguidos. Espera un minuto y vuelve a probar.';
+        return looksHuman(detail) ? detail : 'Hiciste varios intentos seguidos. Espera un minuto y vuelve a probar.';
       case error.status === 503 && looksHuman(detail):
         return detail;
       case error.status >= 500:
