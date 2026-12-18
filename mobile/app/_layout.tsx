@@ -25,6 +25,8 @@ export default function RootLayout() {
             <Stack.Screen name="login" />
             <Stack.Screen name="register" options={{ headerShown: true, title: '' }} />
             <Stack.Screen name="verify" options={{ headerShown: true, title: '' }} />
+            <Stack.Screen name="forgot-password" options={{ headerShown: true, title: '' }} />
+            <Stack.Screen name="reset-password" options={{ headerShown: true, title: '' }} />
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="projects/new" options={{ headerShown: true, title: 'Conectar una base' }} />
             <Stack.Screen name="import/supabase" options={{ headerShown: true, title: 'Traer desde Supabase' }} />

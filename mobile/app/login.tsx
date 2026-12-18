@@ -16,9 +16,10 @@ import { theme } from '@/theme';
 
 export default function LoginScreen() {
   const { signIn } = useSession();
-  const params = useLocalSearchParams<{ verified?: string }>();
+  const params = useLocalSearchParams<{ verified?: string; reset?: string }>();
   const justVerified = params.verified === '1';
-  const [email, setEmail] = useState(() => (justVerified ? getPendingEmail() : ''));
+  const justReset = params.reset === '1';
+  const [email, setEmail] = useState(() => (justVerified || justReset ? getPendingEmail() : ''));
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [codeRequired, setCodeRequired] = useState(false);
@@ -63,6 +64,7 @@ export default function LoginScreen() {
             <Text style={styles.subtitle}>Entra para ver tus bases y sus copias de seguridad.</Text>
 
             <View style={styles.form}>
+              {justReset && <View style={styles.error}><Notice tone="success" icon="checkmark-circle-outline" title="Tu contraseña se cambió" message="Entra con tu contraseña nueva. Cerramos tus otras sesiones por seguridad." /></View>}
               {justVerified && <View style={styles.error}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu contraseña para entrar." /></View>}
               <Field
                 label="Correo"
@@ -79,7 +81,7 @@ export default function LoginScreen() {
               />
               <Field
                 ref={passwordRef}
-                autoFocus={justVerified}
+                autoFocus={justVerified || justReset}
                 label="Contraseña"
                 icon="lock-closed-outline"
                 value={password}
@@ -112,6 +114,9 @@ export default function LoginScreen() {
                 </>
               )}
               {!!error && <View style={styles.error}><Notice tone="danger" title="No pudimos iniciar tu sesión" message={error} /></View>}
+              <Pressable accessibilityRole="link" onPress={() => { if (email.trim()) setPendingEmail(email); router.push('/forgot-password'); }} style={styles.forgot}>
+                <Text style={styles.forgotText}>¿Olvidaste tu contraseña?</Text>
+              </Pressable>
               <AppButton title="Entrar" loadingTitle="Entrando…" icon="log-in-outline" loading={loading} disabled={!ready} onPress={() => void submit()} />
             </View>
 
@@ -140,6 +145,8 @@ const styles = StyleSheet.create({
   subtitle: { color: theme.colors.textSecondary, ...theme.type.body, textAlign: 'center', marginTop: 8 },
   form: { marginTop: 28, padding: 20, borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
   gap: { height: 14 },
+  forgot: { minHeight: 40, alignSelf: 'flex-end', justifyContent: 'center', marginTop: -6, marginBottom: 10 },
+  forgotText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },
   error: { marginBottom: 16 },
   switchLink: { minHeight: 48, flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   switchPrompt: { color: theme.colors.textSecondary, fontSize: 14 },

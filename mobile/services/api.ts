@@ -97,6 +97,17 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email }),
     }),
+  /** Pide un código para cambiar la contraseña (la respuesta es siempre igual). */
+  forgotPassword: (email: string) =>
+    request<MessageResponse>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (email: string, code: string, password: string) =>
+    request<MessageResponse & { ok: boolean }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, password }),
+    }),
   refresh: (refreshToken: string) =>
     request<SessionTokens>('/auth/refresh', {
       method: 'POST',

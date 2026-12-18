@@ -45,7 +45,7 @@ export default function VerifyEmailScreen() {
     setLoading(true);
     try {
       await api.verifyEmail(email.trim(), code);
-      notify('success', 'Tu correo está confirmado', 'Ya puedes entrar con tu usuario o tu correo.');
+      notify('success', 'Tu correo está confirmado', 'Ya puedes entrar con tu correo.');
       setPendingEmail(email);
       router.replace({ pathname: '/login', params: { verified: '1' } });
     } catch (cause) {
