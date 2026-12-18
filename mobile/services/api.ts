@@ -75,11 +75,11 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
 }
 
 export const api = {
-  /** Entra con el usuario o el correo y la contraseña. */
-  login: (identifier: string, password: string, code: string) =>
+  /** Entra con el correo y la contraseña. */
+  login: (email: string, password: string, code: string) =>
     request<SessionTokens>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ identifier, password, code }),
+      body: JSON.stringify({ email, password, code }),
     }),
   /** Crea la cuenta y envía un código al correo. No inicia sesión. */
   register: (input: RegisterInput) =>

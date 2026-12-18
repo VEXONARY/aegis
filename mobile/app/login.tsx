@@ -18,7 +18,7 @@ export default function LoginScreen() {
   const { signIn } = useSession();
   const params = useLocalSearchParams<{ verified?: string }>();
   const justVerified = params.verified === '1';
-  const [username, setUsername] = useState(() => (justVerified ? getPendingEmail() : ''));
+  const [email, setEmail] = useState(() => (justVerified ? getPendingEmail() : ''));
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [codeRequired, setCodeRequired] = useState(false);
@@ -27,14 +27,15 @@ export default function LoginScreen() {
   const passwordRef = useRef<FieldHandle>(null);
   const codeRef = useRef<FieldHandle>(null);
 
-  const ready = Boolean(username.trim() && password && (!codeRequired || code.trim().length >= 6));
+  const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const ready = Boolean(emailLooksValid && password && (!codeRequired || code.trim().length >= 6));
 
   async function submit() {
     if (!ready || loading) return;
     setError('');
     setLoading(true);
     try {
-      await signIn(await api.login(username.trim(), password, code.trim()));
+      await signIn(await api.login(email.trim(), password, code.trim()));
       clearPendingEmail();
       router.replace('/(tabs)');
     } catch (cause) {
@@ -64,16 +65,17 @@ export default function LoginScreen() {
             <View style={styles.form}>
               {justVerified && <View style={styles.error}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu contraseña para entrar." /></View>}
               <Field
-                label="Usuario o correo"
-                icon="person-outline"
-                value={username}
-                onChangeText={setUsername}
-                placeholder="ana.ruiz o ana@ejemplo.com"
-                textContentType="username"
-                autoComplete="username"
+                label="Correo"
+                icon="mail-outline"
+                value={email}
+                onChangeText={setEmail}
+                placeholder="ana@ejemplo.com"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                autoComplete="email"
                 returnKeyType="next"
                 onSubmitEditing={() => passwordRef.current?.focus()}
-                autoFocus={!username}
+                autoFocus={!email}
               />
               <Field
                 ref={passwordRef}
