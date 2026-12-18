@@ -18,6 +18,8 @@ type Props = {
   footer?: ReactNode;
   /** Muestra la flecha para volver a la pantalla anterior. */
   back?: boolean;
+  /** Tocar fuera de la hoja (zona del logo) también vuelve atrás. */
+  backdropBack?: boolean;
   children: ReactNode;
 };
 
@@ -32,11 +34,23 @@ function useKeyboardOpen() {
 }
 
 /** Esqueleto de las pantallas de acceso: logo arriba y formulario en una hoja inferior. */
-export default function AuthSheet({ title, subtitle, eyebrow, compact = false, footer, back = false, children }: Props) {
+export default function AuthSheet({ title, subtitle, eyebrow, compact = false, footer, back = false, backdropBack = false, children }: Props) {
   const keyboardOpen = useKeyboardOpen();
   const { width } = useWindowDimensions();
   const wide = width >= 600;
-  const small = compact || keyboardOpen;
+  // El logo solo cambia de tamaño por pantalla, no al abrir el teclado.
+  const small = compact;
+
+  function goBack() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/welcome');
+  }
+
+  function onBackdrop() {
+    // Con el teclado abierto, el primer toque fuera solo lo cierra.
+    if (keyboardOpen) Keyboard.dismiss();
+    else if (backdropBack) goBack();
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -47,15 +61,19 @@ export default function AuthSheet({ title, subtitle, eyebrow, compact = false, f
               accessibilityRole="button"
               accessibilityLabel="Volver"
               hitSlop={10}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
+              onPress={goBack}
               style={styles.back}
             >
               <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
             </Pressable>
           )}
-          <View style={[styles.brand, small && styles.brandSmall]}>
+          <Pressable
+            onPress={onBackdrop}
+            accessible={false}
+            style={[styles.brand, small && styles.brandSmall]}
+          >
             <BrandLockup size={small ? 64 : 104} />
-          </View>
+          </Pressable>
           <SafeAreaView edges={['bottom']} style={[styles.sheet, wide && styles.sheetWide]}>
             <View style={styles.handle} />
             {!!eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}

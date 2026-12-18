@@ -64,6 +64,7 @@ export default function RegisterScreen() {
   return (
     <AuthSheet
       back
+      backdropBack
       compact
       title="Crea tu cuenta"
       subtitle="Solo tú verás las bases que conectes. Te enviaremos un código para activarla."

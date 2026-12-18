@@ -55,6 +55,7 @@ export default function LoginScreen() {
   return (
     <AuthSheet
       back
+      backdropBack
       title="Entra a tu cuenta"
       footer={
         <View style={styles.links}>
