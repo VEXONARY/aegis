@@ -7,3 +7,6 @@ venv/
 data/
 *.db
 .DS_Store
+
+# Configuración de Docker Compose propia de cada equipo
+docker-compose.override.yml

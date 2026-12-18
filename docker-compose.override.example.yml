@@ -1,0 +1,16 @@
+# Copia este archivo como docker-compose.override.yml (no se sube a Git) para
+# que la API también escuche en otra dirección de este equipo, además de
+# 127.0.0.1. Docker Compose lo combina solo con docker-compose.yml.
+#
+# Recomendado: la IP de Tailscale del PC (`tailscale ip -4`). Así solo llegan
+# tus dispositivos de la tailnet, también fuera de casa, y nadie más del Wi-Fi.
+# En la app, pon EXPO_PUBLIC_API_URL=http://<esa IP>:<API_PORT>/api en
+# mobile/.env (el tráfico de Tailscale ya va cifrado).
+#
+# Ojo: si Tailscale no está conectado cuando arranca Docker, la dirección no
+# existe y el contenedor no arranca. Conecta Tailscale y ejecuta
+# `docker compose up -d`.
+services:
+  backend:
+    ports:
+      - "100.x.y.z:${API_PORT:-8080}:8080"
