@@ -10,7 +10,7 @@ const mark = require('@/assets/aegis.png');
 const wordmark = require('@/assets/Aegis_tipografia.png');
 const glowImage = require('@/assets/images/aegis-glow.png');
 
-const SIZE = 132;
+const SIZE = 160;
 const native = Platform.OS !== 'web';
 
 // La animación se ve una vez por arranque; al volver aquí el logo ya está armado.
@@ -97,6 +97,6 @@ const styles = StyleSheet.create({
   glow: { position: 'absolute', width: SIZE * 1.9, height: SIZE * 1.9 },
   mark: { width: SIZE, height: SIZE },
   word: { width: SIZE * 1.05, height: SIZE * 0.39, marginTop: SIZE * 0.14 },
-  actions: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 56 },
+  actions: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 88 },
   gap: { height: 18 },
 });
