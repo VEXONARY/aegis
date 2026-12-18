@@ -1,4 +1,4 @@
-import { ApiError } from './api';
+import { ApiError, MISSING_SERVER } from './api';
 
 // Detecta textos del servidor que no conviene mostrar tal cual a una persona.
 const TECHNICAL = /(traceback|psycopg|sqlstate|errno|exception|pg_dump|pg_restore|stack|\{|\}|::|0x[0-9a-f]+|https?:\/\/)/i;
@@ -12,6 +12,8 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
   if (error instanceof ApiError) {
     const detail = error.message?.trim() ?? '';
     switch (true) {
+      case error.status === 0 && detail === MISSING_SERVER:
+        return MISSING_SERVER;
       case error.status === 0:
         return 'No pudimos comunicarnos con Aegis. Revisa tu conexión a internet e inténtalo de nuevo.';
       case error.status === 401:
@@ -23,7 +25,7 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
       case error.status === 409:
         return looksHuman(detail) ? detail : fallback;
       case error.status === 429:
-        return 'Hiciste varios intentos seguidos. Espera un minuto y vuelve a probar.';
+        return looksHuman(detail) ? detail : 'Hiciste varios intentos seguidos. Espera un minuto y vuelve a probar.';
       case error.status === 503 && looksHuman(detail):
         return detail;
       case error.status >= 500:
@@ -39,6 +41,8 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
 }
 
 const CONNECTION_HINTS: [RegExp, string][] = [
+  [/direcciones privadas o internas/i, 'Por seguridad, Aegis no se conecta a direcciones de tu propio equipo, de tu red local ni de Tailscale. Usa la dirección pública de tu base.'],
+  [/caracteres no permitidos|host no es válido|modo de seguridad de la conexión/i, 'Revisa los datos de la conexión: hay caracteres que no se pueden usar.'],
   [/password authentication failed|contraseña|autenticaci/i, 'El usuario o la contraseña no son correctos.'],
   [/could not translate host|name or service not known|getaddrinfo|nodename|no such host|resolver/i, 'No encontramos ese servidor. Revisa la dirección.'],
   [/timed? ?out|tiempo de espera|timeout/i, 'El servidor tardó demasiado en responder. Comprueba que esté encendido y accesible desde internet.'],

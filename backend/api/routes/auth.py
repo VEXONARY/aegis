@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 
 from api.deps import get_current_user
@@ -18,6 +18,7 @@ from services import refresh_tokens
 from services import app_users as app_users_srv
 from services import email_brevo
 from services import email_verification as verification_srv
+from services import password_reset as password_reset_srv
 from services import registration as registration_srv
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -43,7 +44,8 @@ REGISTER_ACCEPTED = "Te enviamos un código a tu correo. Escríbelo para activar
 RESEND_ACCEPTED = "Si tu cuenta está pendiente de confirmar, te enviamos un código nuevo."
 INVALID_CODE = "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
 EMAIL_UNAVAILABLE = "Ahora no podemos enviar correos. Inténtalo de nuevo en unos minutos."
-BAD_CREDENTIALS = "Usuario o contraseña incorrectos."
+BAD_CREDENTIALS = "Correo o contraseña incorrectos."
+RESET_ACCEPTED = "Si hay una cuenta con ese correo, te enviamos un código para cambiar tu contraseña."
 
 
 def _user_payload(user: dict) -> dict:
@@ -128,18 +130,85 @@ async def resend_code(request: Request):
     return JSONResponse({"detail": RESEND_ACCEPTED}, status_code=202)
 
 
+@router.post("/forgot-password")
+@limiter.limit("6/minute")
+@limiter.limit("20/hour")
+async def forgot_password(request: Request, background: BackgroundTasks):
+    """Envía un código para cambiar la contraseña (respuesta siempre igual).
+
+    El correo se envía en segundo plano: la respuesta tarda lo mismo exista o
+    no la cuenta, y un fallo de Brevo tampoco revela nada.
+    """
+    data = await _json_body(request)
+    try:
+        outcome, deliver = password_reset_srv.request(_text(data, "email"))
+    except password_reset_srv.RequestsBlocked as blocked:
+        audit_srv.log_action("password_reset_request", "blocked")
+        return JSONResponse(
+            {"detail": str(blocked)},
+            status_code=429,
+            headers={"Retry-After": str(blocked.retry_after_seconds)},
+        )
+    if deliver is not None:
+        background.add_task(deliver)
+    audit_srv.log_action("password_reset_request", outcome)
+    return JSONResponse({"detail": RESET_ACCEPTED}, status_code=202)
+
+
+@router.post("/verify-reset-code")
+@limiter.limit("10/minute")
+@limiter.limit("30/hour")
+async def verify_reset_code(request: Request):
+    """Comprueba el código sin gastarlo, antes de pedir la contraseña nueva."""
+    data = await _json_body(request)
+    user_id = password_reset_srv.check(_text(data, "email"), _text(data, "code"))
+    if user_id is None:
+        audit_srv.log_action("password_reset_check", "error", detalle="código incorrecto o vencido")
+        return JSONResponse({"detail": INVALID_CODE}, status_code=400)
+    audit_srv.log_action("password_reset_check", "ok", app_user_id=user_id)
+    return JSONResponse({"ok": True, "detail": "Código correcto. Ahora elige tu contraseña nueva."})
+
+
+@router.post("/reset-password")
+@limiter.limit("10/minute")
+@limiter.limit("30/hour")
+async def reset_password(request: Request):
+    """Cambia la contraseña con el código recibido y cierra todas las sesiones."""
+    data = await _json_body(request)
+    try:
+        user_id = password_reset_srv.reset(
+            _text(data, "email"), _text(data, "code"), _text(data, "password")
+        )
+    except password_reset_srv.PasswordResetError as exc:
+        return JSONResponse({"detail": str(exc)}, status_code=400)
+    if user_id is None:
+        audit_srv.log_action("password_reset", "error", detalle="código incorrecto o vencido")
+        return JSONResponse({"detail": INVALID_CODE}, status_code=400)
+    audit_srv.log_action("password_reset", "ok", app_user_id=user_id)
+    return JSONResponse({"ok": True, "detail": "Tu contraseña se cambió. Ya puedes entrar con la nueva."})
+
+
 @router.post("/login")
 @limiter.limit("5/minute")
 @limiter.limit("60/hour")
 async def login(request: Request):
-    """Inicia sesión con correo o usuario y contraseña (solo cuentas verificadas)."""
+    """Inicia sesión con correo y contraseña (solo cuentas verificadas).
+
+    Solo se acepta el correo, nunca el nombre de usuario. «identifier» se
+    admite como sinónimo de «email» para versiones anteriores de la app.
+    """
     data = await _json_body(request)
-    identifier = (_text(data, "identifier") or _text(data, "username")).strip()
+    identifier = (_text(data, "email") or _text(data, "identifier")).strip()
     password = _text(data, "password")
     ip = client_address(request)
     if not identifier or not password:
         return JSONResponse(
-            {"detail": "Escribe tu usuario o correo y tu contraseña."}, status_code=400
+            {"detail": "Escribe tu correo y tu contraseña."}, status_code=400
+        )
+    if not app_users_srv.looks_like_email(identifier):
+        return JSONResponse(
+            {"detail": "Inicia sesión con tu correo electrónico, no con tu nombre de usuario."},
+            status_code=400,
         )
 
     key = app_users_srv.lockout_key(identifier)

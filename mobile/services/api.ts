@@ -24,9 +24,11 @@ export type SessionTokens = {
 };
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+/** Error de configuración: sin dirección del servidor no se puede ni intentar la conexión. */
+export const MISSING_SERVER = 'Esta versión de la app no sabe a qué servidor de Aegis conectarse. Falta configurar EXPO_PUBLIC_API_URL y volver a abrir la app.';
 
 export function apiUrl(path: string) {
-  if (!API_URL) throw new ApiError('La app no tiene configurado el servidor (EXPO_PUBLIC_API_URL).', 0);
+  if (!API_URL) throw new ApiError(MISSING_SERVER, 0);
   return API_URL + path;
 }
 
@@ -75,11 +77,11 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
 }
 
 export const api = {
-  /** Entra con el usuario o el correo y la contraseña. */
-  login: (identifier: string, password: string, code: string) =>
+  /** Entra con el correo y la contraseña. */
+  login: (email: string, password: string, code: string) =>
     request<SessionTokens>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ identifier, password, code }),
+      body: JSON.stringify({ email, password, code }),
     }),
   /** Crea la cuenta y envía un código al correo. No inicia sesión. */
   register: (input: RegisterInput) =>
@@ -96,6 +98,23 @@ export const api = {
     request<MessageResponse>('/auth/resend-code', {
       method: 'POST',
       body: JSON.stringify({ email }),
+    }),
+  /** Pide un código para cambiar la contraseña (la respuesta es siempre igual). */
+  forgotPassword: (email: string) =>
+    request<MessageResponse>('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  /** Comprueba el código sin gastarlo, antes de pedir la contraseña nueva. */
+  verifyResetCode: (email: string, code: string) =>
+    request<MessageResponse & { ok: boolean }>('/auth/verify-reset-code', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
+  resetPassword: (email: string, code: string, password: string) =>
+    request<MessageResponse & { ok: boolean }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, code, password }),
     }),
   refresh: (refreshToken: string) =>
     request<SessionTokens>('/auth/refresh', {

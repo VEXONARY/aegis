@@ -14,7 +14,7 @@ def test_descarga_devuelve_la_copia_con_un_nombre_legible(db, tmp_path):
     from core.config import settings
     from services import backup_history, projects
 
-    owner = create_app_user("admin", "AdminPass-12345", rol="admin")
+    owner = create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     project_id = projects.create_project(
         "ventas", "Ventas", None, "postgresql://user:secret@db.example.com/postgres",
         provider="postgres", owner_user_id=owner,
@@ -29,7 +29,7 @@ def test_descarga_devuelve_la_copia_con_un_nombre_legible(db, tmp_path):
 
     with TestClient(app) as client:
         token = client.post(
-            "/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"}
+            "/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}
         ).json()["access_token"]
         resp = client.get(
             f"/api/backups/{backup_id}/download", headers={"Authorization": f"Bearer {token}"}

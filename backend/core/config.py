@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import ipaddress
 import os
 import re
 from pathlib import Path
@@ -80,14 +81,18 @@ class Settings:
             if origin.strip()
         ]
 
-        # Proxies confiados para uvicorn (proxy_headers): permite a FastAPI
-        # ver el esquema real (https) y la IP real cuando Tailscale Serve
-        # reenvían X-Forwarded-Proto/For. Solo sufijos de red privada:
-        # un cliente externo nunca puede inyectar esos headers.
-        self.forwarded_allow_ips: str = os.getenv(
-            "FORWARDED_ALLOW_IPS",
-            "127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16",
+        # Proxies de confianza: solo una conexión que venga de estas IP puede
+        # indicar la IP real del cliente con X-Forwarded-For. Debe ser la IP
+        # exacta del proxy inverso, nunca un rango por el que entren clientes
+        # (en Docker todos llegan desde la puerta de enlace 172.x).
+        self.forwarded_allow_ips: str = (
+            os.getenv("FORWARDED_ALLOW_IPS", "").strip() or "127.0.0.1"
         )
+        if "*" in [part.strip() for part in self.forwarded_allow_ips.split(",")]:
+            raise RuntimeError(
+                "FORWARDED_ALLOW_IPS no puede ser «*»: cualquiera podría falsificar su IP. "
+                "Indica solo la IP del proxy inverso, por ejemplo 127.0.0.1."
+            )
 
         self.log_level: str = os.getenv("LOG_LEVEL", "INFO").strip().upper()
 
@@ -100,6 +105,10 @@ class Settings:
         self.offsite_bucket: str = os.getenv("OFFSITE_BUCKET", "").strip()
         self.offsite_prefix: str = os.getenv("OFFSITE_PREFIX", "backups").strip() or "backups"
         self.offsite_keep_count: int = self._int_env("OFFSITE_KEEP_COUNT", 30)
+
+        # Redes internas a las que se permite conectar para respaldar bases
+        # (por defecto ninguna: solo direcciones públicas).
+        self.connection_allowed_networks: list = self._networks("CONNECTION_ALLOWED_NETWORKS")
 
         # Correo transaccional con Brevo (códigos de verificación al registrarse).
         # Sin BREVO_API_KEY el envío queda desactivado y el registro responde 503.
@@ -164,6 +173,22 @@ class Settings:
         if not url.startswith(("postgres://", "postgresql://")):
             raise RuntimeError("DATABASE_URL debe usar el protocolo PostgreSQL.")
         return url
+
+    @staticmethod
+    def _networks(name: str) -> list:
+        networks = []
+        for part in os.getenv(name, "").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            try:
+                networks.append(ipaddress.ip_network(part, strict=False))
+            except ValueError:
+                raise RuntimeError(
+                    f"{name} tiene una red no válida: {part!r}. Usa redes separadas por comas, "
+                    "por ejemplo 10.0.0.0/8,192.168.1.0/24."
+                ) from None
+        return networks
 
     @staticmethod
     def _brevo_api_url() -> str:

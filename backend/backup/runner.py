@@ -131,23 +131,22 @@ def _dump_command(connection: str, dest: Path, options) -> tuple[list[str], dict
         "--file", str(dest),
     ]
     env = os.environ.copy()
-    try:
-        data = providers.postgres.parse_dsn(connection)
-    except ValueError:
-        args += ["--dbname", connection]
-    else:
-        args += ["--host", str(data["host"]), "--port", str(data["port"])]
-        if data["user"]:
-            args += ["--username", str(data["user"])]
-        if data["dbname"]:
-            args += ["--dbname", str(data["dbname"])]
-        # El timeout de conexión no debe ser el del volcado completo (600 s
-        # por defecto): 30 s basta para distinguir un servidor caído.
-        env.update(
-            providers.postgres.psql_env(
-                connection, min(settings().backup_timeout_seconds, 30)
-            )
+    # Solo URIs validadas: una cadena «clave=valor» pasada tal cual a
+    # --dbname permitiría cualquier parámetro de libpq (lanza ValueError).
+    data = providers.postgres.parse_dsn(connection)
+    args += ["--host", str(data["host"]), "--port", str(data["port"])]
+    if data["user"]:
+        args += ["--username", str(data["user"])]
+    if data["dbname"]:
+        args += ["--dbname", str(data["dbname"])]
+    # El timeout de conexión no debe ser el del volcado completo (600 s
+    # por defecto): 30 s basta para distinguir un servidor caído. psql_env
+    # también comprueba que el destino no sea una red interna.
+    env.update(
+        providers.postgres.psql_env(
+            connection, min(settings().backup_timeout_seconds, 30)
         )
+    )
 
     for key in _ALLOWED_DUMP_FLAGS:
         if flags.get(key):
@@ -191,7 +190,11 @@ def _run_backup(project: dict) -> BackupResult:
         logger.error("Backup '%s' abortado: %s", slug, space_detail)
         return BackupResult(ok=False, detalle=space_detail, duracion_seg=time.monotonic() - start)
 
-    args, env = _dump_command(conn_str, dest, project.get("backup_options"))
+    try:
+        args, env = _dump_command(conn_str, dest, project.get("backup_options"))
+    except ValueError as exc:
+        logger.error("Backup '%s' rechazado: %s", slug, exc)
+        return BackupResult(ok=False, detalle=str(exc), duracion_seg=time.monotonic() - start)
 
     logger.info("Iniciando backup del proyecto '%s'...", slug)
     try:

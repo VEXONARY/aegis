@@ -8,6 +8,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from api.rate_limit import _client_address, limiter, should_log_rate_limit
@@ -98,6 +99,11 @@ def create_app() -> FastAPI:
         # Idempotency-Key: la app la envía al pedir una copia (POST /backup-jobs).
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
     )
+
+    # La capa más externa: corrige `request.client` con X-Forwarded-For solo
+    # si la conexión viene de un proxy de confianza. Así los límites por IP
+    # (slowapi, mini-WAF y bloqueo de login) no se pueden falsificar.
+    app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings().forwarded_allow_ips)
 
     # Esquema de seguridad Bearer para el botón "Authorize" de Swagger.
     # Solo afecta a la documentación: la autenticación real la leen las deps.

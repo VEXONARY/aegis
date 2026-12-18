@@ -7,7 +7,7 @@ from services.app_users import create_app_user
 
 def _headers(client: TestClient, username: str, password: str) -> dict[str, str]:
     token = client.post(
-        "/api/auth/login", json={"username": username, "password": password}
+        "/api/auth/login", json={"email": f"{username}@ejemplo.com", "password": password}
     ).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
@@ -17,8 +17,8 @@ def test_usuario_no_lee_ni_modifica_recursos_de_otra_cuenta(db, tmp_path):
     from core.config import settings
     from services import accounts, audit, backup_history, projects
 
-    owner_a = create_app_user("cuenta-a", "Password-A-12345", rol="admin")
-    owner_b = create_app_user("cuenta-b", "Password-B-12345", rol="admin")
+    owner_a = create_app_user("cuenta-a", "Password-A-12345", rol="admin", email="cuenta-a@ejemplo.com")
+    owner_b = create_app_user("cuenta-b", "Password-B-12345", rol="admin", email="cuenta-b@ejemplo.com")
     account_a = accounts.create_account(
         "A", "", provider="postgres", owner_user_id=owner_a
     )

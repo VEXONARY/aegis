@@ -48,14 +48,59 @@ def account_exists() -> tuple[str, str, str]:
     text = (
         "Hola:\n\n"
         "Alguien intentó crear una cuenta nueva en Aegis con este correo, pero ya tienes una.\n"
-        "Si fuiste tú, entra con tu usuario o tu correo y tu contraseña.\n"
+        "Si fuiste tú, entra con tu correo y tu contraseña. Si la olvidaste, toca\n"
+        "«¿Olvidaste tu contraseña?» en la app para cambiarla.\n"
         "Si no fuiste tú, no tienes que hacer nada: tu cuenta sigue protegida.\n"
     )
     html = _wrap(
         "Ya tienes una cuenta",
         '<p style="font-size:15px">Alguien intentó crear una cuenta nueva en Aegis con este '
         "correo, pero ya tienes una.</p>"
-        '<p style="font-size:15px">Si fuiste tú, entra con tu usuario o tu correo y tu '
-        "contraseña. Si no fuiste tú, no tienes que hacer nada: tu cuenta sigue protegida.</p>",
+        '<p style="font-size:15px">Si fuiste tú, entra con tu correo y tu contraseña. Si la '
+        "olvidaste, toca «¿Olvidaste tu contraseña?» en la app para cambiarla. Si no fuiste "
+        "tú, no tienes que hacer nada: tu cuenta sigue protegida.</p>",
+    )
+    return subject, html, text
+
+
+def password_reset_code(username: str, code: str, minutes: int) -> tuple[str, str, str]:
+    """Devuelve (asunto, html, texto) del correo con el código para cambiar la contraseña."""
+    subject = "Tu código para cambiar tu contraseña de Aegis"
+    text = (
+        f"Hola {username}:\n\n"
+        f"Tu código para cambiar tu contraseña de Aegis es: {code}\n\n"
+        f"Vence en {minutes} minutos y solo sirve una vez.\n"
+        "Si no pediste cambiar tu contraseña, ignora este mensaje: tu contraseña\n"
+        "actual sigue funcionando y nadie puede cambiarla sin este código.\n"
+    )
+    html = _wrap(
+        "Cambia tu contraseña",
+        f'<p style="font-size:15px">Hola {escape(username)}:</p>'
+        '<p style="font-size:15px">Escribe este código en la app para elegir una contraseña nueva:</p>'
+        f'<p style="font-size:34px;letter-spacing:8px;font-weight:bold;color:{_BRAND};'
+        f'text-align:center;margin:24px 0">{escape(code)}</p>'
+        f'<p style="font-size:13px;color:#C9C2EE">Vence en {minutes} minutos y solo sirve una vez. '
+        "Si no pediste cambiar tu contraseña, ignora este mensaje: tu contraseña actual sigue "
+        "funcionando y nadie puede cambiarla sin este código.</p>",
+    )
+    return subject, html, text
+
+
+def password_changed(username: str) -> tuple[str, str, str]:
+    """Aviso al dueño de que su contraseña se acaba de cambiar."""
+    subject = "Tu contraseña de Aegis se cambió"
+    text = (
+        f"Hola {username}:\n\n"
+        "La contraseña de tu cuenta de Aegis se acaba de cambiar y cerramos todas tus sesiones.\n"
+        "Si fuiste tú, no tienes que hacer nada.\n"
+        "Si no fuiste tú, toca «¿Olvidaste tu contraseña?» en la app para elegir otra cuanto antes.\n"
+    )
+    html = _wrap(
+        "Tu contraseña se cambió",
+        f'<p style="font-size:15px">Hola {escape(username)}:</p>'
+        '<p style="font-size:15px">La contraseña de tu cuenta de Aegis se acaba de cambiar y '
+        "cerramos todas tus sesiones.</p>"
+        '<p style="font-size:15px">Si fuiste tú, no tienes que hacer nada. Si no fuiste tú, toca '
+        "«¿Olvidaste tu contraseña?» en la app para elegir otra cuanto antes.</p>",
     )
     return subject, html, text

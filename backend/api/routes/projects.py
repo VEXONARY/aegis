@@ -13,6 +13,7 @@ from backup import scheduler_jobs
 from services import audit as audit_srv
 from services import backup_history as history_srv
 from services import backup_jobs as jobs_srv
+from services import connection_limits
 from services import projects as projects_srv
 from services import providers
 from services.providers import postgres as postgres_provider
@@ -115,6 +116,11 @@ def _connection_from_payload(data: dict, *, allow_empty: bool = False) -> str | 
 @router.post("/test-connection")
 async def test_connection(request: Request, admin: dict = Depends(require_admin)):
     """Prueba una conexión PostgreSQL antes de guardarla."""
+    if not connection_limits.allow(admin["id"]):
+        raise HTTPException(
+            status_code=429,
+            detail="Probaste muchas conexiones seguidas. Espera un minuto y vuelve a intentarlo.",
+        )
     data = await request.json()
     provider_name = data.get("provider") or "postgres"
     fields = data.get("connection_fields")

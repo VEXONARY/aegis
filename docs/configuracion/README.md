@@ -8,7 +8,7 @@ Copia `backend/.env.example` a `backend/.env`. Configura valores únicos para `E
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo solo antes de guardar conexiones o backups, o tras migrar los datos.
+Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo solo antes de guardar conexiones o backups, o tras migrar los datos. Cambiar `ENCRYPTION_KEY` también obliga a volver a configurar el 2FA, porque su secreto se guarda cifrado con ella.
 
 | Variable | Uso |
 |---|---|
@@ -23,6 +23,8 @@ Cambiar una clave impide descifrar lo que ya se cifró con la anterior: hazlo so
 | `API_HOST`, `API_PORT` | Dirección de escucha de la API. |
 | `CORS_ALLOWED_ORIGINS` | Orígenes web autorizados por CORS, separados por comas. Por defecto permite `http://localhost:8081` y `http://127.0.0.1:8081` para Expo Web local. |
 | `API_DOCS_ENABLED` | Habilita o deshabilita OpenAPI. |
+| `CONNECTION_ALLOWED_NETWORKS` | Redes internas a las que Aegis puede conectarse para respaldar bases, separadas por comas (por ejemplo `192.168.1.0/24,100.64.0.0/10`). Vacío por defecto: solo direcciones públicas. Una red mal escrita impide arrancar. |
+| `FORWARDED_ALLOW_IPS` | IP del proxy inverso que puede indicar la IP real del cliente con `X-Forwarded-For` (por defecto `127.0.0.1`). No pongas rangos por los que entren clientes, como la red de Docker `172.16.0.0/12`, ni `*` (se rechaza al arrancar): cualquiera podría falsificar su IP y saltarse los límites. |
 | `JWT_TTL_MINUTES`, `REFRESH_TTL_DAYS` | Duración de sesiones. |
 | `BREVO_API_KEY` | Clave de la API v3 de Brevo (empieza por `xkeysib-`) para enviar los códigos de verificación. Sin ella, el registro de cuentas nuevas responde que el envío de correos no está disponible. |
 | `EMAIL_SENDER_ADDRESS`, `EMAIL_SENDER_NAME` | Remitente de los correos; debe ser un correo o dominio verificado en Brevo. Obligatorio si hay `BREVO_API_KEY`. |
