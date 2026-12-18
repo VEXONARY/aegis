@@ -18,7 +18,7 @@ export default function TabLayout() {
   const { ready, user } = useSession();
   const insets = useSafeAreaInsets();
   if (!ready) return <View style={styles.loading}><ActivityIndicator color={theme.colors.secondary} /></View>;
-  if (!user) return <Redirect href="/login" />;
+  if (!user) return <Redirect href="/welcome" />;
   return (
     <Tabs screenOptions={{
       headerShown: false,

@@ -15,7 +15,7 @@ export default function IndexRoute() {
       </View>
     );
   }
-  return <Redirect href={user ? '/(tabs)' : '/login'} />;
+  return <Redirect href={user ? '/(tabs)' : '/welcome'} />;
 }
 
 const styles = StyleSheet.create({

@@ -47,7 +47,7 @@ export default function AuthSheet({ title, subtitle, eyebrow, compact = false, f
               accessibilityRole="button"
               accessibilityLabel="Volver"
               hitSlop={10}
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/welcome'))}
               style={styles.back}
             >
               <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
