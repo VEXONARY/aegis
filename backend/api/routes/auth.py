@@ -147,6 +147,20 @@ async def forgot_password(request: Request, background: BackgroundTasks):
     return JSONResponse({"detail": RESET_ACCEPTED}, status_code=202)
 
 
+@router.post("/verify-reset-code")
+@limiter.limit("10/minute")
+@limiter.limit("30/hour")
+async def verify_reset_code(request: Request):
+    """Comprueba el código sin gastarlo, antes de pedir la contraseña nueva."""
+    data = await _json_body(request)
+    user_id = password_reset_srv.check(_text(data, "email"), _text(data, "code"))
+    if user_id is None:
+        audit_srv.log_action("password_reset_check", "error", detalle="código incorrecto o vencido")
+        return JSONResponse({"detail": INVALID_CODE}, status_code=400)
+    audit_srv.log_action("password_reset_check", "ok", app_user_id=user_id)
+    return JSONResponse({"ok": True, "detail": "Código correcto. Ahora elige tu contraseña nueva."})
+
+
 @router.post("/reset-password")
 @limiter.limit("10/minute")
 @limiter.limit("30/hour")

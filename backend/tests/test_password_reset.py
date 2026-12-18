@@ -252,3 +252,64 @@ def test_auditoria_sin_secretos(client, db, user, sent_emails):
     for row in db.fetch_all("SELECT detalle FROM audit_log"):
         assert NEW_PASSWORD not in (row["detalle"] or "")
         assert not re.search(r"\b\d{6}\b", row["detalle"] or "")
+
+
+# --------------------------------------------------------------------------
+# Comprobar el código antes de elegir la contraseña (paso 1 de la app)
+# --------------------------------------------------------------------------
+
+def _check(client, code, email="ana@ejemplo.com"):
+    return client.post("/api/auth/verify-reset-code", json={"email": email, "code": code})
+
+
+def test_comprobar_codigo_correcto_no_lo_gasta(client, user, sent_emails):
+    _forgot(client)
+    code = _code(sent_emails[0])
+    r = _check(client, code)
+    assert r.status_code == 200
+    assert r.json()["ok"] is True
+    # Sigue sirviendo para cambiar la contraseña, y la actual no cambió.
+    assert _login(client, OLD_PASSWORD).status_code == 200
+    assert _reset(client, code).status_code == 200
+
+
+def test_comprobar_codigo_incorrecto(client, user, sent_emails):
+    _forgot(client)
+    r = _check(client, _wrong(_code(sent_emails[0])))
+    assert r.status_code == 400
+    assert "código" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("email", ["nadie@ejemplo.com", "ana", ""])
+def test_comprobar_codigo_sin_cuenta(client, user, sent_emails, email):
+    assert _check(client, "123456", email).status_code == 400
+
+
+def test_comprobar_comparte_los_intentos_con_el_cambio(client, user, sent_emails):
+    """Comprobar no da intentos extra: los fallos de los dos pasos se suman."""
+    from services import password_reset
+
+    _forgot(client)
+    code = _code(sent_emails[0])
+    for i in range(password_reset.MAX_CODE_ATTEMPTS):
+        bad = _check(client, _wrong(code)) if i % 2 else _reset(client, _wrong(code))
+        assert bad.status_code == 400
+    assert _check(client, code).status_code == 400
+    assert _reset(client, code).status_code == 400
+
+
+def test_comprobar_codigo_vencido(client, db, user, sent_emails):
+    _forgot(client)
+    code = _code(sent_emails[0])
+    db.execute("UPDATE password_resets SET expires_at = ?",
+               (datetime.now(timezone.utc) - timedelta(seconds=1),))
+    assert _check(client, code).status_code == 400
+
+
+def test_comprobar_no_envia_correos_ni_cierra_sesiones(client, user, sent_emails):
+    session = _login(client, OLD_PASSWORD).json()
+    _forgot(client)
+    _check(client, _code(sent_emails[0]))
+    assert len(sent_emails) == 1
+    r = client.post("/api/auth/refresh", json={"refresh_token": session["refresh_token"]})
+    assert r.status_code == 200

@@ -125,6 +125,47 @@ def _validate_password(password: str) -> None:
         )
 
 
+def _code_matches(conn, user_id: int, code: str) -> bool:
+    """Comprueba el código dentro de una transacción; un fallo gasta un intento."""
+    row = conn.execute(
+        "SELECT * FROM password_resets WHERE app_user_id = ? FOR UPDATE", (user_id,)
+    ).fetchone()
+    if row is None:
+        return False
+    valid = hmac.compare_digest(hash_code(user_id, code), row["code_hash"])
+    usable = row["attempts"] < MAX_CODE_ATTEMPTS and row["expires_at"] > _now()
+    if valid and usable:
+        return True
+    conn.execute(
+        "UPDATE password_resets SET attempts = attempts + 1 WHERE app_user_id = ?", (user_id,)
+    )
+    return False
+
+
+def _user_for_code(email: str, code: str) -> dict | None:
+    code = (code or "").strip()
+    user = _account(email)
+    if user is None or not code.isdigit() or len(code) != CODE_DIGITS:
+        # Mismo trabajo que un intento real: el tiempo no revela si existe la cuenta.
+        hmac.compare_digest(hash_code(0, code or "0"), "0" * 64)
+        return None
+    return user
+
+
+def check(email: str, code: str) -> int | None:
+    """Comprueba el código sin gastarlo (paso 1 de la app). Devuelve el id o None.
+
+    Un código incorrecto cuenta como intento: comprobar y cambiar comparten
+    el mismo límite de MAX_CODE_ATTEMPTS.
+    """
+    code = (code or "").strip()
+    user = _user_for_code(email, code)
+    if user is None:
+        return None
+    with db.connect() as conn:
+        return user["id"] if _code_matches(conn, user["id"], code) else None
+
+
 def reset(email: str, code: str, new_password: str) -> int | None:
     """Cambia la contraseña si el código es válido. Devuelve el id o None.
 
@@ -133,25 +174,12 @@ def reset(email: str, code: str, new_password: str) -> int | None:
     """
     _validate_password(new_password)
     code = (code or "").strip()
-    user = _account(email)
-    if user is None or not code.isdigit() or len(code) != CODE_DIGITS:
-        # Mismo trabajo que un intento real: el tiempo no revela si existe la cuenta.
-        hmac.compare_digest(hash_code(0, code or "0"), "0" * 64)
+    user = _user_for_code(email, code)
+    if user is None:
         return None
     password_hash = security.hash_password(new_password)
     with db.connect() as conn:
-        row = conn.execute(
-            "SELECT * FROM password_resets WHERE app_user_id = ? FOR UPDATE", (user["id"],)
-        ).fetchone()
-        if row is None:
-            return None
-        valid = hmac.compare_digest(hash_code(user["id"], code), row["code_hash"])
-        usable = row["attempts"] < MAX_CODE_ATTEMPTS and row["expires_at"] > _now()
-        if not (valid and usable):
-            conn.execute(
-                "UPDATE password_resets SET attempts = attempts + 1 WHERE app_user_id = ?",
-                (user["id"],),
-            )
+        if not _code_matches(conn, user["id"], code):
             return None
         conn.execute("UPDATE app_users SET password_hash = ? WHERE id = ?",
                      (password_hash, user["id"]))
