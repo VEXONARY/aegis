@@ -23,6 +23,8 @@ Otra opción privada es publicar el puerto local mediante Tailscale Serve (`tail
 
 En navegador, el backend debe autorizar el origen desde el que se sirve Expo Web mediante `CORS_ALLOWED_ORIGINS` en `backend/.env`. Los valores predeterminados permiten los orígenes locales `http://localhost:8081` y `http://127.0.0.1:8081`; agrega el origen exacto si ejecutas Expo en otro host o puerto. Las llamadas nativas de iOS y Android no aplican las restricciones CORS del navegador.
 
+Al abrir la app sin sesión (o al cerrar sesión) aparece una bienvenida en la que se construye el logo de Aegis y, debajo, los botones «Iniciar sesión» y «Crear cuenta»; tocar la pantalla salta la animación, que solo se ve una vez por arranque. Con sesión, la app va directo a tus bases.
+
 La app permite registrar una cuenta personal con usuario, correo, contraseña y celular opcional; confirmar el correo con el código de 6 números que llega por correo (con opción de pedir otro); iniciar sesión con el correo (el nombre de usuario no sirve para entrar); recuperar el acceso con «¿Olvidaste tu contraseña?», que envía un código al correo: primero se escribe el código y, si es correcto, se elige la contraseña nueva; (las pantallas de acceso muestran el logo arriba y el formulario en una hoja inferior; los códigos de 6 números se escriben en casillas y se envían solos al completarse, también al pegarlos); administrar conexiones PostgreSQL propias, importar recursos de Supabase, iniciar backups, consultar historial y descargar archivos.
 
 Las credenciales PostgreSQL se envían al backend por TLS y se cifran en servidor. El cliente no contiene `DATABASE_URL` ni claves de cifrado del backend.
