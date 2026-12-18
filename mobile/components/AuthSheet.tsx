@@ -1,0 +1,101 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router } from 'expo-router';
+import { ReactNode, useEffect, useState } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { BrandLockup } from '@/components/Brand';
+import { theme } from '@/theme';
+
+type Props = {
+  title: string;
+  subtitle?: ReactNode;
+  /** Texto pequeño encima del título, por ejemplo «Paso 1 de 2». */
+  eyebrow?: string;
+  /** Logo pequeño, para pantallas con muchos campos. */
+  compact?: boolean;
+  /** Enlaces al pie de la hoja. */
+  footer?: ReactNode;
+  /** Muestra la flecha para volver a la pantalla anterior. */
+  back?: boolean;
+  children: ReactNode;
+};
+
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setOpen(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
+  return open;
+}
+
+/** Esqueleto de las pantallas de acceso: logo arriba y formulario en una hoja inferior. */
+export default function AuthSheet({ title, subtitle, eyebrow, compact = false, footer, back = false, children }: Props) {
+  const keyboardOpen = useKeyboardOpen();
+  const { width } = useWindowDimensions();
+  const wide = width >= 600;
+  const small = compact || keyboardOpen;
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false}>
+          {back && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Volver"
+              hitSlop={10}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
+              style={styles.back}
+            >
+              <Ionicons name="chevron-back" size={24} color={theme.colors.text} />
+            </Pressable>
+          )}
+          <View style={[styles.brand, small && styles.brandSmall]}>
+            <BrandLockup size={small ? 64 : 104} />
+          </View>
+          <SafeAreaView edges={['bottom']} style={[styles.sheet, wide && styles.sheetWide]}>
+            <View style={styles.handle} />
+            {!!eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
+            <Text style={styles.title} accessibilityRole="header">{title}</Text>
+            {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+            <View style={styles.body}>{children}</View>
+            {!!footer && <View style={styles.footer}>{footer}</View>}
+          </SafeAreaView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: theme.colors.background },
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  back: { position: 'absolute', top: 8, left: 12, zIndex: 1, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  brand: { flexGrow: 1, minHeight: 220, alignItems: 'center', justifyContent: 'center', paddingVertical: 28 },
+  brandSmall: { minHeight: 140, paddingVertical: 18 },
+  sheet: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 18,
+    backgroundColor: theme.colors.surface,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: theme.colors.border,
+  },
+  sheetWide: { borderRadius: 28, borderBottomWidth: 1, marginBottom: 24 },
+  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: theme.colors.borderStrong, alignSelf: 'center', marginBottom: 18 },
+  eyebrow: { color: theme.colors.secondary, fontSize: 13, fontWeight: '700', marginBottom: 4 },
+  title: { color: theme.colors.text, ...theme.type.title },
+  subtitle: { color: theme.colors.textSecondary, ...theme.type.small, marginTop: 6 },
+  body: { marginTop: 20 },
+  footer: { marginTop: 6, alignItems: 'center' },
+});
