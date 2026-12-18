@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppButton from '@/components/AppButton';
-import { BrandMark } from '@/components/Brand';
+import AuthSheet from '@/components/AuthSheet';
+import CodeBoxes, { CodeBoxesHandle } from '@/components/CodeBoxes';
 import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import { ApiError, api } from '@/services/api';
@@ -34,7 +34,7 @@ export default function ResetPasswordScreen() {
   // Paso 1: el código (lo comprueba el servidor). Paso 2: la contraseña nueva.
   const [step, setStep] = useState<Step>('code');
   const [checking, setChecking] = useState(false);
-  const codeRef = useRef<FieldHandle>(null);
+  const codeRef = useRef<CodeBoxesHandle>(null);
   const [knownEmail] = useState(getPendingEmail);
   const [email, setEmail] = useState(knownEmail);
   const [code, setCode] = useState('');
@@ -61,17 +61,19 @@ export default function ResetPasswordScreen() {
   const codeReady = emailLooksValid && code.length === CODE_LENGTH;
   const ready = codeReady && longEnough && matches;
 
-  async function checkCode() {
-    if (!codeReady || checking) return;
+  async function checkCode(value = code) {
+    if (!emailLooksValid || value.length !== CODE_LENGTH || checking) return;
     setError('');
     setInfo('');
     setChecking(true);
     try {
-      await api.verifyResetCode(email.trim(), code);
+      await api.verifyResetCode(email.trim(), value);
       setStep('password');
       setTimeout(() => passwordRef.current?.focus(), 150);
     } catch (cause) {
       setError(friendlyError(cause, 'No pudimos comprobar el código. Inténtalo de nuevo.'));
+      setCode('');
+      setTimeout(() => codeRef.current?.focus(), 100);
     } finally {
       setChecking(false);
     }
@@ -112,7 +114,7 @@ export default function ResetPasswordScreen() {
     setResending(true);
     try {
       const response = await api.forgotPassword(email.trim());
-      setInfo(`${response.detail} Puede tardar unos minutos; revisa también la carpeta de correo no deseado.`);
+      setInfo(`${response.detail} Revisa también la carpeta de correo no deseado.`);
       setCode('');
       setWait(RESEND_WAIT_SECONDS);
     } catch (cause) {
@@ -122,142 +124,114 @@ export default function ResetPasswordScreen() {
     }
   }
 
+  const onCodeStep = step === 'code';
   return (
-    <SafeAreaView style={styles.safe} edges={['bottom', 'left', 'right']}>
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-          <View style={styles.column}>
-            <BrandMark size={64} glow />
-            <Text style={styles.stepLabel}>Paso {step === 'code' ? 1 : 2} de 2</Text>
-            <Text style={styles.title}>{step === 'code' ? 'Revisa tu correo' : 'Elige una contraseña nueva'}</Text>
-            <Text style={styles.subtitle}>
-              {step === 'password'
-                ? `Escríbela dos veces. Al cambiarla cerraremos tus sesiones abiertas.`
-                : knownEmail
-                  ? <>Si hay una cuenta con <Text style={styles.email}>{email}</Text>, te enviamos un código de {CODE_LENGTH} números. Escríbelo aquí.</>
-                  : `Escribe tu correo y el código de ${CODE_LENGTH} números que te enviamos.`}
-            </Text>
-
-            {step === 'code' ? (
-              <View key="paso-codigo" style={styles.form}>
-                {!knownEmail && (
-                  <Field
-                    label="Correo"
-                    icon="mail-outline"
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="ana@ejemplo.com"
-                    keyboardType="email-address"
-                    textContentType="emailAddress"
-                    autoComplete="email"
-                    autoFocus
-                  />
-                )}
-                <Field
-                  ref={codeRef}
-                  label="Código"
-                  icon="keypad-outline"
-                  value={code}
-                  onChangeText={(text) => { setCode(text.replace(/[^0-9]/g, '').slice(0, CODE_LENGTH)); setError(''); }}
-                  placeholder="123456"
-                  keyboardType="number-pad"
-                  maxLength={CODE_LENGTH}
-                  textContentType="oneTimeCode"
-                  autoComplete="one-time-code"
-                  autoFocus={Boolean(knownEmail)}
-                  returnKeyType="go"
-                  onSubmitEditing={() => void checkCode()}
-                  hint="El código vence en unos minutos y solo sirve una vez."
-                />
-                {!!info && <View style={styles.notice}><Notice tone="info" icon="mail-unread-outline" title="Código enviado" message={info} /></View>}
-                {!!error && <View style={styles.notice}><Notice tone="danger" title="No pudimos comprobar el código" message={error} /></View>}
-                <AppButton title="Continuar" loadingTitle="Comprobando…" icon="arrow-forward" loading={checking} disabled={!codeReady} onPress={() => void checkCode()} />
-              </View>
-            ) : (
-              <View key="paso-contrasena" style={styles.form}>
-                <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Código correcto" message="Ahora elige tu contraseña nueva." /></View>
-                <Field
-                  ref={passwordRef}
-                  label="Contraseña nueva"
-                  icon="lock-closed-outline"
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder="Crea una contraseña"
-                  secure
-                  textContentType="newPassword"
-                  autoComplete="password-new"
-                  returnKeyType="next"
-                  onSubmitEditing={() => confirmationRef.current?.focus()}
-                />
-                <Field
-                  ref={confirmationRef}
-                  label="Repite la contraseña nueva"
-                  icon="lock-closed-outline"
-                  value={confirmation}
-                  onChangeText={setConfirmation}
-                  placeholder="Escríbela otra vez"
-                  secure
-                  textContentType="newPassword"
-                  returnKeyType="go"
-                  onSubmitEditing={() => void submit()}
-                />
-                <View style={styles.requirements}>
-                  <Requirement met={longEnough} text={`Al menos ${MIN_LENGTH} caracteres${password && !longEnough ? ` (llevas ${password.length})` : ''}`} />
-                  <Requirement met={matches} text="Las dos contraseñas coinciden" />
-                </View>
-                {!!error && <View style={styles.notice}><Notice tone="danger" title="No pudimos cambiar tu contraseña" message={error} /></View>}
-                <AppButton title="Cambiar mi contraseña" loadingTitle="Cambiando…" icon="key-outline" loading={loading} disabled={!ready} onPress={() => void submit()} />
-              </View>
-            )}
-
-            {step === 'code' ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ disabled: wait > 0 || resending || !emailLooksValid }}
-                onPress={() => void resend()}
-                style={styles.resend}
-              >
-                <Ionicons name="refresh" size={15} color={wait > 0 ? theme.colors.textMuted : theme.colors.secondary} />
-                <Text style={[styles.resendText, wait > 0 && styles.resendWaiting]}>
-                  {resending ? 'Enviando…' : wait > 0 ? `Pide otro código en ${wait} s` : '¿No te llegó? Envíame otro código'}
-                </Text>
-              </Pressable>
-            ) : (
-              <Pressable accessibilityRole="button" onPress={() => backToCode()} style={styles.resend}>
-                <Ionicons name="arrow-back" size={15} color={theme.colors.secondary} />
-                <Text style={styles.resendText}>Usar otro código</Text>
-              </Pressable>
-            )}
-            <Pressable accessibilityRole="link" onPress={() => router.replace('/login')} style={styles.switchLink}>
-              <Text style={styles.switchPrompt}>¿La recordaste?</Text>
-              <Text style={styles.switchText}>Vuelve a entrar</Text>
-            </Pressable>
+    <AuthSheet
+      back
+      eyebrow={`Paso ${onCodeStep ? 1 : 2} de 2`}
+      title={onCodeStep ? 'Revisa tu correo' : 'Contraseña nueva'}
+      subtitle={onCodeStep
+        ? knownEmail
+          ? <>Si hay una cuenta con <Text style={styles.email}>{email}</Text>, te enviamos un código.</>
+          : `Escribe tu correo y el código de ${CODE_LENGTH} números que te enviamos.`
+        : 'Al cambiarla cerraremos tus sesiones abiertas.'}
+      footer={onCodeStep ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: wait > 0 || resending || !emailLooksValid }}
+          onPress={() => void resend()}
+          style={styles.link}
+        >
+          <Text style={[styles.linkText, wait > 0 && styles.waiting]}>
+            {resending ? 'Enviando…' : wait > 0 ? `Otro código en ${wait} s` : 'Envíame otro código'}
+          </Text>
+        </Pressable>
+      ) : (
+        <Pressable accessibilityRole="button" onPress={() => backToCode()} style={styles.link}>
+          <Text style={styles.linkText}>Usar otro código</Text>
+        </Pressable>
+      )}
+    >
+      {onCodeStep ? (
+        <View key="paso-codigo">
+          {!knownEmail && (
+            <Field
+              label="Correo"
+              icon="mail-outline"
+              value={email}
+              onChangeText={setEmail}
+              placeholder="aegis@ejemplo.com"
+              keyboardType="email-address"
+              textContentType="emailAddress"
+              autoComplete="email"
+              autoFocus
+            />
+          )}
+          <CodeBoxes
+            ref={codeRef}
+            value={code}
+            onChange={(value) => { setCode(value); setError(''); }}
+            onComplete={(value) => void checkCode(value)}
+            autoFocus={Boolean(knownEmail)}
+            error={error}
+          />
+          {!!info && <Text style={styles.info}>{info}</Text>}
+          <AppButton title="Continuar" loadingTitle="Comprobando…" icon="arrow-forward" loading={checking} disabled={!codeReady} onPress={() => void checkCode()} />
+        </View>
+      ) : (
+        <View key="paso-contrasena">
+          <View style={styles.ok}>
+            <Ionicons name="checkmark-circle" size={16} color={theme.colors.success} />
+            <Text style={styles.okText}>Código correcto</Text>
           </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          <Field
+            ref={passwordRef}
+            label="Contraseña nueva"
+            icon="lock-closed-outline"
+            value={password}
+            onChangeText={setPassword}
+            placeholder="Crea una contraseña"
+            secure
+            textContentType="newPassword"
+            autoComplete="password-new"
+            returnKeyType="next"
+            onSubmitEditing={() => confirmationRef.current?.focus()}
+          />
+          <Field
+            ref={confirmationRef}
+            label="Repítela"
+            icon="lock-closed-outline"
+            value={confirmation}
+            onChangeText={setConfirmation}
+            placeholder="Escríbela otra vez"
+            secure
+            textContentType="newPassword"
+            returnKeyType="go"
+            onSubmitEditing={() => void submit()}
+          />
+          <View style={styles.requirements}>
+            <Requirement met={longEnough} text={`Al menos ${MIN_LENGTH} caracteres${password && !longEnough ? ` (llevas ${password.length})` : ''}`} />
+            <Requirement met={matches} text="Las dos contraseñas coinciden" />
+          </View>
+          {!!error && <View style={styles.notice}><Notice tone="danger" title="No pudimos cambiar tu contraseña" message={error} /></View>}
+          <AppButton title="Cambiar contraseña" loadingTitle="Cambiando…" icon="key-outline" loading={loading} disabled={!ready} onPress={() => void submit()} />
+        </View>
+      )}
+    </AuthSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: theme.colors.background },
-  flex: { flex: 1 },
-  screen: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 22, paddingTop: 40, paddingBottom: 28 },
-  column: { width: '100%', maxWidth: 440, alignSelf: 'center' },
-  stepLabel: { color: theme.colors.secondary, fontSize: 13, fontWeight: '700', marginTop: 20 },
-  title: { color: theme.colors.text, ...theme.type.display, marginTop: 6 },
-  subtitle: { color: theme.colors.textSecondary, ...theme.type.body, marginTop: 8 },
   email: { color: theme.colors.text, fontWeight: '700' },
-  form: { marginTop: 24, padding: 20, borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
+  ok: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
+  okText: { color: theme.colors.success, fontSize: 14, fontWeight: '700' },
+  info: { color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18, marginTop: -8, marginBottom: 16 },
   requirements: { gap: 8, marginTop: -2, marginBottom: 20 },
   requirement: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   requirementText: { color: theme.colors.textMuted, fontSize: 13 },
   requirementMet: { color: theme.colors.success },
   notice: { marginBottom: 16 },
-  resend: { minHeight: 48, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
-  resendText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },
-  resendWaiting: { color: theme.colors.textMuted, fontWeight: '400' },
-  switchLink: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', gap: 6, alignItems: 'center', justifyContent: 'center' },
-  switchPrompt: { color: theme.colors.textSecondary, fontSize: 14 },
-  switchText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },
+  link: { minHeight: 44, justifyContent: 'center', marginTop: 6 },
+  linkText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },
+  waiting: { color: theme.colors.textMuted, fontWeight: '400' },
 });
