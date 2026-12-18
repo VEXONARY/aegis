@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
 import AuthSheet from '@/components/AuthSheet';
@@ -40,11 +40,6 @@ export default function ForgotPasswordScreen() {
       back
       title="¿Olvidaste tu contraseña?"
       subtitle="Te enviaremos un código a tu correo."
-      footer={
-        <Pressable accessibilityRole="link" onPress={() => router.push('/reset-password')} style={styles.link}>
-          <Text style={styles.linkText}>Ya tengo un código</Text>
-        </Pressable>
-      }
     >
       <Field
         label="Correo"
@@ -68,6 +63,4 @@ export default function ForgotPasswordScreen() {
 
 const styles = StyleSheet.create({
   notice: { marginBottom: 16 },
-  link: { minHeight: 44, justifyContent: 'center', marginTop: 6 },
-  linkText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },
 });
