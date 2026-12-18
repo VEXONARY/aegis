@@ -221,6 +221,14 @@ def reset_failed_logins(username: str, ip: str | None = None) -> None:
         _login_failures.pop(_failure_key(username, ip), None)
 
 
+def clear_failed_logins(username: str) -> None:
+    """Quita los intentos fallidos de una cuenta desde todas las IP."""
+    name = _failure_key(username, None)[0]
+    with _login_lock:
+        for key in [k for k in _login_failures if k[0] == name]:
+            del _login_failures[key]
+
+
 def _prune_failures_locked(now: float, window: float) -> None:
     if len(_login_failures) <= 5000:
         return
