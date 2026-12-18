@@ -127,8 +127,8 @@ La clave de Brevo es válida y tiene permisos limitados (Brevo responde «no aut
 
 ### 13. Huecos funcionales con impacto en seguridad (Info)
 
-- No hay «Olvidé mi contraseña»: con el correo verificado ya se puede ofrecer un restablecimiento por código, con los mismos límites.
-- La cuenta creada antes de la migración `0004` no tiene correo: falta una pantalla para añadirlo y confirmarlo.
+- ~~No hay «Olvidé mi contraseña»~~ — **hecho (2026-12-17):** restablecimiento con un código por correo y los mismos límites que la verificación.
+- ~~La cuenta creada antes de la migración `0004` no tiene correo~~ — **resuelto (2026-12-17):** se le guardó un correo confirmado al pasar el login a solo correo.
 - Cambiar el correo o la contraseña debería pedir la contraseña actual y avisar al correo anterior.
 
 ## Lo que está bien
