@@ -7,6 +7,10 @@
   los EMAIL_CODE_TTL_MINUTES y solo sirve una vez.
 - Entre envíos hay RESEND_COOLDOWN_SECONDS de espera y como mucho
   MAX_SENDS_PER_WINDOW envíos por cuenta cada SEND_WINDOW_HOURS horas.
+- Tras MAX_REQUESTS_BEFORE_BLOCK peticiones seguidas para un mismo correo
+  (separadas menos de BLOCK_MINUTES), las siguientes se rechazan durante
+  BLOCK_MINUTES. Vale para cualquier correo, exista o no la cuenta, así que no
+  revela cuáles tienen cuenta; el correo se guarda solo como hash HMAC.
 - Al cambiar la contraseña se cierran todas las sesiones, se quita el bloqueo
   por intentos fallidos y se avisa al dueño por correo.
 """
@@ -28,6 +32,8 @@ MAX_CODE_ATTEMPTS = 5
 RESEND_COOLDOWN_SECONDS = 60
 MAX_SENDS_PER_WINDOW = 5
 SEND_WINDOW_HOURS = 24
+MAX_REQUESTS_BEFORE_BLOCK = 3
+BLOCK_MINUTES = 15
 
 SENT = "sent"
 THROTTLED = "throttled"
@@ -40,6 +46,18 @@ class PasswordResetError(ValueError):
     """La contraseña nueva no es válida (el código no se gasta)."""
 
 
+class RequestsBlocked(Exception):
+    """Se pidieron demasiados códigos seguidos para este correo."""
+
+    def __init__(self, retry_after_seconds: int):
+        self.retry_after_seconds = max(1, int(retry_after_seconds))
+        minutes = -(-self.retry_after_seconds // 60)
+        super().__init__(
+            f"Pediste {MAX_REQUESTS_BEFORE_BLOCK} códigos seguidos. Por seguridad, las peticiones "
+            f"se bloquean {BLOCK_MINUTES} minutos: podrás pedir otro en {minutes} min."
+        )
+
+
 def _now() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -48,6 +66,44 @@ def hash_code(user_id: int, code: str) -> str:
     key = settings().session_secret.encode("utf-8")
     message = f"password-reset:{user_id}:{code}".encode("utf-8")
     return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def _email_key(email: str) -> str:
+    key = settings().session_secret.encode("utf-8")
+    message = f"password-reset-requests:{email.strip().lower()}".encode("utf-8")
+    return hmac.new(key, message, hashlib.sha256).hexdigest()
+
+
+def _count_request(email: str) -> None:
+    """Cuenta la petición para este correo o lanza RequestsBlocked."""
+    email = (email or "").strip()
+    if not app_users.looks_like_email(email):
+        return
+    now = _now()
+    window = timedelta(minutes=BLOCK_MINUTES)
+    key = _email_key(email)
+    with db.connect() as conn:
+        conn.execute(
+            "INSERT INTO password_reset_requests (email_key, request_count, window_started_at) "
+            "VALUES (?, 0, ?) ON CONFLICT (email_key) DO NOTHING",
+            (key, now),
+        )
+        row = conn.execute(
+            "SELECT * FROM password_reset_requests WHERE email_key = ? FOR UPDATE", (key,)
+        ).fetchone()
+        blocked_until = row["blocked_until"]
+        if blocked_until is not None and blocked_until > now:
+            raise RequestsBlocked((blocked_until - now).total_seconds())
+        count, started = row["request_count"], row["window_started_at"]
+        if blocked_until is not None or now - started >= window:
+            count, started = 0, now
+        count += 1
+        blocked = now + window if count >= MAX_REQUESTS_BEFORE_BLOCK else None
+        conn.execute(
+            "UPDATE password_reset_requests SET request_count = ?, window_started_at = ?, "
+            "blocked_until = ? WHERE email_key = ?",
+            (count, started if count > 1 else now, blocked, key),
+        )
 
 
 def _account(email: str) -> dict | None:
@@ -78,7 +134,9 @@ def request(email: str) -> tuple[str, Callable[[], None] | None]:
     Devuelve (resultado, envío). El envío se hace aparte (en segundo plano en
     la API) para que la respuesta tarde lo mismo exista o no la cuenta. El
     resultado (SENT, THROTTLED o NO_ACCOUNT) solo se usa para auditoría.
+    Lanza RequestsBlocked si se pidieron demasiados códigos seguidos.
     """
+    _count_request(email)
     user = _account(email)
     if user is None:
         return NO_ACCOUNT, None
@@ -203,4 +261,9 @@ def purge_expired() -> int:
             "RETURNING app_user_id",
             (cutoff, cutoff),
         ).fetchall()
+        conn.execute(
+            "DELETE FROM password_reset_requests WHERE window_started_at < ? "
+            "AND (blocked_until IS NULL OR blocked_until < ?)",
+            (cutoff, _now()),
+        )
     return len(rows)

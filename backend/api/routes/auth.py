@@ -131,8 +131,8 @@ async def resend_code(request: Request):
 
 
 @router.post("/forgot-password")
-@limiter.limit("3/minute")
-@limiter.limit("10/hour")
+@limiter.limit("6/minute")
+@limiter.limit("20/hour")
 async def forgot_password(request: Request, background: BackgroundTasks):
     """Envía un código para cambiar la contraseña (respuesta siempre igual).
 
@@ -140,7 +140,15 @@ async def forgot_password(request: Request, background: BackgroundTasks):
     no la cuenta, y un fallo de Brevo tampoco revela nada.
     """
     data = await _json_body(request)
-    outcome, deliver = password_reset_srv.request(_text(data, "email"))
+    try:
+        outcome, deliver = password_reset_srv.request(_text(data, "email"))
+    except password_reset_srv.RequestsBlocked as blocked:
+        audit_srv.log_action("password_reset_request", "blocked")
+        return JSONResponse(
+            {"detail": str(blocked)},
+            status_code=429,
+            headers={"Retry-After": str(blocked.retry_after_seconds)},
+        )
     if deliver is not None:
         background.add_task(deliver)
     audit_srv.log_action("password_reset_request", outcome)

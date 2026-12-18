@@ -55,6 +55,10 @@ def _clear_cooldown(db):
     db.execute("UPDATE password_resets SET last_sent_at = last_sent_at - interval '2 minutes'")
 
 
+def _clear_block(db):
+    db.execute("DELETE FROM password_reset_requests")
+
+
 # --------------------------------------------------------------------------
 # Pedir el código
 # --------------------------------------------------------------------------
@@ -120,6 +124,7 @@ def test_espera_entre_envios_y_limite_diario(client, db, user, sent_emails):
     assert len(sent_emails) == 1
     for _ in range(password_reset.MAX_SENDS_PER_WINDOW + 2):
         _clear_cooldown(db)
+        _clear_block(db)
         ask()
     assert len(sent_emails) == password_reset.MAX_SENDS_PER_WINDOW
 
@@ -313,3 +318,96 @@ def test_comprobar_no_envia_correos_ni_cierra_sesiones(client, user, sent_emails
     assert len(sent_emails) == 1
     r = client.post("/api/auth/refresh", json={"refresh_token": session["refresh_token"]})
     assert r.status_code == 200
+
+
+# --------------------------------------------------------------------------
+# Bloqueo tras 3 peticiones de código (15 minutos)
+# --------------------------------------------------------------------------
+
+BLOCKED_TEXT = "Pediste 3 códigos seguidos"
+
+
+def _ask(email="ana@ejemplo.com"):
+    from services import password_reset
+
+    outcome, deliver = password_reset.request(email)
+    if deliver:
+        deliver()
+    return outcome
+
+
+def _age_block(db, minutes):
+    db.execute(
+        "UPDATE password_reset_requests SET window_started_at = window_started_at - make_interval(mins => ?), "
+        "blocked_until = blocked_until - make_interval(mins => ?)",
+        (minutes, minutes),
+    )
+
+
+def test_cuarta_peticion_queda_bloqueada(client, db, user, sent_emails):
+    from services import password_reset
+
+    for _ in range(password_reset.MAX_REQUESTS_BEFORE_BLOCK):
+        _clear_cooldown(db)
+        _ask()
+    _clear_cooldown(db)
+    with pytest.raises(password_reset.RequestsBlocked) as blocked:
+        _ask()
+    assert 14 * 60 < blocked.value.retry_after_seconds <= 15 * 60
+    assert len(sent_emails) == password_reset.MAX_REQUESTS_BEFORE_BLOCK
+
+
+def test_el_bloqueo_dura_15_minutos(client, db, user, sent_emails):
+    from services import password_reset
+
+    for _ in range(3):
+        _clear_cooldown(db)
+        _ask()
+    _age_block(db, 14)
+    _clear_cooldown(db)
+    with pytest.raises(password_reset.RequestsBlocked):
+        _ask()
+    _age_block(db, 2)
+    _clear_cooldown(db)
+    assert _ask() == password_reset.SENT
+
+
+def test_peticiones_separadas_no_bloquean(client, db, user, sent_emails):
+    from services import password_reset
+
+    for _ in range(5):
+        _clear_cooldown(db)
+        _age_block(db, 16)  # la anterior fue hace más de 15 minutos
+        assert _ask() == password_reset.SENT
+
+
+def test_el_bloqueo_no_revela_si_la_cuenta_existe(client, db, user):
+    from services import password_reset
+
+    for email in ("ana@ejemplo.com", "nadie@ejemplo.com"):
+        for _ in range(3):
+            _clear_cooldown(db)
+            _ask(email)
+        with pytest.raises(password_reset.RequestsBlocked):
+            _ask(email)
+
+
+def test_el_bloqueo_guarda_el_correo_como_hash(client, db, user):
+    _ask("nadie@ejemplo.com")
+    rows = db.fetch_all("SELECT * FROM password_reset_requests")
+    assert len(rows) == 1
+    assert "nadie" not in str(dict(rows[0]))
+
+
+def test_bloqueo_por_endpoint_responde_429(client, db, user, monkeypatch):
+    from api.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", False)
+    for _ in range(3):
+        _clear_cooldown(db)
+        assert _forgot(client).status_code == 202
+    r = _forgot(client)
+    assert r.status_code == 429
+    assert r.json()["detail"].startswith(BLOCKED_TEXT)
+    assert "15 minutos" in r.json()["detail"]
+    assert int(r.headers["Retry-After"]) > 14 * 60
