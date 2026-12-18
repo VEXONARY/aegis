@@ -97,6 +97,6 @@ const styles = StyleSheet.create({
   glow: { position: 'absolute', width: SIZE * 1.9, height: SIZE * 1.9 },
   mark: { width: SIZE, height: SIZE },
   word: { width: SIZE * 1.05, height: SIZE * 0.39, marginTop: SIZE * 0.14 },
-  actions: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 24 },
-  gap: { height: 12 },
+  actions: { width: '100%', maxWidth: 480, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 56 },
+  gap: { height: 18 },
 });
