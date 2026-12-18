@@ -105,6 +105,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ email }),
     }),
+  /** Comprueba el código sin gastarlo, antes de pedir la contraseña nueva. */
+  verifyResetCode: (email: string, code: string) =>
+    request<MessageResponse & { ok: boolean }>('/auth/verify-reset-code', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    }),
   resetPassword: (email: string, code: string, password: string) =>
     request<MessageResponse & { ok: boolean }>('/auth/reset-password', {
       method: 'POST',
