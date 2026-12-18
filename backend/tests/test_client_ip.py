@@ -60,7 +60,7 @@ def test_confiar_en_cualquier_origen_se_rechaza(monkeypatch, env):
 def _login(client, xff):
     return client.post(
         "/api/auth/login",
-        json={"identifier": "nadie", "password": "Clave-Incorrecta-1"},
+        json={"email": "nadie@ejemplo.com", "password": "Clave-Incorrecta-1"},
         headers={"X-Forwarded-For": xff},
     )
 

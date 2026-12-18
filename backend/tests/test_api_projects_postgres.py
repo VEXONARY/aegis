@@ -9,7 +9,7 @@ from services.app_users import create_app_user
 def _login(c):
     admin = c.post(
         "/api/auth/login",
-        json={"username": "admin", "password": "AdminPass-12345"},
+        json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"},
     ).json()
     return {"Authorization": f"Bearer {admin['access_token']}"}
 
@@ -26,7 +26,7 @@ def test_crear_y_filtrar_proyecto_postgres_por_api(db, monkeypatch):
             server_version="18.6", latency_ms=1.2,
         ),
     )
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)
@@ -63,7 +63,7 @@ def test_crear_y_probar_proyecto_postgres_por_campos_estructurados(db, monkeypat
             server_version="18.6", latency_ms=1.2,
         ),
     )
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)
@@ -131,7 +131,7 @@ def test_test_connection_endpoint(db, monkeypatch):
             server_version="18.6", latency_ms=1.2,
         ),
     )
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)
@@ -167,7 +167,7 @@ def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypat
             server_version="18.6", latency_ms=1.0,
         ),
     )
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)
@@ -231,7 +231,7 @@ def test_test_connection_con_campos_sin_password_usa_guardado(db, monkeypatch):
         return ConnectionTest(ok=True, detalle="ok", host="new.host", database="db", server_version="18.6", latency_ms=1.0)
 
     monkeypatch.setattr(providers.postgres, "test_connection", fake_test)
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)

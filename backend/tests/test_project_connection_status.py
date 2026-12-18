@@ -17,7 +17,7 @@ FIELDS = {
 
 def _login(c, username="admin", password="AdminPass-12345"):
     token = c.post(
-        "/api/auth/login", json={"username": username, "password": password}
+        "/api/auth/login", json={"email": f"{username}@ejemplo.com", "password": password}
     ).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 
@@ -47,7 +47,7 @@ def test_base_alcanzable_aparece_conectada(db, monkeypatch):
 
     seen = {}
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="ok", server_version="18.1", latency_ms=12.5), seen)
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)
@@ -69,7 +69,7 @@ def test_base_inalcanzable_aparece_desconectada(db, monkeypatch):
     from api.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=False, detalle="no se pudo resolver el servidor"))
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)
@@ -84,7 +84,7 @@ def test_sin_psql_no_se_marca_como_conectada(db, monkeypatch):
     from api.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="verificación omitida", checked=False))
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
 
     with TestClient(app) as c:
         headers = _login(c)
@@ -98,8 +98,8 @@ def test_no_se_puede_consultar_la_base_de_otra_cuenta(db, monkeypatch):
     from api.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="ok"))
-    create_app_user("cuenta-a", "Password-A-12345", rol="admin")
-    create_app_user("cuenta-b", "Password-B-12345", rol="admin")
+    create_app_user("cuenta-a", "Password-A-12345", rol="admin", email="cuenta-a@ejemplo.com")
+    create_app_user("cuenta-b", "Password-B-12345", rol="admin", email="cuenta-b@ejemplo.com")
 
     with TestClient(app) as c:
         project_id = _create(c, _login(c, "cuenta-a", "Password-A-12345"))

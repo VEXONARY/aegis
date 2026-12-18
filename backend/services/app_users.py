@@ -114,15 +114,21 @@ def list_app_users() -> list[dict]:
     return [_dict(r) for r in db.fetch_all("SELECT * FROM app_users ORDER BY username")]
 
 
+def looks_like_email(value: str) -> bool:
+    value = (value or "").strip()
+    local, at, domain = value.partition("@")
+    return bool(at and local and "." in domain and not any(c.isspace() for c in value))
+
+
 def _find_by_identifier(identifier: str):
-    """Busca por correo (si contiene «@») o por usuario, sin distinguir mayúsculas."""
+    """Busca la cuenta por correo, sin distinguir mayúsculas.
+
+    El login solo admite correo: un nombre de usuario nunca encuentra cuenta.
+    """
     identifier = (identifier or "").strip()
-    if not identifier:
+    if not looks_like_email(identifier):
         return None
-    column = "email" if "@" in identifier else "username"
-    return db.fetch_one(
-        f"SELECT * FROM app_users WHERE lower({column}) = lower(?)", (identifier,)
-    )
+    return db.fetch_one("SELECT * FROM app_users WHERE lower(email) = lower(?)", (identifier,))
 
 
 def _dummy_hash() -> str:
@@ -135,7 +141,7 @@ def _dummy_hash() -> str:
 def lockout_key(identifier: str) -> str:
     """Clave del contador de fallos: el usuario real si existe.
 
-    Así alternar entre correo y usuario no duplica los intentos permitidos.
+    Así el contador no depende de mayúsculas ni de cómo se escriba el correo.
     """
     row = _find_by_identifier(identifier)
     if row is not None:
@@ -144,7 +150,7 @@ def lockout_key(identifier: str) -> str:
 
 
 def authenticate(identifier: str, password: str) -> dict | None:
-    """Valida correo o usuario + contraseña. No comprueba si el correo está verificado."""
+    """Valida correo + contraseña. No comprueba si el correo está verificado."""
     if not password or len(password) > MAX_PASSWORD_LENGTH:
         return None
     row = _find_by_identifier(identifier)

@@ -13,7 +13,7 @@ from services import app_users as app_users_srv
 
 @pytest.fixture
 def client(db):
-    user_id = app_users_srv.create_app_user("admin_totp", "abcdefghijklmno", rol="admin")
+    user_id = app_users_srv.create_app_user("admin_totp", "abcdefghijklmno", rol="admin", email="admin_totp@ejemplo.com")
     app = create_app()
     with TestClient(app) as c:
         c.app.state.user_id = user_id  # type: ignore[attr-defined]
@@ -21,7 +21,7 @@ def client(db):
 
 
 def _login(client, user_id=None, code=None):
-    payload = {"username": "admin_totp", "password": "abcdefghijklmno"}
+    payload = {"email": "admin_totp@ejemplo.com", "password": "abcdefghijklmno"}
     if code:
         payload["code"] = code
     return client.post("/api/auth/login", json=payload)
@@ -37,17 +37,17 @@ def _secret_for(user_id):
 
 
 def test_login_sin_2fa_funciona(db):
-    app_users_srv.create_app_user("user1", "abcdefghijklmno", rol="viewer")
+    app_users_srv.create_app_user("user1", "abcdefghijklmno", rol="viewer", email="user1@ejemplo.com")
     app = create_app()
     with TestClient(app) as c:
         r = c.post("/api/auth/login",
-                   json={"username": "user1", "password": "abcdefghijklmno"})
+                   json={"email": "user1@ejemplo.com", "password": "abcdefghijklmno"})
         assert r.status_code == 200
         assert "access_token" in r.json()
 
 
 def test_totp_disabled_by_default(db):
-    app_users_srv.create_app_user("user2", "abcdefghijklmno", rol="viewer")
+    app_users_srv.create_app_user("user2", "abcdefghijklmno", rol="viewer", email="user2@ejemplo.com")
     assert not app_users_srv.totp_enabled_for(
         db.fetch_one("SELECT id FROM app_users WHERE username='user2'")["id"]
     )

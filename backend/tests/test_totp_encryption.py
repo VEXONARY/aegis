@@ -18,7 +18,7 @@ def _raw(db, user_id):
 def user(db):
     from services import app_users
 
-    return app_users.create_app_user("ana2fa", "Contrasena-Segura-123", rol="admin")
+    return app_users.create_app_user("ana2fa", "Contrasena-Segura-123", rol="admin", email="ana2fa@ejemplo.com")
 
 
 def test_secreto_pendiente_y_activo_cifrados(db, user):

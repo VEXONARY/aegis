@@ -301,7 +301,7 @@ def _verified(client, sent_emails, **kwargs):
 
 def test_login_bloqueado_hasta_verificar(client, sent_emails):
     _register(client)
-    r = client.post("/api/auth/login", json={"identifier": "ana", "password": PASSWORD})
+    r = client.post("/api/auth/login", json={"email": "ana@ejemplo.com", "password": PASSWORD})
     assert r.status_code == 403
     body = r.json()
     assert body["email_verification_required"] is True
@@ -311,15 +311,15 @@ def test_login_bloqueado_hasta_verificar(client, sent_emails):
 
 def test_cuenta_sin_verificar_con_clave_mala_no_revela_nada(client, sent_emails):
     _register(client)
-    r = client.post("/api/auth/login", json={"identifier": "ana", "password": "Clave-Incorrecta-1"})
+    r = client.post("/api/auth/login", json={"email": "ana@ejemplo.com", "password": "Clave-Incorrecta-1"})
     assert r.status_code == 401
     assert "email" not in r.json()
 
 
-@pytest.mark.parametrize("identifier", ["ana", "ANA", "ana@ejemplo.com", "Ana@Ejemplo.com"])
-def test_login_con_usuario_o_correo(client, sent_emails, identifier):
+@pytest.mark.parametrize("email", ["ana@ejemplo.com", "Ana@Ejemplo.com", "  ana@ejemplo.com "])
+def test_login_con_correo(client, sent_emails, email):
     _verified(client, sent_emails)
-    r = client.post("/api/auth/login", json={"identifier": identifier, "password": PASSWORD})
+    r = client.post("/api/auth/login", json={"email": email, "password": PASSWORD})
     assert r.status_code == 200
     body = r.json()
     assert body["access_token"] and body["refresh_token"]
@@ -327,16 +327,31 @@ def test_login_con_usuario_o_correo(client, sent_emails, identifier):
     assert body["user"]["email"] == "ana@ejemplo.com"
 
 
-def test_login_acepta_el_campo_username_antiguo(client, sent_emails):
+@pytest.mark.parametrize("body", [
+    {"username": "ana", "password": PASSWORD},
+    {"email": "ana", "password": PASSWORD},
+    {"identifier": "ana", "password": PASSWORD},
+])
+def test_login_con_nombre_de_usuario_se_rechaza(client, sent_emails, body):
+    """Solo se inicia sesión con el correo (2026-12-17)."""
     _verified(client, sent_emails)
-    r = client.post("/api/auth/login", json={"username": "ana", "password": PASSWORD})
+    r = client.post("/api/auth/login", json=body)
+    assert r.status_code == 400
+    assert "correo" in r.json()["detail"]
+    assert "access_token" not in r.json()
+
+
+def test_login_acepta_el_campo_identifier_con_correo(client, sent_emails):
+    """Versiones anteriores de la app envían «identifier»: vale si es un correo."""
+    _verified(client, sent_emails)
+    r = client.post("/api/auth/login", json={"identifier": "ana@ejemplo.com", "password": PASSWORD})
     assert r.status_code == 200
 
 
 def test_login_fallido_es_uniforme(client, sent_emails):
     _verified(client, sent_emails)
-    bad_password = client.post("/api/auth/login", json={"identifier": "ana", "password": "Otra-Clave-123"})
-    unknown = client.post("/api/auth/login", json={"identifier": "nadie", "password": "Otra-Clave-123"})
+    bad_password = client.post("/api/auth/login", json={"email": "ana@ejemplo.com", "password": "Otra-Clave-123"})
+    unknown = client.post("/api/auth/login", json={"email": "nadie@ejemplo.com", "password": "Otra-Clave-123"})
     assert bad_password.status_code == unknown.status_code == 401
     assert bad_password.json() == unknown.json()
 
@@ -350,7 +365,7 @@ def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
     original = security.verify_password
     monkeypatch.setattr(security, "verify_password",
                         lambda p, s: calls.append(s) or original(p, s))
-    assert app_users.authenticate("nadie", "Clave-Cualquiera-1") is None
+    assert app_users.authenticate("nadie@ejemplo.com", "Clave-Cualquiera-1") is None
     assert len(calls) == 1
 
 
@@ -360,7 +375,7 @@ def test_login_con_contrasena_enorme_se_rechaza_sin_hash(client, sent_emails, mo
     _verified(client, sent_emails)
     monkeypatch.setattr(security, "verify_password",
                         lambda *_: pytest.fail("no debe calcular PBKDF2 con 1 MB"))
-    r = client.post("/api/auth/login", json={"identifier": "ana", "password": "x" * 1_000_000})
+    r = client.post("/api/auth/login", json={"email": "ana@ejemplo.com", "password": "x" * 1_000_000})
     assert r.status_code == 401
 
 
@@ -377,17 +392,17 @@ def test_bloqueo_por_cuenta_desde_muchas_ip(db):
     app_users._login_failures.clear()
 
 
-def test_correo_y_usuario_comparten_el_contador_de_fallos(client, sent_emails):
+def test_contador_de_fallos_por_cuenta(client, sent_emails):
     from services import app_users
 
     _verified(client, sent_emails)
-    assert app_users.lockout_key("ANA@ejemplo.com") == app_users.lockout_key("ana") == "ana"
-    assert app_users.lockout_key("Nadie") == "nadie"
+    assert app_users.lockout_key("ANA@ejemplo.com") == app_users.lockout_key("ana@ejemplo.com") == "ana"
+    assert app_users.lockout_key("Nadie@Ejemplo.com") == "nadie@ejemplo.com"
 
 
 def test_auditoria_del_flujo(client, db, sent_emails):
     _verified(client, sent_emails)
-    client.post("/api/auth/login", json={"identifier": "ana", "password": PASSWORD})
+    client.post("/api/auth/login", json={"email": "ana@ejemplo.com", "password": PASSWORD})
     actions = {r["accion"] for r in db.fetch_all("SELECT accion FROM audit_log")}
     assert {"account_register", "email_verify", "app_login"} <= actions
     # Ningún registro de auditoría guarda el código ni la contraseña.

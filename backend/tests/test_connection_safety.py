@@ -204,8 +204,8 @@ def test_backup_hacia_red_interna_falla_con_mensaje_claro(monkeypatch, tmp_path)
 def _headers(client):
     from services.app_users import create_app_user
 
-    create_app_user("admin", "AdminPass-12345", rol="admin")
-    token = client.post("/api/auth/login", json={"identifier": "admin", "password": "AdminPass-12345"}).json()
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+    token = client.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()
     return {"Authorization": f"Bearer {token['access_token']}"}
 
 

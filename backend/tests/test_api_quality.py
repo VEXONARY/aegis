@@ -3,9 +3,9 @@
 def _admin_client(c):
     from services import app_users
 
-    app_users.create_app_user("admin", "AdminPass-12345", rol="admin")
+    app_users.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     tok = c.post("/api/auth/login", json={
-        "username": "admin", "password": "AdminPass-12345",
+        "email": "admin@ejemplo.com", "password": "AdminPass-12345",
     }).json()["access_token"]
     return {"Authorization": f"Bearer {tok}"}
 
@@ -35,14 +35,14 @@ def test_activo_false_como_cadena_desactiva_proyecto(db):
     from services import projects as projects_srv
     from services.app_users import create_app_user
 
-    owner_id = create_app_user("admin", "AdminPass-12345", rol="admin")
+    owner_id = create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     acc = accounts_srv.create_account("A", "pat-x", owner_user_id=owner_id)
     pid = projects_srv.create_project(
         "p1", "P1", acc, "postgresql://u:p@h/db", "ref1", owner_user_id=owner_id
     )
     with TestClient(app) as c:
         tok = c.post("/api/auth/login", json={
-            "username": "admin", "password": "AdminPass-12345",
+            "email": "admin@ejemplo.com", "password": "AdminPass-12345",
         }).json()["access_token"]
         admin = {"Authorization": f"Bearer {tok}"}
         r = c.put(
@@ -108,7 +108,7 @@ def test_backups_api_no_expone_ruta_absoluta(db):
     from services import projects as projects_srv
     from services.app_users import create_app_user
 
-    owner_id = create_app_user("admin", "AdminPass-12345", rol="admin")
+    owner_id = create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     acc = accounts_srv.create_account("A", "pat-x", owner_user_id=owner_id)
     pid = projects_srv.create_project(
         "p1", "P1", acc, "postgresql://u:p@h/db", "ref1", owner_user_id=owner_id
@@ -120,7 +120,7 @@ def test_backups_api_no_expone_ruta_absoluta(db):
     )
     with TestClient(app) as c:
         tok = c.post("/api/auth/login", json={
-            "username": "admin", "password": "AdminPass-12345",
+            "email": "admin@ejemplo.com", "password": "AdminPass-12345",
         }).json()["access_token"]
         admin = {"Authorization": f"Bearer {tok}"}
         r = c.get("/api/backups", headers=admin)

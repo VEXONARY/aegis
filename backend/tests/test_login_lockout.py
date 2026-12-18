@@ -55,14 +55,14 @@ def test_login_bloqueado_responde_igual_que_credencial_mala(db, monkeypatch):
     from api.app import app
     from services.app_users import create_app_user
 
-    create_app_user("admin", "AdminPass-12345", rol="admin")
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     monkeypatch.setattr(
         "services.app_users.get_lock_seconds", lambda _u, _ip=None: 60
     )
 
     with TestClient(app) as c:
         r = c.post("/api/auth/login", json={
-            "username": "admin", "password": "AdminPass-12345"},
+            "email": "admin@ejemplo.com", "password": "AdminPass-12345"},
         )
         assert r.status_code == 401
-        assert r.json()["detail"] == "Usuario o contraseña incorrectos."
+        assert r.json()["detail"] == "Correo o contraseña incorrectos."

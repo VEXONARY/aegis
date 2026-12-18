@@ -43,7 +43,7 @@ REGISTER_ACCEPTED = "Te enviamos un código a tu correo. Escríbelo para activar
 RESEND_ACCEPTED = "Si tu cuenta está pendiente de confirmar, te enviamos un código nuevo."
 INVALID_CODE = "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
 EMAIL_UNAVAILABLE = "Ahora no podemos enviar correos. Inténtalo de nuevo en unos minutos."
-BAD_CREDENTIALS = "Usuario o contraseña incorrectos."
+BAD_CREDENTIALS = "Correo o contraseña incorrectos."
 
 
 def _user_payload(user: dict) -> dict:
@@ -132,14 +132,23 @@ async def resend_code(request: Request):
 @limiter.limit("5/minute")
 @limiter.limit("60/hour")
 async def login(request: Request):
-    """Inicia sesión con correo o usuario y contraseña (solo cuentas verificadas)."""
+    """Inicia sesión con correo y contraseña (solo cuentas verificadas).
+
+    Solo se acepta el correo, nunca el nombre de usuario. «identifier» se
+    admite como sinónimo de «email» para versiones anteriores de la app.
+    """
     data = await _json_body(request)
-    identifier = (_text(data, "identifier") or _text(data, "username")).strip()
+    identifier = (_text(data, "email") or _text(data, "identifier")).strip()
     password = _text(data, "password")
     ip = client_address(request)
     if not identifier or not password:
         return JSONResponse(
-            {"detail": "Escribe tu usuario o correo y tu contraseña."}, status_code=400
+            {"detail": "Escribe tu correo y tu contraseña."}, status_code=400
+        )
+    if not app_users_srv.looks_like_email(identifier):
+        return JSONResponse(
+            {"detail": "Inicia sesión con tu correo electrónico, no con tu nombre de usuario."},
+            status_code=400,
         )
 
     key = app_users_srv.lockout_key(identifier)
