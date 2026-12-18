@@ -22,7 +22,7 @@ La API exige PostgreSQL configurado por `DATABASE_URL`. No expone credenciales d
 | `POST /api/auth/register` | `username`, `email`, `password`, `phone` (opcional) | `202` con `detail` (siempre el mismo texto, también si el correo ya existe); `400` dato no válido; `409` el usuario no está disponible; `503` no se puede enviar correo. No inicia sesión. |
 | `POST /api/auth/verify-email` | `email`, `code` | `200` correo confirmado; `400` código incorrecto, vencido, agotado o correo desconocido (mismo mensaje). |
 | `POST /api/auth/resend-code` | `email` | `202` con el mismo `detail` en todos los casos; `503` si Brevo falla. |
-| `POST /api/auth/login` | `identifier` (usuario o correo; se acepta `username` por compatibilidad), `password`, `code` (TOTP, si aplica) | `200` con `access_token`, `refresh_token` y `user`; `401` credenciales incorrectas (mensaje uniforme) o `totp_required`; `403` con `email_verification_required: true` y `email` si la contraseña es correcta pero el correo no está confirmado. |
+| `POST /api/auth/login` | `email` (solo correo; `identifier` se acepta como sinónimo si contiene un correo), `password`, `code` (TOTP, si aplica) | `200` con `access_token`, `refresh_token` y `user`; `400` si falta el correo o se envía un nombre de usuario; `401` credenciales incorrectas (mensaje uniforme) o `totp_required`; `403` con `email_verification_required: true` y `email` si la contraseña es correcta pero el correo no está confirmado. |
 
 Reglas:
 
