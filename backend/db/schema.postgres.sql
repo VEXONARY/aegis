@@ -94,6 +94,18 @@ CREATE TABLE IF NOT EXISTS identity.email_verifications (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Código vigente para restablecer la contraseña de cada cuenta (solo su hash HMAC).
+CREATE TABLE IF NOT EXISTS identity.password_resets (
+    app_user_id BIGINT PRIMARY KEY REFERENCES identity.app_users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    send_count INTEGER NOT NULL DEFAULT 1,
+    window_started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_sent_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS identity.access_token_revocations (
     jti TEXT PRIMARY KEY,
     expires_at BIGINT NOT NULL
@@ -130,6 +142,7 @@ ALTER TABLE backups.backup_history ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit.audit_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.refresh_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.email_verifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE identity.password_resets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE identity.access_token_revocations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE backups.backup_jobs ENABLE ROW LEVEL SECURITY;
 
