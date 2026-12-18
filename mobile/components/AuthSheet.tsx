@@ -72,7 +72,7 @@ export default function AuthSheet({ title, subtitle, eyebrow, compact = false, f
             accessible={false}
             style={[styles.brand, small && styles.brandSmall]}
           >
-            <BrandLockup size={small ? 88 : 148} />
+            <BrandLockup size={small ? 100 : 172} />
           </Pressable>
           <SafeAreaView edges={['bottom']} style={[styles.sheet, wide && styles.sheetWide]}>
             <View style={styles.handle} />
