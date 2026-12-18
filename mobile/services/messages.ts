@@ -1,4 +1,4 @@
-import { ApiError } from './api';
+import { ApiError, MISSING_SERVER } from './api';
 
 // Detecta textos del servidor que no conviene mostrar tal cual a una persona.
 const TECHNICAL = /(traceback|psycopg|sqlstate|errno|exception|pg_dump|pg_restore|stack|\{|\}|::|0x[0-9a-f]+|https?:\/\/)/i;
@@ -12,6 +12,8 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
   if (error instanceof ApiError) {
     const detail = error.message?.trim() ?? '';
     switch (true) {
+      case error.status === 0 && detail === MISSING_SERVER:
+        return MISSING_SERVER;
       case error.status === 0:
         return 'No pudimos comunicarnos con Aegis. Revisa tu conexión a internet e inténtalo de nuevo.';
       case error.status === 401:

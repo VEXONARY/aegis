@@ -24,9 +24,11 @@ export type SessionTokens = {
 };
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+/** Error de configuración: sin dirección del servidor no se puede ni intentar la conexión. */
+export const MISSING_SERVER = 'Esta versión de la app no sabe a qué servidor de Aegis conectarse. Falta configurar EXPO_PUBLIC_API_URL y volver a abrir la app.';
 
 export function apiUrl(path: string) {
-  if (!API_URL) throw new ApiError('La app no tiene configurado el servidor (EXPO_PUBLIC_API_URL).', 0);
+  if (!API_URL) throw new ApiError(MISSING_SERVER, 0);
   return API_URL + path;
 }
 
