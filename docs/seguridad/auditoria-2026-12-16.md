@@ -2,6 +2,8 @@
 
 Alcance: backend FastAPI (`backend/`), app Expo (`mobile/`), despliegue Docker, configuración de Brevo y dependencias. Rama `feature_auth` (commit `9adb581`), que es la que corre hoy en el contenedor `aegis`. Revisión de código y comprobaciones de solo lectura: no se cambió nada ni se tocó la base del VPS.
 
+> Las rutas de código citadas son las de ese commit, anteriores a la arquitectura modular. Equivalencias actuales: `api/rate_limit.py` → `backend/shared/presentation/rate_limit.py`; `backup/runner.py` → `backend/modules/backups/infrastructure/runner.py`; `services/app_users.py` → `backend/modules/identity/infrastructure/users_repository.py`; `core.crypto` → `backend/shared/infrastructure/crypto.py`. `services/storage.ts` es de la app (`mobile/services/`) y no cambió.
+
 ## Resumen
 
 | # | Severidad | Hallazgo |
