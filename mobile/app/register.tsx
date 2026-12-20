@@ -23,7 +23,6 @@ export default function RegisterScreen() {
   const { notify } = useFeedback();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
@@ -32,7 +31,6 @@ export default function RegisterScreen() {
   const [takenUsername, setTakenUsername] = useState('');
   const [takenEmail, setTakenEmail] = useState('');
   const emailRef = useRef<FieldHandle>(null);
-  const phoneRef = useRef<FieldHandle>(null);
   const passwordRef = useRef<FieldHandle>(null);
   const confirmationRef = useRef<FieldHandle>(null);
 
@@ -74,7 +72,7 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
-      await api.register({ username: username.trim(), email: cleanEmail, password, phone: phone.trim() || undefined });
+      await api.register({ username: username.trim(), email: cleanEmail, password });
       notify('success', 'Revisa tu correo', 'Te enviamos un código para activar tu cuenta.');
       setPendingEmail(cleanEmail);
       router.replace({ pathname: '/verify', params: { sent: '1' } });
@@ -128,24 +126,9 @@ export default function RegisterScreen() {
         textContentType="emailAddress"
         autoComplete="email"
         returnKeyType="next"
-        onSubmitEditing={() => phoneRef.current?.focus()}
+        onSubmitEditing={() => passwordRef.current?.focus()}
         onBlur={() => void checkEmail()}
         error={email.trim() && !emailLooksValid ? 'Revisa el correo: debe parecerse a aegis@ejemplo.com.' : emailTaken ? EMAIL_TAKEN : undefined}
-      />
-      <Field
-        ref={phoneRef}
-        label="Celular"
-        optional
-        icon="call-outline"
-        value={phone}
-        onChangeText={setPhone}
-        placeholder="+593 99 123 4567"
-        keyboardType="phone-pad"
-        textContentType="telephoneNumber"
-        autoComplete="tel"
-        maxLength={20}
-        returnKeyType="next"
-        onSubmitEditing={() => passwordRef.current?.focus()}
       />
       <Field
         ref={passwordRef}
