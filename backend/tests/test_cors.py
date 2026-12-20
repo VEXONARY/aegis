@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 
 def _preflight(path: str, headers: str):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     # Sin `with`: la comprobación previa de CORS no necesita arrancar la app ni la base.
     client = TestClient(app)

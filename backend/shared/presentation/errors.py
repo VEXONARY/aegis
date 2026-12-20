@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from domain.shared.errors import (
+from shared.domain.errors import (
     BadGateway,
     Conflict,
     DomainError,

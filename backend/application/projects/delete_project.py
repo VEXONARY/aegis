@@ -11,7 +11,7 @@ from application.ports.projects import ProjectRepository, ScheduleSync
 from application.projects.get_project import PROJECT_NOT_FOUND
 from application.projects.update_project import PROJECT_MISSING
 from domain.projects.rules import archived_slug
-from domain.shared.errors import InvalidInput, NotFound
+from shared.domain.errors import InvalidInput, NotFound
 
 
 class DeleteProject:

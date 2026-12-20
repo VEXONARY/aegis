@@ -16,7 +16,7 @@ import subprocess
 import time
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse, urlunparse
 
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 from infrastructure.providers.pg_errors import friendly_db_error
 from infrastructure.providers.base import ConnectionTest, ProviderCapabilities
 

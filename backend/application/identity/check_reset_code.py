@@ -12,7 +12,7 @@ from application.identity.reset_codes import reset_hash, user_for_code
 from application.identity.verify_email import INVALID_CODE, INVALID_CODE_DETAIL
 from application.ports.clock import Clock
 from application.ports.identity import CodeHasher, PasswordResetStore, UserRepository
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 
 class CheckResetCode:

@@ -15,10 +15,10 @@ from application.audit.log_action import LogAction
 from application.identity.email_verification import EmailVerification
 from application.identity.resend_code import EMAIL_FAILED_DETAIL
 from application.ports.clock import Clock
-from application.ports.email import EMAIL_UNAVAILABLE, EmailSender, EmailTemplates
-from application.ports.identity import PasswordHasher, UserRepository
+from shared.application.ports import EMAIL_UNAVAILABLE, EmailSender
+from application.ports.identity import EmailTemplates, PasswordHasher, UserRepository
 from domain.identity.rules import validate_registration
-from domain.shared.errors import Conflict, Unavailable
+from shared.domain.errors import Conflict, Unavailable
 
 USERNAME_TAKEN = "Ese nombre de usuario no está disponible. Prueba con otro."
 

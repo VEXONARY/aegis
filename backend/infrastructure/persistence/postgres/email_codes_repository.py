@@ -10,7 +10,7 @@ from __future__ import annotations
 import hmac
 
 from domain.identity.codes import code_usable, next_send
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure import database as db
 
 
 class PostgresEmailCodeRepository:

@@ -6,7 +6,7 @@ from application.audit.log_action import LogAction
 from application.ports.projects import ProjectRepository, ScheduleSync
 from application.projects.update_project import PROJECT_MISSING
 from domain.projects import rules
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 
 class RestoreProject:

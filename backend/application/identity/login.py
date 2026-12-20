@@ -11,7 +11,7 @@ from application.identity.verify_totp import VerifyTotpCode
 from application.ports.identity import LoginLockout, RefreshSessionStore, UserRepository
 from domain.identity.entities import AppUser
 from domain.identity.rules import looks_like_email
-from domain.shared.errors import Forbidden, InvalidInput, Unauthorized
+from shared.domain.errors import Forbidden, InvalidInput, Unauthorized
 
 BAD_CREDENTIALS = "Correo o contraseña incorrectos."
 

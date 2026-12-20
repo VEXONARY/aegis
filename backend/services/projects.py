@@ -10,8 +10,8 @@ from __future__ import annotations
 from bootstrap.container import get_container
 from domain.projects import rules
 from domain.projects.rules import MAX_SLUG_LENGTH, PROVIDERS, slugify  # noqa: F401  (compatibilidad)
-from domain.shared.errors import InvalidInput, NotFound
-from infrastructure.persistence.postgres import database as db
+from shared.domain.errors import InvalidInput, NotFound
+from shared.infrastructure import database as db
 from presentation.http import presenters
 
 ProjectError = InvalidInput

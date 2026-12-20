@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 import time
 
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure import database as db
 
 _PURGE_COOLDOWN_SECONDS = 60
 

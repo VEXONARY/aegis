@@ -8,13 +8,13 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from presentation.http import presenters
-from presentation.http.dependencies import Container, container, get_current_user, require_admin
-from presentation.http.parse import as_bool
+from shared.presentation.dependencies import Container, container, get_current_user, require_admin
+from shared.presentation.parse import as_bool
 from services import audit as audit_srv
 from services import backup_history as history_srv
 from services import backup_jobs as jobs_srv
 from services import projects as projects_srv
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 

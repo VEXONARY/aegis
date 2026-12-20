@@ -130,7 +130,7 @@ def test_host_que_no_existe(resolver):
 
 
 def test_redes_autorizadas_en_la_configuracion(monkeypatch):
-    import infrastructure.config as cfg
+    import shared.infrastructure.config as cfg
 
     monkeypatch.setenv("CONNECTION_ALLOWED_NETWORKS", "10.0.0.0/8, 100.64.0.0/10")
     cfg._settings = None
@@ -147,7 +147,7 @@ def test_redes_autorizadas_en_la_configuracion(monkeypatch):
 def test_configuracion_de_redes_invalida_falla_al_arrancar(monkeypatch, tmp_path):
     from cryptography.fernet import Fernet
 
-    from infrastructure.config import get_settings
+    from shared.infrastructure.config import get_settings
 
     monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
@@ -216,7 +216,7 @@ def _fields(host="localhost"):
 
 
 def test_api_prueba_de_conexion_a_localhost_se_bloquea(db, monkeypatch):
-    from presentation.http.app import create_app
+    from shared.presentation.app import create_app
 
     monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
     monkeypatch.setattr(postgres.shutil, "which", lambda name: "/usr/bin/psql")
@@ -229,7 +229,7 @@ def test_api_prueba_de_conexion_a_localhost_se_bloquea(db, monkeypatch):
 
 
 def test_api_nombre_de_base_inyectado_responde_400(db):
-    from presentation.http.app import create_app
+    from shared.presentation.app import create_app
 
     body = _fields("db.ejemplo.com")
     body["connection_fields"]["maintenance_db"] = "dbname=postgres host=10.0.0.5"
@@ -239,7 +239,7 @@ def test_api_nombre_de_base_inyectado_responde_400(db):
 
 
 def test_api_prueba_de_conexion_tiene_limite_por_usuario(db, monkeypatch):
-    from presentation.http.app import create_app
+    from shared.presentation.app import create_app
     from infrastructure.providers import connection_limits
 
     monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))

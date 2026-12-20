@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from domain.accounts.entities import AccountRecord
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure import database as db
 
 
 class PostgresAccountRepository:

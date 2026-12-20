@@ -9,7 +9,7 @@ from application.audit.log_action import LogAction
 from application.ports.projects import ProviderGateway
 from application.projects.create_project import CreateProject
 from application.projects.fetch_importable import PAT_REQUIRED, list_supabase_projects
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 DEFAULT_ACCOUNT_NAME = "Importada desde móvil"
 

@@ -13,7 +13,7 @@ from domain.identity.rules import (  # noqa: F401  (reexportadas)
     MIN_PASSWORD_LENGTH,
     looks_like_email,
 )
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 from infrastructure.security.login_lockout import (  # noqa: F401  (reexportadas)
     ACCOUNT_MAX_FAILED_ATTEMPTS,
     LOCKOUT_MINUTES,

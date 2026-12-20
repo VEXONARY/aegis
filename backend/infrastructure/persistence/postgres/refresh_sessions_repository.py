@@ -14,8 +14,8 @@ import secrets
 import time
 
 from domain.identity.entities import Session
-from infrastructure.config import settings
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure.config import settings
+from shared.infrastructure import database as db
 
 
 def _hash_token(token: str) -> str:

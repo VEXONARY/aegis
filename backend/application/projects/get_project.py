@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from application.ports.projects import ProjectRepository
 from domain.projects.entities import Project
-from domain.shared.errors import NotFound
+from shared.domain.errors import NotFound
 
 PROJECT_NOT_FOUND = "Proyecto no encontrado."
 

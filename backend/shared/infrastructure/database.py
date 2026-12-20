@@ -15,7 +15,7 @@ from psycopg.conninfo import conninfo_to_dict
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 
 INTEGRITY_ERRORS = (psycopg.IntegrityError,)
 DEFAULT_GROUP_NAME = "Conexiones directas"
@@ -173,7 +173,7 @@ def _single():
 
 def init_db() -> None:
     """Aplica el esquema PostgreSQL y las migraciones pendientes."""
-    db_dir = Path(__file__).resolve().parents[3] / "db"
+    db_dir = Path(__file__).resolve().parents[2] / "db"
     schema = db_dir / "schema.postgres.sql"
     migrations_dir = db_dir / "migrations" / "postgres"
 

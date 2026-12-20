@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from bootstrap.container import get_container
 from domain.accounts.rules import PROVIDERS  # noqa: F401  (compatibilidad)
-from domain.shared.errors import InvalidInput, NotFound
+from shared.domain.errors import InvalidInput, NotFound
 from presentation.http import presenters
 
 AccountError = InvalidInput

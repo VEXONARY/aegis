@@ -5,7 +5,7 @@ from __future__ import annotations
 import pyotp
 import pytest
 
-from infrastructure.security import crypto
+from shared.infrastructure import crypto
 
 
 def _raw(db, user_id):
@@ -62,7 +62,7 @@ def test_secretos_antiguos_en_claro_siguen_funcionando_y_se_cifran(db, user):
 def test_secreto_que_no_se_puede_descifrar_no_rompe_el_login(db, user, monkeypatch):
     from cryptography.fernet import Fernet
 
-    import infrastructure.config as cfg
+    import shared.infrastructure.config as cfg
     from services import app_users
 
     secret = app_users.generate_totp_secret(user)["secret"]

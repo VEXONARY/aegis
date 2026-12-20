@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from domain.identity.entities import AppUser
-from domain.shared.errors import Conflict
-from infrastructure.persistence.postgres import database as db
+from shared.domain.errors import Conflict
+from shared.infrastructure import database as db
 
 _TOTP_COLUMNS = frozenset({"totp_secret", "totp_pending_secret"})
 

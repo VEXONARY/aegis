@@ -6,8 +6,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from domain.shared import errors as dominio
-from presentation.http.errors import STATUS_BY_ERROR, register_error_handlers
+from shared.domain import errors as dominio
+from shared.presentation.errors import STATUS_BY_ERROR, register_error_handlers
 
 SUBCLASES = [
     dominio.InvalidInput,

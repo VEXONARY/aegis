@@ -13,7 +13,7 @@ GENERIC_REGISTER = "Te enviamos un código a tu correo. Escríbelo para activar 
 
 @pytest.fixture()
 def client(db, sent_emails):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     with TestClient(app) as c:
         yield c
@@ -141,7 +141,7 @@ def test_correo_pendiente_reenvia_codigo_sin_cambiar_la_cuenta(client, db, sent_
 
 
 def test_fallo_de_brevo_no_deja_la_cuenta_a_medias(client, db, monkeypatch):
-    from infrastructure.email import brevo as email_brevo
+    from shared.infrastructure import brevo as email_brevo
 
     def fail(*_args, **_kwargs):
         raise email_brevo.EmailDeliveryError("Brevo rechazó el envío (HTTP 500).")
@@ -153,7 +153,7 @@ def test_fallo_de_brevo_no_deja_la_cuenta_a_medias(client, db, monkeypatch):
 
 
 def test_sin_brevo_configurado_el_registro_no_esta_disponible(client, db, monkeypatch):
-    import infrastructure.config as cfg
+    import shared.infrastructure.config as cfg
 
     monkeypatch.setenv("BREVO_API_KEY", "")
     cfg._settings = None
@@ -258,7 +258,7 @@ def test_reenvio_tiene_limite_diario(client, db, sent_emails):
     _register(client)
     for _ in range(codes.MAX_SENDS_PER_WINDOW + 2):
         db.execute("UPDATE email_verifications SET last_sent_at = now() - interval '2 minutes'")
-        from presentation.http.rate_limit import limiter
+        from shared.presentation.rate_limit import limiter
         limiter._storage.reset()
         client.post("/api/auth/resend-code", json={"email": "ana@ejemplo.com"})
     assert len(sent_emails) == codes.MAX_SENDS_PER_WINDOW

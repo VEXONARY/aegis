@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from application.ports.accounts import PatCipher
+from shared.application.ports import PatCipher
 from domain.accounts.entities import Account, AccountRecord
 from domain.accounts.rules import mask_pat
 

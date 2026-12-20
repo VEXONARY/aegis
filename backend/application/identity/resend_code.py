@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from application.audit.log_action import LogAction
 from application.identity.email_verification import EmailVerification
-from domain.shared.errors import Unavailable
+from shared.domain.errors import Unavailable
 
 EMAIL_FAILED_DETAIL = "no se pudo enviar el correo"
 

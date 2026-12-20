@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from application.audit.log_action import LogAction
 from application.ports.identity import Cipher, TotpService, UserRepository
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 
 class TotpSetup:

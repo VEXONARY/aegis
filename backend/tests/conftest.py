@@ -41,8 +41,8 @@ def pytest_collection_modifyitems(items):
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limit():
-    from presentation.http.rate_limit import limiter
-    from presentation.http.throttle import throttle
+    from shared.presentation.rate_limit import limiter
+    from shared.presentation.throttle import throttle
 
     yield
     try:
@@ -90,9 +90,9 @@ def db(monkeypatch):
     monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
-    import infrastructure.config as cfg
+    import shared.infrastructure.config as cfg
     from bootstrap.container import reset_container
-    from infrastructure.persistence.postgres import database as db_mod
+    from shared.infrastructure import database as db_mod
 
     cfg._settings = None
     reset_container()
@@ -105,7 +105,7 @@ def db(monkeypatch):
 @pytest.fixture()
 def sent_emails(monkeypatch):
     """Simula Brevo: guarda cada correo en una lista en lugar de enviarlo."""
-    from infrastructure.email import brevo
+    from shared.infrastructure import brevo
 
     outbox: list[dict] = []
 

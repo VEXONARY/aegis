@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from domain.projects.entities import Project, ProjectRecord
 from domain.projects.rules import read_backup_options
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure import database as db
 from infrastructure.providers import postgres as postgres_provider
-from infrastructure.security import crypto
+from shared.infrastructure import crypto
 
 
 class PostgresProjectRepository:

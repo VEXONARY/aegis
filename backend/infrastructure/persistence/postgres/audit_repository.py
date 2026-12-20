@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from domain.audit.entities import AuditEntry
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure import database as db
 
 
 class PostgresAuditRepository:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from application.identity.login import LoginResult
 from application.ports.identity import RefreshSessionStore, UserRepository
-from domain.shared.errors import Unauthorized
+from shared.domain.errors import Unauthorized
 
 SESSION_EXPIRED = "Sesión expirada."
 

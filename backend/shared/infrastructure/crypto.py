@@ -12,7 +12,7 @@ from collections.abc import Iterator
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 
 _FILE_MAGIC = b"SBENC2\n"
 _FILE_CHUNK_SIZE = 1024 * 1024

@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 
 from application.audit.log_action import LogAction
-from application.ports.accounts import PatCipher
+from shared.application.ports import PatCipher
 from application.ports.projects import ProjectRepository, ScheduleSync, ScheduleValidator
 from application.projects.account_resolver import AccountResolver
 from domain.projects import rules
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 
 class CreateProject:

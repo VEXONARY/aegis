@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 PROVIDERS = ("supabase", "postgres")
 DEFAULT_GROUP_NAME = "Conexiones directas"

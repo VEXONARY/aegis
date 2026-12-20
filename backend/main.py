@@ -11,13 +11,13 @@ import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from presentation.http.app import create_app
+from shared.presentation.app import create_app
 from backup import cleanup as cleanup_mod
 from backup import offsite as offsite_mod
 from backup import scheduler_jobs
 from backup import requested_jobs
-from infrastructure.persistence.postgres import database as db_core
-from infrastructure.config import settings
+from shared.infrastructure import database as db_core
+from shared.infrastructure.config import settings
 from services import app_users as app_users_srv
 from services import audit as audit_srv
 from services import backup_history as history_srv

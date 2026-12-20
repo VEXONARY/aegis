@@ -6,7 +6,7 @@ import logging
 
 import pyotp
 
-from infrastructure.security import crypto
+from shared.infrastructure import crypto
 
 TOTP_ISSUER = "Backups Supabase"
 

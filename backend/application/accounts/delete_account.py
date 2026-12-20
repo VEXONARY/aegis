@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from application.audit.log_action import LogAction
 from application.ports.accounts import AccountRepository
-from domain.shared.errors import InvalidInput, NotFound
+from shared.domain.errors import InvalidInput, NotFound
 
 
 class DeleteAccount:

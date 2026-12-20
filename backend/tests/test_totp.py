@@ -6,8 +6,8 @@ import pyotp
 import pytest
 from fastapi.testclient import TestClient
 
-from presentation.http.app import create_app
-from infrastructure.persistence.postgres import database as db
+from shared.presentation.app import create_app
+from shared.infrastructure import database as db
 from services import app_users as app_users_srv
 
 
@@ -31,7 +31,7 @@ def _secret_for(user_id):
     row = db.fetch_one(
         "SELECT totp_secret, totp_pending_secret FROM app_users WHERE id = ?", (user_id,)
     )
-    from infrastructure.security import crypto
+    from shared.infrastructure import crypto
 
     return crypto.decrypt(row["totp_pending_secret"] or row["totp_secret"])
 
@@ -173,7 +173,7 @@ def test_resetup_no_desactiva_2fa_sin_codigo(client, db):
     assert app_users_srv.totp_enabled_for(user_id) is True
     assert _login(c, code=first_code).status_code == 200  # código original sigue valiendo
 
-    from infrastructure.security import crypto
+    from shared.infrastructure import crypto
 
     pending = crypto.decrypt(db.fetch_one(
         "SELECT totp_pending_secret AS s FROM app_users WHERE id = ?", (user_id,)

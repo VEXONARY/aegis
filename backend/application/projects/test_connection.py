@@ -5,7 +5,7 @@ from __future__ import annotations
 from application.ports.projects import ConnectionRateLimiter, ProviderGateway
 from application.projects.resolve_connection import ResolveConnection
 from domain.projects.entities import ConnectionTest
-from domain.shared.errors import RateLimited
+from shared.domain.errors import RateLimited
 
 TOO_MANY_TESTS = "Probaste muchas conexiones seguidas. Espera un minuto y vuelve a intentarlo."
 

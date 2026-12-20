@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from infrastructure.security import crypto
+from shared.infrastructure import crypto
 
 
 class FernetPatCipher:

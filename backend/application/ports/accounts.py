@@ -7,14 +7,6 @@ from typing import Protocol
 from domain.accounts.entities import AccountRecord
 
 
-class PatCipher(Protocol):
-    def seal(self, pat: str) -> str: ...
-
-    def unseal(self, sealed: str) -> str:
-        """Lanza ValueError si el valor no se puede descifrar con la clave actual."""
-        ...
-
-
 class AccountRepository(Protocol):
     def add(self, nombre: str, provider: str, pat_sealed: str, owner_user_id: int | None) -> int: ...
 

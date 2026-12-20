@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from application.ports.projects import ProjectRepository, ProviderGateway
-from domain.shared.errors import BadGateway, InvalidInput
+from shared.domain.errors import BadGateway, InvalidInput
 
 PAT_REQUIRED = "Debes ingresar un PAT."
 SUPABASE_UNREACHABLE = "No se pudo consultar a Supabase. Inténtalo de nuevo."

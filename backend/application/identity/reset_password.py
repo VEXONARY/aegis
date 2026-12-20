@@ -13,9 +13,10 @@ from application.identity.email_verification import utc_now
 from application.identity.reset_codes import reset_hash, user_for_code
 from application.identity.verify_email import INVALID_CODE, INVALID_CODE_DETAIL
 from application.ports.clock import Clock
-from application.ports.email import EmailSender, EmailTemplates
+from shared.application.ports import EmailSender
 from application.ports.identity import (
     CodeHasher,
+    EmailTemplates,
     LoginLockout,
     PasswordHasher,
     PasswordResetStore,
@@ -23,7 +24,7 @@ from application.ports.identity import (
     UserRepository,
 )
 from domain.identity.rules import validate_new_password
-from domain.shared.errors import InvalidInput, Unavailable
+from shared.domain.errors import InvalidInput, Unavailable
 
 log = logging.getLogger("security")
 

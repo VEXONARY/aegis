@@ -24,10 +24,10 @@ from application.identity.totp_disable import TotpDisable
 from application.identity.totp_setup import TotpSetup
 from application.identity.verify_email import VerifyEmail
 from application.identity.verify_totp import VerifyTotpCode
-from application.ports.email import EMAIL_UNAVAILABLE
+from shared.application.ports import EMAIL_UNAVAILABLE
 from domain.identity.codes import ResetRequestCounter, count_reset_request
 from domain.identity.entities import AppUser, Session
-from domain.shared.errors import (
+from shared.domain.errors import (
     Conflict,
     Forbidden,
     InvalidInput,

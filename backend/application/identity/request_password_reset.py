@@ -16,11 +16,16 @@ from application.audit.log_action import LogAction
 from application.identity.email_verification import new_code, utc_now
 from application.identity.reset_codes import reset_account, reset_hash
 from application.ports.clock import Clock
-from application.ports.email import EmailSender, EmailTemplates
-from application.ports.identity import CodeHasher, PasswordResetStore, UserRepository
+from shared.application.ports import EmailSender
+from application.ports.identity import (
+    CodeHasher,
+    EmailTemplates,
+    PasswordResetStore,
+    UserRepository,
+)
 from domain.identity.entities import AppUser
 from domain.identity.rules import looks_like_email
-from domain.shared.errors import RateLimited, Unavailable
+from shared.domain.errors import RateLimited, Unavailable
 
 # Resultados para auditoría (la API responde igual en todos).
 SENT = "sent"

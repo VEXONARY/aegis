@@ -17,9 +17,9 @@ from urllib.parse import urlsplit
 from dotenv import load_dotenv
 from psycopg.conninfo import make_conninfo
 
-from domain.identity.rules import EMAIL_PATTERN
+from shared.domain.email_address import EMAIL_PATTERN
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]  # backend/
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
 
 

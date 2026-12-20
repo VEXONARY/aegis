@@ -11,7 +11,7 @@ def _token(headers):
 
 def test_rbac_lecturas_administrativas_solo_admin(db):
     from fastapi.testclient import TestClient
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     create_app_user("viewer", "ViewerPass-12345", rol="viewer", email="viewer@ejemplo.com")
@@ -39,7 +39,7 @@ def test_rbac_lecturas_administrativas_solo_admin(db):
 
 def test_rbac_proyectos_eliminados_solo_admin(db):
     from fastapi.testclient import TestClient
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     create_app_user("viewer", "ViewerPass-12345", rol="viewer", email="viewer@ejemplo.com")
@@ -52,7 +52,7 @@ def test_rbac_proyectos_eliminados_solo_admin(db):
 def test_viewer_no_lee_proyecto_archivado_por_id(db):
     """Regresión: un viewer no debe poder leer por id un proyecto desactivado."""
     from fastapi.testclient import TestClient
-    from presentation.http.app import app
+    from shared.presentation.app import app
     from services import accounts as accounts_srv
     from services import projects as projects_srv
 
@@ -75,7 +75,7 @@ def test_viewer_no_lee_proyecto_archivado_por_id(db):
 
 def test_sin_token_se_rechaza(db):
     from fastapi.testclient import TestClient
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     with TestClient(app) as c:
         assert c.get("/api/accounts").status_code == 401

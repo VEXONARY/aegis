@@ -29,9 +29,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from infrastructure.security import crypto as crypto_mod
-from infrastructure.security import sanitize
-from infrastructure.config import settings
+from shared.infrastructure import crypto as crypto_mod
+from shared.infrastructure import sanitize
+from shared.infrastructure.config import settings
 from infrastructure.providers import postgres as postgres_provider
 from infrastructure.providers.pg_errors import friendly_db_error
 

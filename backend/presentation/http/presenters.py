@@ -6,7 +6,7 @@ from domain.accounts.entities import Account
 from domain.audit.entities import AuditEntry
 from domain.identity.entities import AppUser
 from domain.projects.entities import ConnectionTest, Project
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 
 
 def audit_entry(e: AuditEntry) -> dict:

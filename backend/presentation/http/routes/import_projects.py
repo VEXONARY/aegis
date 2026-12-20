@@ -6,7 +6,7 @@ import asyncio
 
 from fastapi import APIRouter, Depends, Request
 
-from presentation.http.dependencies import Container, container, require_admin
+from shared.presentation.dependencies import Container, container, require_admin
 
 router = APIRouter(prefix="/api/import", tags=["import_projects"])
 

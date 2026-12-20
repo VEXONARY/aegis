@@ -44,7 +44,8 @@ from application.projects.resolve_connection import ResolveConnection
 from application.projects.restore_project import RestoreProject
 from application.projects.test_connection import TestConnection
 from application.projects.update_project import UpdateProject
-from application.ports.accounts import AccountRepository, PatCipher
+from application.ports.accounts import AccountRepository
+from shared.application.ports import PatCipher
 from application.ports.audit import AuditRepository
 from application.ports.projects import (
     ConnectionRateLimiter,
@@ -54,8 +55,9 @@ from application.ports.projects import (
     ScheduleValidator,
 )
 from application.ports.clock import Clock
-from application.ports.email import EmailSender, EmailTemplates
+from shared.application.ports import EmailSender
 from application.ports.identity import (
+    EmailTemplates,
     AccessBlacklist,
     Cipher,
     CodeHasher,
@@ -71,8 +73,8 @@ from application.ports.identity import (
 from infrastructure.backup.cron import ApschedulerCronValidator
 from infrastructure.backup.schedule_sync import SchedulerJobsSync
 from infrastructure.clock import SystemClock
-from infrastructure.config import settings
-from infrastructure.email.brevo import BrevoEmailSender
+from shared.infrastructure.config import settings
+from shared.infrastructure.brevo import BrevoEmailSender
 from infrastructure.email.templates import AegisEmailTemplates
 from infrastructure.persistence.postgres.accounts_repository import PostgresAccountRepository
 from infrastructure.persistence.postgres.audit_repository import PostgresAuditRepository
@@ -94,7 +96,7 @@ from infrastructure.security.code_hasher import HmacCodeHasher
 from infrastructure.security.jwt import JwtTokenService
 from infrastructure.security.login_lockout import InMemoryLoginLockout
 from infrastructure.security.passwords import Pbkdf2PasswordHasher
-from infrastructure.security.pat_cipher import FernetPatCipher
+from shared.infrastructure.pat_cipher import FernetPatCipher
 from infrastructure.security.totp import FernetTotpCipher, PyotpTotpService
 
 
@@ -390,6 +392,14 @@ class Container:
     def import_projects(self) -> ImportProjects:
         return ImportProjects(self.provider_gateway, self.create_account, self.create_project,
                               self.log_action)
+
+    def routers(self) -> list:
+        """Routers en el orden en que se montan hoy (transitorio hasta AppModule)."""
+        from presentation.http.routes import accounts, audit, auth, backups, import_projects
+        from presentation.http.routes import projects
+
+        return [auth.router, accounts.router, projects.router, import_projects.router,
+                backups.router, audit.router]
 
 
 _container: Container | None = None

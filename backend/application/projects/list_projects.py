@@ -5,7 +5,7 @@ from __future__ import annotations
 from application.ports.projects import ProjectRepository
 from domain.projects.entities import Project
 from domain.projects.rules import validate_provider
-from domain.shared.errors import Forbidden
+from shared.domain.errors import Forbidden
 
 
 class ListProjects:

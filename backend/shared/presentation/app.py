@@ -11,11 +11,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from slowapi.errors import RateLimitExceeded
 
-from presentation.http.rate_limit import _client_address, limiter, should_log_rate_limit
-from presentation.http.throttle import throttle
-from presentation.http.routes import accounts, audit, auth, backups, import_projects, projects
-from infrastructure.config import settings
-from presentation.http.errors import register_error_handlers
+from shared.presentation.rate_limit import _client_address, limiter, should_log_rate_limit
+from shared.presentation.throttle import throttle
+from shared.infrastructure.config import settings
+from shared.presentation.dependencies import app_module
+from shared.presentation.errors import register_error_handlers
+
 DOCS_URL = "/api/docs"
 REDOC_URL = "/api/redoc"
 OPENAPI_URL = "/api/openapi.json"
@@ -112,12 +113,9 @@ def create_app() -> FastAPI:
     if docs_enabled:
         _setup_bearer_auth(app)
 
-    app.include_router(auth.router)
-    app.include_router(accounts.router)
-    app.include_router(projects.router)
-    app.include_router(import_projects.router)
-    app.include_router(backups.router)
-    app.include_router(audit.router)
+    # Los controllers de los módulos, en el orden que fija AppModule.
+    for router in app_module().routers():
+        app.include_router(router)
 
     @app.get("/api/health")
     async def health():
@@ -130,7 +128,7 @@ def _setup_bearer_auth(app: FastAPI) -> None:
     """Añade el esquema HTTP Bearer al OpenAPI para el botón Authorize.
 
     No cambia la autorización en runtime (la manejan las dependencias de
-    `api/deps.py` leyendo el header `Authorization`), solo enriquece la
+    `shared/presentation/dependencies.py` leyendo el header `Authorization`), solo enriquece la
     documentación de Swagger/ReDoc.
     """
     def _openapi() -> dict:

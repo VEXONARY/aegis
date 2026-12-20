@@ -5,8 +5,9 @@ Solo lo usan servicios internos; ningún presenter lo expone.
 
 from __future__ import annotations
 
-from application.ports.accounts import AccountRepository, PatCipher
-from domain.shared.errors import InvalidInput
+from application.ports.accounts import AccountRepository
+from shared.application.ports import PatCipher
+from shared.domain.errors import InvalidInput
 
 
 class RevealPat:

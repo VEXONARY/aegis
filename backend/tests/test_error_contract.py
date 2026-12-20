@@ -14,7 +14,7 @@ ADMIN_PASSWORD = "abcdefghijklmno"
 
 @pytest.fixture()
 def client(db, sent_emails):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     with TestClient(app) as c:
         yield c
@@ -25,7 +25,7 @@ def _login(client, email, password, **extra):
 
 
 def test_login_con_2fa_y_codigo_malo_marca_totp_required(client, db):
-    from infrastructure.security import crypto
+    from shared.infrastructure import crypto
     from services.app_users import create_app_user
 
     user_id = create_app_user("admin_totp", ADMIN_PASSWORD, rol="admin", email="admin_totp@ejemplo.com")
@@ -58,7 +58,7 @@ def test_login_sin_verificar_correo_devuelve_email_verification_required(client,
 
 
 def test_cuarta_peticion_de_recuperacion_responde_429_con_retry_after(client, db, monkeypatch):
-    from presentation.http.rate_limit import limiter
+    from shared.presentation.rate_limit import limiter
     from services.app_users import create_app_user
 
     create_app_user("ana", PASSWORD, rol="admin", email="ana@ejemplo.com")

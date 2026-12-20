@@ -11,7 +11,7 @@ from application.accounts.list_accounts import ListAccounts
 from application.accounts.update_account import UpdateAccount
 from application.audit.log_action import LogAction
 from domain.accounts.entities import AccountRecord
-from domain.shared.errors import InvalidInput, NotFound
+from shared.domain.errors import InvalidInput, NotFound
 
 
 class FakePatCipher:

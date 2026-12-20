@@ -11,12 +11,16 @@ from fastapi import Depends, Header, HTTPException, status
 
 from bootstrap.container import Container, get_container
 
-__all__ = ["Container", "container", "get_current_user", "require_admin"]
+__all__ = ["Container", "app_module", "container", "get_current_user", "require_admin"]
 
 
 def container() -> Container:
     """Contenedor de la aplicación, para usar como `Depends(container)`."""
     return get_container()
+
+
+# Transitorio: AppModule sustituye al contenedor al terminar la Task 8.
+app_module = container
 
 
 def get_current_user(authorization: str | None = Header(default=None)) -> dict:

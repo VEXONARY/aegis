@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from domain.shared.errors import RateLimited
+from shared.domain.errors import RateLimited
 
 CODE_DIGITS = 6
 MAX_CODE_ATTEMPTS = 5

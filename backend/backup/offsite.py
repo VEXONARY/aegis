@@ -9,7 +9,7 @@ from urllib.parse import quote
 import boto3
 from botocore.config import Config
 
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +142,7 @@ def _apply_retention(client, cfg, keys: list[str], bucket: str | None = None) ->
 def _report_errors(summary: dict, enabled: bool) -> None:
     if not enabled or not summary["errors"]:
         return
-    from infrastructure.security import sanitize
+    from shared.infrastructure import sanitize
 
     detail = "\n".join(f"- {sanitize.redact_secrets(e)}" for e in summary["errors"][:10])
     logger.error("Falló la copia fuera del sitio:\n%s", detail)

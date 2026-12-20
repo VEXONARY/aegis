@@ -15,7 +15,7 @@ import secrets
 import time
 from typing import Any
 
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 
 _ISSUER = "supabase-backups"
 _AUDIENCE = "supabase-backups-api"

@@ -34,7 +34,7 @@ def test_reimportar_reutiliza_cuenta_con_mismo_pat(db):
 
 
 def test_proyecto_eliminado_vuelve_a_disponible(db):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     with TestClient(app) as c:

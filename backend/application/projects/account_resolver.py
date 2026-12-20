@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from application.accounts.ensure_default_group import EnsureDefaultGroup
 from application.ports.accounts import AccountRepository
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 
 class AccountResolver:

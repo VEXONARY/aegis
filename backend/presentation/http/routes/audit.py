@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Query
 
 from presentation.http import presenters
-from presentation.http.dependencies import Container, container, get_current_user
+from shared.presentation.dependencies import Container, container, get_current_user
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
 

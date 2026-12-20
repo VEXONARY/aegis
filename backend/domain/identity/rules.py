@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import re
 
-from domain.shared.errors import InvalidInput
+from shared.domain.email_address import EMAIL_PATTERN
+from shared.domain.errors import InvalidInput
 
 MIN_PASSWORD_LENGTH = 12
 # Límite superior: PBKDF2 con contraseñas de megabytes es una vía de DoS.
 MAX_PASSWORD_LENGTH = 256
 
-# Correo razonable: algo@dominio.tld, sin espacios. La comprobación real la
-# hace el código de verificación que llega al buzón.
-EMAIL_PATTERN = re.compile(r"[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}")
 USERNAME_PATTERN = re.compile(r"[A-Za-z0-9._-]{3,32}")
 PHONE_PATTERN = re.compile(r"\+?[0-9]{7,15}")
 MAX_EMAIL_LENGTH = 254

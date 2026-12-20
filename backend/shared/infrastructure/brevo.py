@@ -10,9 +10,9 @@ import logging
 
 import httpx
 
-from application.ports.email import EMAIL_UNAVAILABLE
-from domain.shared.errors import Unavailable
-from infrastructure.config import settings
+from shared.application.ports import EMAIL_UNAVAILABLE
+from shared.domain.errors import Unavailable
+from shared.infrastructure.config import settings
 
 logger = logging.getLogger(__name__)
 

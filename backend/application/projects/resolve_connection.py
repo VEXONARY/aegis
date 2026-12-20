@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from application.ports.projects import ProjectRepository, ProviderGateway
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 
 class ResolveConnection:

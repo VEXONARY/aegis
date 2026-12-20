@@ -6,8 +6,8 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 
 from presentation.http import presenters
-from presentation.http.dependencies import Container, container, get_current_user
-from presentation.http.rate_limit import client_address, limiter
+from shared.presentation.dependencies import Container, container, get_current_user
+from shared.presentation.rate_limit import client_address, limiter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 

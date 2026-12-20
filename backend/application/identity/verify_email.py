@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from application.audit.log_action import LogAction
 from application.identity.email_verification import EmailVerification
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 INVALID_CODE = "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
 INVALID_CODE_DETAIL = "código incorrecto o vencido"

@@ -8,7 +8,7 @@ import unicodedata
 from collections.abc import Callable
 from urllib.parse import parse_qsl, urlparse
 
-from domain.shared.errors import InvalidInput
+from shared.domain.errors import InvalidInput
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 PROVIDERS = ("supabase", "postgres")

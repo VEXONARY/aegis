@@ -11,7 +11,7 @@ from application.projects.list_projects import ListProjects
 from application.projects.resolve_connection import ResolveConnection
 from domain.projects import rules
 from domain.projects.entities import ConnectionTest, Project
-from domain.shared.errors import Forbidden, InvalidInput, RateLimited
+from shared.domain.errors import Forbidden, InvalidInput, RateLimited
 
 
 def _project(project_id, activo=True, provider="postgres", owner_user_id=1):
@@ -187,7 +187,7 @@ def test_probar_conexion_sin_password_usa_la_guardada_del_propio_proyecto():
 
 def test_importar_sin_respuesta_de_supabase_da_bad_gateway():
     from application.projects.fetch_importable import FetchImportable
-    from domain.shared.errors import BadGateway
+    from shared.domain.errors import BadGateway
 
     class GatewaySupabase(FakeGateway):
         def __init__(self, error=None):

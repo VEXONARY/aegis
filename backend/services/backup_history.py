@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure import database as db
 
 
 def record(

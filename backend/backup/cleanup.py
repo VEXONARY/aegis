@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from infrastructure.config import settings
+from shared.infrastructure.config import settings
 
 logger = logging.getLogger(__name__)
 

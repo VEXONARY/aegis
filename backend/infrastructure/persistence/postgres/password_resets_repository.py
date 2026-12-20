@@ -10,7 +10,7 @@ from __future__ import annotations
 import hmac
 
 from domain.identity.codes import ResetRequestCounter, code_usable, count_reset_request, next_send
-from infrastructure.persistence.postgres import database as db
+from shared.infrastructure import database as db
 
 
 def _code_matches(conn, user_id, code_hash, now) -> bool:

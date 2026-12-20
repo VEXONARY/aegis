@@ -15,7 +15,7 @@ GENERIC = "Si hay una cuenta con ese correo, te enviamos un código para cambiar
 
 @pytest.fixture()
 def client(db, sent_emails):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     with TestClient(app) as c:
         yield c
@@ -132,7 +132,7 @@ def test_espera_entre_envios_y_limite_diario(client, db, user, sent_emails):
 
 
 def test_fallo_de_brevo_no_revela_nada(client, user, monkeypatch):
-    from infrastructure.email import brevo as email_brevo
+    from shared.infrastructure import brevo as email_brevo
 
     def broken(*args, **kwargs):
         raise email_brevo.EmailDeliveryError("caído")
@@ -348,7 +348,7 @@ def _age_block(db, minutes):
 
 def test_cuarta_peticion_queda_bloqueada(client, db, user, sent_emails):
     from domain.identity import codes
-    from domain.shared.errors import RateLimited
+    from shared.domain.errors import RateLimited
 
     for _ in range(codes.MAX_REQUESTS_BEFORE_BLOCK):
         _clear_cooldown(db)
@@ -362,7 +362,7 @@ def test_cuarta_peticion_queda_bloqueada(client, db, user, sent_emails):
 
 def test_el_bloqueo_dura_15_minutos(client, db, user, sent_emails):
     from application.identity import request_password_reset as password_reset
-    from domain.shared.errors import RateLimited
+    from shared.domain.errors import RateLimited
 
     for _ in range(3):
         _clear_cooldown(db)
@@ -386,7 +386,7 @@ def test_peticiones_separadas_no_bloquean(client, db, user, sent_emails):
 
 
 def test_el_bloqueo_no_revela_si_la_cuenta_existe(client, db, user):
-    from domain.shared.errors import RateLimited
+    from shared.domain.errors import RateLimited
 
     for email in ("ana@ejemplo.com", "nadie@ejemplo.com"):
         for _ in range(3):
@@ -404,7 +404,7 @@ def test_el_bloqueo_guarda_el_correo_como_hash(client, db, user):
 
 
 def test_bloqueo_por_endpoint_responde_429(client, db, user, monkeypatch):
-    from presentation.http.rate_limit import limiter
+    from shared.presentation.rate_limit import limiter
 
     monkeypatch.setattr(limiter, "enabled", False)
     for _ in range(3):

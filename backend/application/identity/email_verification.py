@@ -13,8 +13,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from application.ports.clock import Clock
-from application.ports.email import EmailSender, EmailTemplates
-from application.ports.identity import CodeHasher, EmailCodeStore, UserRepository
+from shared.application.ports import EmailSender
+from application.ports.identity import CodeHasher, EmailCodeStore, EmailTemplates, UserRepository
 from domain.identity.codes import CODE_DIGITS, PENDING_ACCOUNT_TTL_HOURS, is_well_formed
 from domain.identity.entities import AppUser
 
