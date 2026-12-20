@@ -53,13 +53,12 @@ export default function ProfileScreen() {
             </Pressable>
             <Text style={styles.title}>Perfil</Text>
 
-            <FormSection title="Nombre de usuario" subtitle="Este nombre aparece en tu cuenta.">
+            <FormSection title="Nombre de usuario">
               <Field
                 label="Nombre de usuario"
                 value={username}
                 onChangeText={setUsername}
                 placeholder="Tu nombre de usuario"
-                hint="3–32 caracteres; letras, números, punto, guion o guion bajo."
                 autoComplete="username"
                 textContentType="username"
                 maxLength={32}

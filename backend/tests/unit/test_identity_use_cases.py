@@ -26,6 +26,7 @@ from modules.identity.application.use_cases.totp_disable import TotpDisable
 from modules.identity.application.use_cases.totp_setup import TotpSetup
 from modules.identity.application.use_cases.verify_email import VerifyEmail
 from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
+from modules.identity.application.use_cases.update_username import UpdateUsername
 from shared.application.ports import EMAIL_UNAVAILABLE
 from modules.identity.domain.codes import ResetRequestCounter, count_reset_request
 from modules.identity.domain.entities import AppUser, Session
@@ -81,6 +82,9 @@ class FakeUsers:
 
     def username_taken(self, username):
         return any(u.username.lower() == username.strip().lower() for u in self.by_id.values())
+
+    def update_username(self, user_id, username):
+        self.by_id[user_id] = dataclasses.replace(self.by_id[user_id], username=username)
 
     def add(self, username, password_hash, rol, email, phone, email_verified):
         user_id = max(self.by_id, default=0) + 1
@@ -631,6 +635,29 @@ def test_registro_usuario_ocupado_gana_al_correo_ocupado():
         register.execute("ana", "ana@ejemplo.com", "Clave-Correcta-1", None)
 
     assert exc.value.message == "Ese nombre de usuario no está disponible. Prueba con otro."
+
+
+def test_cambiar_nombre_rechaza_un_nombre_que_ya_existe_sin_distinguir_mayusculas():
+    users = FakeUsers(_user(), _user(id=2, username="bea", email="bea@ejemplo.com"))
+    audit = FakeAuditRepository()
+    update = UpdateUsername(users, LogAction(audit))
+
+    with pytest.raises(Conflict) as exc:
+        update.execute(1, "BEA")
+
+    assert exc.value.message == "Ese nombre de usuario ya está en uso. Prueba con otro."
+    assert users.by_id[1].username == "ana"
+    assert audit.entries == []
+
+
+def test_cambiar_nombre_guarda_un_nombre_disponible_y_audita():
+    users = FakeUsers(_user())
+    audit = FakeAuditRepository()
+    update = UpdateUsername(users, LogAction(audit))
+
+    assert update.execute(1, "ana-nueva") == "ana-nueva"
+    assert users.by_id[1].username == "ana-nueva"
+    assert audit.entries == [("profile_username_update", "ok", 1, None)]
 
 
 @pytest.mark.parametrize("password", [
