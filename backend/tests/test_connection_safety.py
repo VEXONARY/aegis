@@ -216,7 +216,7 @@ def _fields(host="localhost"):
 
 
 def test_api_prueba_de_conexion_a_localhost_se_bloquea(db, monkeypatch):
-    from api.app import create_app
+    from presentation.http.app import create_app
 
     monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
     monkeypatch.setattr(postgres.shutil, "which", lambda name: "/usr/bin/psql")
@@ -229,7 +229,7 @@ def test_api_prueba_de_conexion_a_localhost_se_bloquea(db, monkeypatch):
 
 
 def test_api_nombre_de_base_inyectado_responde_400(db):
-    from api.app import create_app
+    from presentation.http.app import create_app
 
     body = _fields("db.ejemplo.com")
     body["connection_fields"]["maintenance_db"] = "dbname=postgres host=10.0.0.5"
@@ -239,7 +239,7 @@ def test_api_nombre_de_base_inyectado_responde_400(db):
 
 
 def test_api_prueba_de_conexion_tiene_limite_por_usuario(db, monkeypatch):
-    from api.app import create_app
+    from presentation.http.app import create_app
     from services import connection_limits
 
     monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))

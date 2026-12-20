@@ -15,7 +15,7 @@ GENERIC = "Si hay una cuenta con ese correo, te enviamos un código para cambiar
 
 @pytest.fixture()
 def client(db, sent_emails):
-    from api.app import app
+    from presentation.http.app import app
 
     with TestClient(app) as c:
         yield c
@@ -400,7 +400,7 @@ def test_el_bloqueo_guarda_el_correo_como_hash(client, db, user):
 
 
 def test_bloqueo_por_endpoint_responde_429(client, db, user, monkeypatch):
-    from api.rate_limit import limiter
+    from presentation.http.rate_limit import limiter
 
     monkeypatch.setattr(limiter, "enabled", False)
     for _ in range(3):

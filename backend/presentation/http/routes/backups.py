@@ -9,7 +9,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
-from api.deps import get_current_user, require_admin
+from presentation.http.dependencies import get_current_user, require_admin
 from infrastructure.security import crypto
 from infrastructure.persistence.postgres import database as db
 from infrastructure.config import settings

@@ -41,8 +41,8 @@ def pytest_collection_modifyitems(items):
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limit():
-    from api.rate_limit import limiter
-    from api.throttle import throttle
+    from presentation.http.rate_limit import limiter
+    from presentation.http.throttle import throttle
 
     yield
     try:

@@ -9,7 +9,7 @@ from services.app_users import create_app_user
 
 
 def test_descarga_devuelve_la_copia_con_un_nombre_legible(db, tmp_path):
-    from api.app import app
+    from presentation.http.app import app
     from infrastructure.security import crypto
     from infrastructure.config import settings
     from services import backup_history, projects

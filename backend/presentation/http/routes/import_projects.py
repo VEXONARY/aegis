@@ -6,7 +6,7 @@ import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from api.deps import require_admin
+from presentation.http.dependencies import require_admin
 from services import accounts as accounts_srv
 from services import audit as audit_srv
 from services import projects as projects_srv

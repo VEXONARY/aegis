@@ -13,7 +13,7 @@ def _headers(client: TestClient, username: str, password: str) -> dict[str, str]
 
 
 def test_usuario_no_lee_ni_modifica_recursos_de_otra_cuenta(db, tmp_path):
-    from api.app import app
+    from presentation.http.app import app
     from infrastructure.config import settings
     from services import accounts, audit, backup_history, projects
 

@@ -13,7 +13,7 @@ GENERIC_REGISTER = "Te enviamos un código a tu correo. Escríbelo para activar 
 
 @pytest.fixture()
 def client(db, sent_emails):
-    from api.app import app
+    from presentation.http.app import app
 
     with TestClient(app) as c:
         yield c
@@ -258,7 +258,7 @@ def test_reenvio_tiene_limite_diario(client, db, sent_emails):
     _register(client)
     for _ in range(email_verification.MAX_SENDS_PER_WINDOW + 2):
         db.execute("UPDATE email_verifications SET last_sent_at = now() - interval '2 minutes'")
-        from api.rate_limit import limiter
+        from presentation.http.rate_limit import limiter
         limiter._storage.reset()
         client.post("/api/auth/resend-code", json={"email": "ana@ejemplo.com"})
     assert len(sent_emails) == email_verification.MAX_SENDS_PER_WINDOW

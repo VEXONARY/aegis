@@ -11,9 +11,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from slowapi.errors import RateLimitExceeded
 
-from api.rate_limit import _client_address, limiter, should_log_rate_limit
-from api.throttle import throttle
-from api.routes import accounts, audit, auth, backups, import_projects, projects
+from presentation.http.rate_limit import _client_address, limiter, should_log_rate_limit
+from presentation.http.throttle import throttle
+from presentation.http.routes import accounts, audit, auth, backups, import_projects, projects
 from infrastructure.config import settings
 from presentation.http.errors import register_error_handlers
 DOCS_URL = "/api/docs"

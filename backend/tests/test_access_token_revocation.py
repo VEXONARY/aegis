@@ -86,7 +86,7 @@ def test_jwt_lleva_audiencia_y_se_valida(db):
 
 def test_token_revocado_queda_invalido_en_deps(db):
     from fastapi.testclient import TestClient
-    from api.app import app
+    from presentation.http.app import app
     from infrastructure.security import jwt
     from services import access_blacklist, app_users
 
@@ -101,7 +101,7 @@ def test_token_revocado_queda_invalido_en_deps(db):
 
 def test_logout_revoca_access_token(db):
     from fastapi.testclient import TestClient
-    from api.app import app
+    from presentation.http.app import app
     from infrastructure.security import jwt
     from services import app_users
 

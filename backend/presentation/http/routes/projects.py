@@ -7,8 +7,8 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from api.deps import get_current_user, require_admin
-from api.parse import as_bool
+from presentation.http.dependencies import get_current_user, require_admin
+from presentation.http.parse import as_bool
 from backup import scheduler_jobs
 from services import audit as audit_srv
 from services import backup_history as history_srv

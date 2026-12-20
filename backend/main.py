@@ -11,7 +11,7 @@ import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from api.app import create_app
+from presentation.http.app import create_app
 from backup import cleanup as cleanup_mod
 from backup import offsite as offsite_mod
 from backup import scheduler_jobs

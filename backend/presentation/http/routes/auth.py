@@ -7,8 +7,8 @@ import logging
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 
-from api.deps import get_current_user
-from api.rate_limit import client_address, limiter
+from presentation.http.dependencies import get_current_user
+from presentation.http.rate_limit import client_address, limiter
 from infrastructure.config import settings
 from infrastructure.security import jwt
 from infrastructure.security.jwt import create_token

@@ -1,5 +1,5 @@
 """Reglas de dependencia entre capas (solo las capas nuevas; los paquetes
-viejos `api/`, `core/`, `services/` y `backup/` no se vigilan todavía)."""
+viejos `services/` y `backup/` no se vigilan todavía)."""
 
 from __future__ import annotations
 

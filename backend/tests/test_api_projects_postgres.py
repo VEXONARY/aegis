@@ -15,7 +15,7 @@ def _login(c):
 
 
 def test_crear_y_filtrar_proyecto_postgres_por_api(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
     from services import providers
 
     monkeypatch.setattr(
@@ -52,7 +52,7 @@ def test_crear_y_filtrar_proyecto_postgres_por_api(db, monkeypatch):
 
 
 def test_crear_y_probar_proyecto_postgres_por_campos_estructurados(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
     from services import providers, projects
 
     monkeypatch.setattr(
@@ -120,7 +120,7 @@ def test_crear_y_probar_proyecto_postgres_por_campos_estructurados(db, monkeypat
 
 
 def test_test_connection_endpoint(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
     from services import providers
 
     monkeypatch.setattr(
@@ -156,7 +156,7 @@ def test_test_connection_endpoint(db, monkeypatch):
 
 
 def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
     from services import providers, projects
 
     monkeypatch.setattr(
@@ -221,7 +221,7 @@ def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypat
 
 
 def test_test_connection_con_campos_sin_password_usa_guardado(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
     from services import providers
 
     seen = {}

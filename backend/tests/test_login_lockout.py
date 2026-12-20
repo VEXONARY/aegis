@@ -52,7 +52,7 @@ def test_login_bloqueado_responde_igual_que_credencial_mala(db, monkeypatch):
     genérico que una contraseña errónea)."""
     from fastapi.testclient import TestClient
 
-    from api.app import app
+    from presentation.http.app import app
     from services.app_users import create_app_user
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")

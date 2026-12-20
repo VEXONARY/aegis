@@ -23,7 +23,7 @@ class _FakeRequest:
 
 
 def test_client_address_ignora_x_forwarded_for():
-    from api.rate_limit import client_address
+    from presentation.http.rate_limit import client_address
 
     request = _FakeRequest({"X-Forwarded-For": "1.2.3.4, 5.6.7.8"}, host="203.0.113.9")
     assert client_address(request) == "203.0.113.9"
@@ -67,7 +67,7 @@ def _login(client, xff):
 
 def test_cambiar_x_forwarded_for_no_salta_el_limite_de_login(db):
     """Un cliente que no es el proxy no puede inventarse una IP por petición."""
-    from api.app import create_app
+    from presentation.http.app import create_app
 
     with TestClient(create_app()) as client:
         codes = [_login(client, f"198.51.100.{i}").status_code for i in range(6)]
@@ -78,7 +78,7 @@ def test_cambiar_x_forwarded_for_no_salta_el_limite_de_login(db):
 def test_un_proxy_de_confianza_si_indica_la_ip_real(db, monkeypatch):
     """Detrás de un proxy de confianza, cada cliente real tiene su propio límite."""
     import infrastructure.config as cfg
-    from api.app import create_app
+    from presentation.http.app import create_app
 
     monkeypatch.setenv("FORWARDED_ALLOW_IPS", "testclient")
     cfg._settings = None

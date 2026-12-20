@@ -6,7 +6,7 @@ import pyotp
 import pytest
 from fastapi.testclient import TestClient
 
-from api.app import create_app
+from presentation.http.app import create_app
 from infrastructure.persistence.postgres import database as db
 from services import app_users as app_users_srv
 
