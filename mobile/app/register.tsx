@@ -115,7 +115,6 @@ export default function RegisterScreen() {
         onSubmitEditing={() => emailRef.current?.focus()}
         onBlur={() => void checkUsername()}
         error={usernameTaken ? USERNAME_TAKEN : undefined}
-        hint="3–32 caracteres: letras, números, punto o guion."
         maxLength={32}
       />
       <Field
