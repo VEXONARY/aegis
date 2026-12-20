@@ -15,6 +15,7 @@ from api.rate_limit import _client_address, limiter, should_log_rate_limit
 from api.throttle import throttle
 from api.routes import accounts, audit, auth, backups, import_projects, projects
 from core.config import settings
+from presentation.http.errors import register_error_handlers
 DOCS_URL = "/api/docs"
 REDOC_URL = "/api/redoc"
 OPENAPI_URL = "/api/openapi.json"
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
         )
 
     app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)
+    register_error_handlers(app)
 
     @app.exception_handler(_json.JSONDecodeError)
     async def _invalid_json_handler(request, exc: _json.JSONDecodeError):
