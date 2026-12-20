@@ -5,8 +5,9 @@ imports:     SharedModule (email_sender), AuditModule (log_action)
 providers:   repositorios PostgreSQL de usuarios, sesiones, códigos y
              recuperaciones; hasher de contraseñas, TOTP, plantillas de
              correo y EmailVerificationCodes (colaborador interno)
-exports:     los casos de uso de /api/auth; tokens, users y access_blacklist
-             (los usa get_current_user); encrypt_legacy_totp (arranque);
+exports:     los casos de uso de /api/auth; resolve_session (lo usa
+             get_current_user); tokens (el controller emite el access token);
+             users (pruebas); encrypt_legacy_totp (arranque);
              purge_identity y purge_sessions (purga de retención de backups);
              authenticate, verify_totp y login_lockout (también los usan las
              pruebas: el bloqueo de login vive en memoria en esta instancia)
@@ -47,6 +48,7 @@ from modules.identity.application.use_cases.register import NoticeCooldown, Regi
 from modules.identity.application.use_cases.request_password_reset import RequestPasswordReset
 from modules.identity.application.use_cases.resend_code import ResendCode
 from modules.identity.application.use_cases.reset_password import ResetPassword
+from modules.identity.application.use_cases.resolve_session import ResolveSession
 from modules.identity.application.use_cases.totp_confirm import TotpConfirm
 from modules.identity.application.use_cases.totp_disable import TotpDisable
 from modules.identity.application.use_cases.totp_setup import TotpSetup
@@ -88,7 +90,7 @@ class IdentityModule:
         password_hasher: PasswordHasher = Pbkdf2PasswordHasher()
         self.tokens: TokenService = JwtTokenService()
         refresh_sessions: RefreshSessionStore = PostgresRefreshSessionRepository()
-        self.access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
+        access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
         self.login_lockout: LoginLockout = InMemoryLoginLockout(clock)
         owner_notices = NoticeCooldown(clock)
         totp: TotpService = PyotpTotpService()
@@ -107,7 +109,8 @@ class IdentityModule:
         self.login = Login(self.users, self.authenticate, self.login_lockout, self.verify_totp,
                            refresh_sessions, log_action)
         self.refresh_session = RefreshSession(refresh_sessions, self.users)
-        self.logout = Logout(refresh_sessions, self.tokens, self.access_blacklist)
+        self.logout = Logout(refresh_sessions, self.tokens, access_blacklist)
+        self.resolve_session = ResolveSession(self.tokens, access_blacklist, self.users)
         self.get_me = GetMe(self.users)
         self.totp_setup = TotpSetup(self.users, totp_cipher, totp, log_action)
         self.totp_confirm = TotpConfirm(self.users, totp_cipher, totp, refresh_sessions,

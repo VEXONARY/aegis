@@ -2,7 +2,7 @@
 
 El access token es corto (JWT_TTL_MINUTES, 60 por defecto) y sin estado.
 La aplicación usa la lista persistente
-(`persistence.postgres.token_revocations_repository`); esta variante en
+(`token_revocations_repository.PostgresTokenRevocationRepository`); esta variante en
 memoria tiene la misma interfaz, con tamaño máximo y poda por expiración.
 """
 

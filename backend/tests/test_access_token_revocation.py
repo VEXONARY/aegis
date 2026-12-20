@@ -87,8 +87,10 @@ def test_jwt_lleva_audiencia_y_se_valida(db):
 def test_token_revocado_queda_invalido_en_deps(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
-    from app_module import get_app_module
     from modules.identity.infrastructure import jwt
+    from modules.identity.infrastructure.token_revocations_repository import (
+        PostgresTokenRevocationRepository,
+    )
     import helpers
 
     helpers.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
@@ -96,7 +98,7 @@ def test_token_revocado_queda_invalido_en_deps(db):
         tok = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()["access_token"]
         claims = jwt.decode_token(tok)
         assert c.get("/api/backups", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
-        get_app_module().identity.access_blacklist.revoke(claims["jti"], int(claims["exp"]))
+        PostgresTokenRevocationRepository().revoke(claims["jti"], int(claims["exp"]))
         assert c.get("/api/backups", headers={"Authorization": f"Bearer {tok}"}).status_code == 401
 
 

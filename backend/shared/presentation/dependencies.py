@@ -1,8 +1,9 @@
 """Dependencias de la API (autenticación JWT por Bearer).
 
-Revalida el token CONTRA LA BASE en cada request: si el usuario fue
-desactivado, eliminado o bloqueado, o su rol cambió, la sesión vigente
-pierde acceso de inmediato (no hay que esperar a que expire el JWT).
+`get_current_user` solo lee la cabecera `Authorization`; la validación del
+token (firma, revocación y usuario activo, siempre contra la base) es el
+caso de uso `identity.resolve_session`. Aquí se traduce su `Unauthorized`
+a 401 con `WWW-Authenticate: Bearer`.
 """
 
 from __future__ import annotations
@@ -10,6 +11,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from fastapi import Depends, Header, HTTPException, status
+
+from shared.domain.errors import Unauthorized
 
 if TYPE_CHECKING:
     from app_module import AppModule
@@ -52,41 +55,14 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
             detail="Token Bearer inválido o ausente.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    identity = app_module().identity
-    claims = identity.tokens.decode(token.strip())
-    if claims is None:
+    try:
+        return app_module().identity.resolve_session.execute(token.strip())
+    except Unauthorized as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Tu sesión no es válida. Vuelve a iniciar sesión.",
+            detail=exc.message,
             headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    # Token revocado en logout: se invalida de inmediato (no se espera a expirar).
-    # Se comprueba antes de consultar al usuario.
-    if identity.access_blacklist.is_revoked(claims.get("jti")):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sesión cerrada. Vuelve a iniciar sesión.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
-    user = identity.users.get_by_id(int(claims["sub"]))
-    if user is None or not user.activo:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Sesión no válida: el usuario fue eliminado o desactivado.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    # Nota: el bloqueo por intentos fallidos es por (usuario, IP) y solo aplica
-    # al login. No se comprueba aquí para que un tercero no pueda tumbar una
-    # sesión ya autenticada provocando fallos de login (DoS).
-
-    # Rol y nombre SIEMPRE vienen de la BD (los cambios aplican al instante).
-    return {
-        "id": user.id,
-        "username": user.username,
-        "rol": user.rol,
-    }
+        ) from None
 
 
 def require_admin(authorization: str | None = Header(default=None)) -> dict:

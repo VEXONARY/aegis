@@ -19,6 +19,7 @@ from modules.identity.application.use_cases.register import NoticeCooldown, Regi
 from modules.identity.application.use_cases.request_password_reset import RequestPasswordReset
 from modules.identity.application.use_cases.resend_code import ResendCode
 from modules.identity.application.use_cases.reset_password import ResetPassword
+from modules.identity.application.use_cases.resolve_session import ResolveSession
 from modules.identity.application.use_cases.totp_confirm import TotpConfirm
 from modules.identity.application.use_cases.totp_disable import TotpDisable
 from modules.identity.application.use_cases.totp_setup import TotpSetup
@@ -430,6 +431,43 @@ def test_logout_solo_bloquea_el_jti_si_el_access_token_decodifica():
 
     case.execute("access-valido", None)
     assert blacklist.revoked == [("J1", 99)]
+
+
+# --- Resolución de la sesión (Bearer) ---
+
+def test_resolve_session_devuelve_el_usuario_con_datos_de_la_base():
+    users = FakeUsers(_user(username="ana-nueva", rol="viewer"))
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), FakeBlacklist(), users)
+
+    assert case.execute("access-valido") == {"id": 1, "username": "ana-nueva", "rol": "viewer"}
+
+
+def test_resolve_session_rechaza_token_que_no_decodifica():
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), FakeBlacklist(), FakeUsers(_user()))
+
+    with pytest.raises(Unauthorized) as exc:
+        case.execute("access-roto")
+    assert exc.value.message == "Tu sesión no es válida. Vuelve a iniciar sesión."
+
+
+def test_resolve_session_rechaza_token_revocado_antes_de_mirar_al_usuario():
+    blacklist = FakeBlacklist()
+    blacklist.revoke("J1", 99)
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), blacklist, FakeUsers())
+
+    with pytest.raises(Unauthorized) as exc:
+        case.execute("access-valido")
+    assert exc.value.message == "Sesión cerrada. Vuelve a iniciar sesión."
+
+
+@pytest.mark.parametrize("users", [FakeUsers(_user(activo=False)), FakeUsers()],
+                         ids=["inactivo", "borrado"])
+def test_resolve_session_rechaza_usuario_inactivo_o_borrado(users):
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), FakeBlacklist(), users)
+
+    with pytest.raises(Unauthorized) as exc:
+        case.execute("access-valido")
+    assert exc.value.message == "Sesión no válida: el usuario fue eliminado o desactivado."
 
 
 # --- Registro y verificación de correo ---
