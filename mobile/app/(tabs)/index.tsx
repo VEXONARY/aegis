@@ -99,15 +99,6 @@ export default function HomeScreen() {
               <Text style={styles.greeting}>{greeting()}</Text>
               <Text style={styles.name} numberOfLines={1}>{user?.username ?? ''}</Text>
             </View>
-            <Pressable
-              onPress={() => void load(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Actualizar"
-              style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
-              hitSlop={4}
-            >
-              <Ionicons name="refresh" size={20} color={theme.colors.secondary} />
-            </Pressable>
           </View>
 
           {!showArchived && !loading && !error && <StatusPanel projects={projects} canAdd={isAdmin} />}
@@ -180,8 +171,6 @@ const styles = StyleSheet.create({
   greetingBlock: { flex: 1 },
   greeting: { color: theme.colors.textSecondary, fontSize: 13 },
   name: { color: theme.colors.text, fontSize: 19, fontWeight: '700', marginTop: 1 },
-  iconButton: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
-  pressed: { opacity: 0.75 },
   panel: {
     overflow: 'hidden',
     padding: 22,
