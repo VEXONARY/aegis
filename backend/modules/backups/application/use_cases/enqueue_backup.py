@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from modules.audit.application.use_cases.log_action import LogAction
-from modules.backups.application.messages import PROJECT_NOT_FOUND
 from modules.backups.application.ports import BackupJobRepository
 from modules.backups.domain.entities import BackupJob
+from modules.projects.application.messages import PROJECT_NOT_FOUND
 from modules.projects.application.use_cases.get_project import GetProject
 from shared.domain.errors import InvalidInput, NotFound
 
@@ -21,10 +21,7 @@ class EnqueueBackup:
     def execute(self, user: dict, project_id: int, idempotency_key: str | None) -> BackupJob:
         """Lanza `Conflict` si la clave ya se usó para otro proyecto."""
         # El proyecto se comprueba antes que la clave (orden de respuestas de siempre).
-        try:
-            project = self._get_project.execute(user, project_id)
-        except NotFound:
-            raise NotFound(PROJECT_NOT_FOUND) from None
+        project = self._get_project.execute(user, project_id)
         if not project.activo:
             raise NotFound(PROJECT_NOT_FOUND)
         key = (idempotency_key or "").strip()
