@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from domain.identity.entities import AppUser
+from domain.shared.errors import Conflict
 from infrastructure.persistence.postgres import database as db
 
 _TOTP_COLUMNS = frozenset({"totp_secret", "totp_pending_secret"})
@@ -43,11 +44,14 @@ class PostgresUserRepository:
         return [_to_user(r) for r in db.fetch_all("SELECT * FROM app_users ORDER BY username")]
 
     def add(self, username, password_hash, rol, email, phone, email_verified) -> int:
-        return db.execute(
-            "INSERT INTO app_users (username, password_hash, rol, email, phone, email_verified) "
-            "VALUES (?, ?, ?, ?, ?, ?)",
-            (username, password_hash, rol, email, phone, int(email_verified)),
-        )
+        try:
+            return db.execute(
+                "INSERT INTO app_users (username, password_hash, rol, email, phone, email_verified) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (username, password_hash, rol, email, phone, int(email_verified)),
+            )
+        except db.INTEGRITY_ERRORS:
+            raise Conflict("Ese nombre de usuario o correo ya existe.") from None
 
     def update(self, user_id, username, rol, activo, password_hash) -> None:
         if password_hash is not None:
@@ -65,6 +69,9 @@ class PostgresUserRepository:
 
     def delete(self, user_id) -> None:
         db.execute("DELETE FROM app_users WHERE id = ?", (user_id,))
+
+    def delete_unverified(self, user_id) -> None:
+        db.execute("DELETE FROM app_users WHERE id = ? AND email_verified = 0", (user_id,))
 
     def count(self) -> int:
         row = db.fetch_one("SELECT COUNT(*) AS c FROM app_users")

@@ -11,20 +11,16 @@ import base64
 import binascii
 import ipaddress
 import os
-import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from psycopg.conninfo import make_conninfo
 
+from domain.identity.rules import EMAIL_PATTERN
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
-
-
-# Correo razonable: algo@dominio.tld, sin espacios. La comprobación real la
-# hace el código de verificación que llega al buzón.
-EMAIL_PATTERN = re.compile(r"[^@\s]{1,64}@[^@\s]+\.[A-Za-z]{2,}")
 
 
 class Settings:

@@ -130,7 +130,7 @@ def test_espera_entre_envios_y_limite_diario(client, db, user, sent_emails):
 
 
 def test_fallo_de_brevo_no_revela_nada(client, user, monkeypatch):
-    from services import email_brevo
+    from infrastructure.email import brevo as email_brevo
 
     def broken(*args, **kwargs):
         raise email_brevo.EmailDeliveryError("caído")

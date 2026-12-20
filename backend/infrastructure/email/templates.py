@@ -104,3 +104,19 @@ def password_changed(username: str) -> tuple[str, str, str]:
         "«¿Olvidaste tu contraseña?» en la app para elegir otra cuanto antes.</p>",
     )
     return subject, html, text
+
+
+class AegisEmailTemplates:
+    """Adaptador del puerto `EmailTemplates`."""
+
+    def verification_code(self, username, code, minutes) -> tuple[str, str, str]:
+        return verification_code(username, code, minutes)
+
+    def account_exists(self) -> tuple[str, str, str]:
+        return account_exists()
+
+    def password_reset_code(self, username, code, minutes) -> tuple[str, str, str]:
+        return password_reset_code(username, code, minutes)
+
+    def password_changed(self, username) -> tuple[str, str, str]:
+        return password_changed(username)

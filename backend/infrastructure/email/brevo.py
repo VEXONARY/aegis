@@ -10,6 +10,8 @@ import logging
 
 import httpx
 
+from application.ports.email import EMAIL_UNAVAILABLE
+from domain.shared.errors import Unavailable
 from infrastructure.config import settings
 
 logger = logging.getLogger(__name__)
@@ -60,3 +62,17 @@ def deliver(to_email: str, to_name: str, subject: str, html: str, text: str) -> 
             pass
         logger.warning("Brevo rechazó el correo: HTTP %s %s", response.status_code, code)
         raise EmailDeliveryError(f"Brevo rechazó el envío (HTTP {response.status_code}).")
+
+
+class BrevoEmailSender:
+    """Adaptador del puerto `EmailSender`."""
+
+    def is_configured(self) -> bool:
+        return is_configured()
+
+    def send(self, to_email, to_name, subject, html, text) -> None:
+        # `deliver` se busca en el módulo en cada llamada: las pruebas lo sustituyen.
+        try:
+            deliver(to_email, to_name, subject, html, text)
+        except EmailDeliveryError:
+            raise Unavailable(EMAIL_UNAVAILABLE) from None

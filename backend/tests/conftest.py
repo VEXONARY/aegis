@@ -106,7 +106,7 @@ def db(monkeypatch):
 @pytest.fixture()
 def sent_emails(monkeypatch):
     """Simula Brevo: guarda cada correo en una lista en lugar de enviarlo."""
-    from services import email_brevo
+    from infrastructure.email import brevo
 
     outbox: list[dict] = []
 
@@ -114,7 +114,7 @@ def sent_emails(monkeypatch):
         outbox.append({"to": to_email, "name": to_name, "subject": subject,
                        "html": html, "text": text})
 
-    monkeypatch.setattr(email_brevo, "deliver", fake_deliver)
+    monkeypatch.setattr(brevo, "deliver", fake_deliver)
     return outbox
 
 

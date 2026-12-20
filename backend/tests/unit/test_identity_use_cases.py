@@ -9,14 +9,21 @@ import pytest
 
 from application.audit.log_action import LogAction
 from application.identity.authenticate import Authenticate
+from application.identity.email_verification import EmailVerification
 from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
 from application.identity.login import Login
+from application.identity.logout import Logout
+from application.identity.refresh_session import RefreshSession
+from application.identity.register import NoticeCooldown, Register
+from application.identity.resend_code import ResendCode
 from application.identity.totp_confirm import TotpConfirm
 from application.identity.totp_disable import TotpDisable
 from application.identity.totp_setup import TotpSetup
+from application.identity.verify_email import VerifyEmail
 from application.identity.verify_totp import VerifyTotpCode
-from domain.identity.entities import AppUser
-from domain.shared.errors import Forbidden, InvalidInput, Unauthorized
+from application.ports.email import EMAIL_UNAVAILABLE
+from domain.identity.entities import AppUser, Session
+from domain.shared.errors import Conflict, Forbidden, InvalidInput, Unauthorized, Unavailable
 
 
 class FakeAuditRepository:
@@ -58,6 +65,20 @@ class FakeUsers:
 
     def update_totp_secrets(self, user_id, updates):
         self.by_id[user_id] = dataclasses.replace(self.by_id[user_id], **updates)
+
+    def username_taken(self, username):
+        return any(u.username.lower() == username.strip().lower() for u in self.by_id.values())
+
+    def add(self, username, password_hash, rol, email, phone, email_verified):
+        user_id = max(self.by_id, default=0) + 1
+        self.by_id[user_id] = _user(
+            id=user_id, username=username, rol=rol, email=email, phone=phone,
+            email_verified=email_verified, password_hash=password_hash)
+        return user_id
+
+    def delete_unverified(self, user_id):
+        if user_id in self.by_id and not self.by_id[user_id].email_verified:
+            del self.by_id[user_id]
 
 
 class FakeHasher:
@@ -326,3 +347,290 @@ def test_encrypt_legacy_totp_cifra_solo_lo_que_esta_en_claro():
     assert users.by_id[1].totp_secret == "sealed:PLANO"
     assert users.by_id[1].totp_pending_secret == "sealed:YA"
     assert EncryptLegacyTotp(users, FakeCipher()).execute() == 0
+
+
+# --- Sesiones: renovación y cierre ---
+
+class RotatingSessions(FakeSessions):
+    def __init__(self, session: Session):
+        super().__init__()
+        self.session = session
+        self.revoked: list[str] = []
+
+    def validate_and_rotate(self, token):
+        return ("refresh-nuevo", self.session) if token == "refresh-viejo" else None
+
+    def revoke(self, token):
+        self.revoked.append(token)
+
+
+class FakeTokens:
+    def __init__(self, claims):
+        self.claims = claims
+
+    def create_access(self, user):
+        return "access"
+
+    def decode(self, token):
+        return self.claims if token == "access-valido" else None
+
+
+class FakeBlacklist:
+    def __init__(self):
+        self.revoked: list[tuple] = []
+
+    def revoke(self, jti, exp):
+        self.revoked.append((jti, exp))
+
+    def is_revoked(self, jti):
+        return any(j == jti for j, _ in self.revoked)
+
+
+@pytest.mark.parametrize("users", [FakeUsers(_user(activo=False)), FakeUsers()],
+                         ids=["inactivo", "borrado"])
+def test_refresh_con_usuario_inactivo_o_borrado_revoca_el_token_nuevo(users):
+    sessions = RotatingSessions(Session(1, "ana", "admin"))
+
+    with pytest.raises(Unauthorized) as exc:
+        RefreshSession(sessions, users).execute("refresh-viejo")
+
+    assert exc.value.message == "Sesión expirada."
+    assert sessions.revoked == ["refresh-nuevo"]
+
+
+def test_refresh_con_usuario_activo_entrega_el_token_rotado():
+    sessions = RotatingSessions(Session(1, "ana", "admin"))
+
+    result = RefreshSession(sessions, FakeUsers(_user())).execute("refresh-viejo")
+
+    assert (result.user.id, result.refresh_token) == (1, "refresh-nuevo")
+    assert sessions.revoked == []
+
+
+def test_logout_solo_bloquea_el_jti_si_el_access_token_decodifica():
+    sessions = RotatingSessions(Session(1, "ana", "admin"))
+    blacklist = FakeBlacklist()
+    case = Logout(sessions, FakeTokens({"jti": "J1", "exp": 99}), blacklist)
+
+    case.execute("access-roto", "refresh-1")
+    case.execute(None, None)
+    assert blacklist.revoked == []
+    assert sessions.revoked == ["refresh-1"]
+
+    case.execute("access-valido", None)
+    assert blacklist.revoked == [("J1", 99)]
+
+
+# --- Registro y verificación de correo ---
+
+NOW = 1_800_000_000.0
+
+
+class FakeClock:
+    def __init__(self, now=NOW):
+        self.value = now
+
+    def now(self):
+        return self.value
+
+
+class FakeCodeHasher:
+    def digest(self, message):
+        return f"h({message})"
+
+
+class FakeEmailCodes:
+    """Un código por cuenta; `rotate` siempre deja enviar."""
+
+    def __init__(self, users: FakeUsers):
+        self.users = users
+        self.codes: dict[int, str] = {}
+        self.purged_before = None
+
+    def start(self, user_id, code_hash, expires_at):
+        self.codes[user_id] = code_hash
+
+    def rotate(self, user_id, code_hash, expires_at, now):
+        self.codes[user_id] = code_hash
+        return True
+
+    def confirm(self, user_id, code_hash, now):
+        if self.codes.get(user_id) != code_hash:
+            return False
+        del self.codes[user_id]
+        self.users.by_id[user_id] = dataclasses.replace(self.users.by_id[user_id],
+                                                        email_verified=True)
+        return True
+
+    def purge_stale_pending_accounts(self, cutoff):
+        self.purged_before = cutoff
+        return 0
+
+
+class FakeSender:
+    def __init__(self, configured=True, fails=False):
+        self.configured = configured
+        self.fails = fails
+        self.outbox: list[tuple] = []
+
+    def is_configured(self):
+        return self.configured
+
+    def send(self, to_email, to_name, subject, html, text):
+        if self.fails:
+            raise Unavailable(EMAIL_UNAVAILABLE)
+        self.outbox.append((to_email, to_name, subject, text))
+
+
+class FakeTemplates:
+    def verification_code(self, username, code, minutes):
+        return "verificación", f"<p>{code}</p>", f"{username}:{code}:{minutes}"
+
+    def account_exists(self):
+        return "ya existe", "<p>ya existe</p>", "ya existe"
+
+    def password_reset_code(self, username, code, minutes):
+        return "reset", f"<p>{code}</p>", f"{username}:{code}:{minutes}"
+
+    def password_changed(self, username):
+        return "cambiada", "<p>cambiada</p>", f"{username}:cambiada"
+
+
+def _registration(users, sender=None, clock=None):
+    sender = sender or FakeSender()
+    clock = clock or FakeClock()
+    audit = FakeAuditRepository()
+    codes = FakeEmailCodes(users)
+    verification = EmailVerification(codes, users, FakeCodeHasher(), sender, FakeTemplates(),
+                                     clock, 10)
+    register = Register(users, FakeHasher(), verification, sender, FakeTemplates(),
+                        NoticeCooldown(clock), LogAction(audit))
+    return register, verification, codes, sender, audit
+
+
+def test_registro_usuario_ocupado_da_conflict():
+    users = FakeUsers(_user())
+    register, _, codes, sender, audit = _registration(users)
+
+    with pytest.raises(Conflict) as exc:
+        register.execute("ANA", "otra@ejemplo.com", "Clave-Correcta-1", None)
+
+    assert exc.value.message == "Ese nombre de usuario no está disponible. Prueba con otro."
+    assert audit.entries == []
+    assert sender.outbox == []
+    assert len(users.by_id) == 1
+
+
+def test_registro_crea_cuenta_pendiente_y_guarda_el_codigo_con_hash():
+    users = FakeUsers()
+    register, _, codes, sender, audit = _registration(users)
+
+    outcome = register.execute(" bea ", " Bea@Ejemplo.com ", "Clave-Correcta-1", "+593 99 123 4567")
+
+    user = users.by_id[1]
+    assert outcome == "created"
+    assert (user.username, user.email, user.phone, user.rol, user.email_verified) == (
+        "bea", "bea@ejemplo.com", "+593991234567", "admin", False)
+    assert user.password_hash == "hash:Clave-Correcta-1"
+    [(to, name, subject, text)] = sender.outbox
+    code = text.split(":")[1]
+    assert (to, name, text) == ("bea@ejemplo.com", "bea", f"bea:{code}:10")
+    assert codes.codes == {1: f"h(email-verification:1:{code})"}
+    assert audit.entries == [("account_register", "ok", 1, None)]
+
+
+def test_registro_sin_poder_enviar_deshace_el_alta_y_audita():
+    users = FakeUsers()
+    register, _, codes, sender, audit = _registration(users, sender=FakeSender(fails=True))
+
+    with pytest.raises(Unavailable) as exc:
+        register.execute("bea", "bea@ejemplo.com", "Clave-Correcta-1", None)
+
+    assert exc.value.message == EMAIL_UNAVAILABLE
+    assert users.by_id == {}
+    assert audit.entries == [("account_register", "error", None, "no se pudo enviar el correo")]
+
+
+def test_registro_sin_brevo_configurado_no_crea_nada():
+    users = FakeUsers()
+    register, _, codes, sender, audit = _registration(users, sender=FakeSender(configured=False))
+
+    with pytest.raises(Unavailable):
+        register.execute("bea", "bea@ejemplo.com", "Clave-Correcta-1", None)
+
+    assert users.by_id == {}
+    assert codes.purged_before is None
+
+
+def test_registro_con_correo_verificado_avisa_al_dueno_una_vez_por_hora():
+    users = FakeUsers(_user())
+    clock = FakeClock()
+    register, _, codes, sender, audit = _registration(users, clock=clock)
+
+    assert register.execute("otro", "ANA@ejemplo.com", "Clave-Correcta-1", None) == "email_exists"
+    assert register.execute("otro2", "ana@ejemplo.com", "Clave-Correcta-1", None) == "email_exists"
+    clock.value += 3600
+    register.execute("otro3", "ana@ejemplo.com", "Clave-Correcta-1", None)
+
+    assert [m[:3] for m in sender.outbox] == [("ana@ejemplo.com", "", "ya existe")] * 2
+    assert len(users.by_id) == 1
+    assert audit.entries == [("account_register", "email_exists", 1, None)] * 3
+
+
+def test_registro_datos_invalidos_da_invalid_input():
+    register, *_ = _registration(FakeUsers())
+
+    with pytest.raises(InvalidInput) as exc:
+        register.execute("bea", "bea@ejemplo.com", "Clave-Correcta-1", "12")
+
+    assert exc.value.message == "El celular debe tener entre 7 y 15 dígitos (puedes empezar con +)."
+
+
+def test_verificar_codigo_correcto_confirma_el_correo():
+    users = FakeUsers()
+    register, verification, codes, sender, audit = _registration(users)
+    register.execute("bea", "bea@ejemplo.com", "Clave-Correcta-1", None)
+    code = sender.outbox[0][3].split(":")[1]
+
+    assert VerifyEmail(verification, LogAction(audit)).execute("BEA@ejemplo.com", f" {code} ") == 1
+
+    assert users.by_id[1].email_verified is True
+    assert audit.entries[-1] == ("email_verify", "ok", 1, None)
+
+
+@pytest.mark.parametrize("code", ["12ab", "000000", ""])
+def test_verificar_codigo_incorrecto_audita_y_da_invalid_input(code):
+    users = FakeUsers(_user(email_verified=False))
+    _, verification, codes, sender, audit = _registration(users)
+    codes.codes[1] = "h(email-verification:1:123456)"
+
+    with pytest.raises(InvalidInput) as exc:
+        VerifyEmail(verification, LogAction(audit)).execute("ana@ejemplo.com", code)
+
+    assert exc.value.message == "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
+    assert audit.entries == [("email_verify", "error", None, "código incorrecto o vencido")]
+    assert users.by_id[1].email_verified is False
+
+
+def test_reenvio_audita_el_resultado_sin_revelar_la_cuenta():
+    users = FakeUsers(_user(), _user(id=2, username="bea", email="bea@ejemplo.com",
+                                     email_verified=False))
+    _, verification, codes, sender, audit = _registration(users)
+    case = ResendCode(verification, LogAction(audit))
+
+    assert case.execute("ana@ejemplo.com") == "not_pending"
+    assert case.execute("bea@ejemplo.com") == "sent"
+
+    assert [m[0] for m in sender.outbox] == ["bea@ejemplo.com"]
+    assert audit.entries == [("email_code_resend", "not_pending", None, None),
+                             ("email_code_resend", "sent", None, None)]
+
+
+def test_reenvio_sin_poder_enviar_audita_y_da_unavailable():
+    users = FakeUsers(_user(email_verified=False))
+    _, verification, codes, sender, audit = _registration(users, sender=FakeSender(fails=True))
+
+    with pytest.raises(Unavailable):
+        ResendCode(verification, LogAction(audit)).execute("ana@ejemplo.com")
+
+    assert audit.entries == [("email_code_resend", "error", None, "no se pudo enviar el correo")]

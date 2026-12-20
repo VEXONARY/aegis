@@ -26,8 +26,11 @@ from datetime import datetime, timedelta, timezone
 from infrastructure.persistence.postgres import database as db
 from infrastructure.security import passwords as security
 from infrastructure.config import settings
-from services import app_users, auth_emails, email_brevo, refresh_tokens
-from services.email_verification import CODE_DIGITS, new_code
+from application.identity.email_verification import new_code
+from domain.identity.codes import CODE_DIGITS
+from infrastructure.email import brevo as email_brevo
+from infrastructure.email import templates as auth_emails
+from services import app_users, refresh_tokens
 
 MAX_CODE_ATTEMPTS = 5
 RESEND_COOLDOWN_SECONDS = 60

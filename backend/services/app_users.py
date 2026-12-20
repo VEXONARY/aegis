@@ -31,11 +31,6 @@ def _dict(user) -> dict | None:
     return None if user is None else presenters.app_user(user)
 
 
-def username_taken(username: str) -> bool:
-    """True si el usuario ya existe (sin distinguir mayúsculas)."""
-    return get_container().users.username_taken(username)
-
-
 def create_app_user(
     username: str,
     password: str,

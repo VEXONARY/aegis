@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Protocol
 
 from domain.identity.entities import AppUser, Session
@@ -28,7 +29,9 @@ class UserRepository(Protocol):
         email: str | None,
         phone: str | None,
         email_verified: bool,
-    ) -> int: ...
+    ) -> int:
+        """Lanza Conflict si el usuario o el correo ya existen."""
+        ...
 
     def update(
         self,
@@ -42,6 +45,10 @@ class UserRepository(Protocol):
         ...
 
     def delete(self, user_id: int) -> None: ...
+
+    def delete_unverified(self, user_id: int) -> None:
+        """Deshace un alta cuyo correo aún no se confirmó."""
+        ...
 
     def count(self) -> int: ...
 
@@ -140,3 +147,30 @@ class Cipher(Protocol):
         ...
 
     def is_sealed(self, stored: str) -> bool: ...
+
+
+class CodeHasher(Protocol):
+    def digest(self, message: str) -> str:
+        """HMAC-SHA256 en hexadecimal con la clave del servidor."""
+        ...
+
+
+class EmailCodeStore(Protocol):
+    """Códigos de verificación de correo (`email_verifications`)."""
+
+    def start(self, user_id: int, code_hash: str, expires_at: datetime) -> None:
+        """Crea o reemplaza el código de la cuenta y reinicia los intentos."""
+        ...
+
+    def rotate(self, user_id: int, code_hash: str, expires_at: datetime, now: datetime) -> bool:
+        """Reemplaza el código si los límites de envío lo permiten (False si no)."""
+        ...
+
+    def confirm(self, user_id: int, code_hash: str, now: datetime) -> bool:
+        """Si el código vale, marca el correo como verificado y lo borra; si no,
+        gasta un intento."""
+        ...
+
+    def purge_stale_pending_accounts(self, cutoff: datetime) -> int:
+        """Borra las cuentas sin confirmar cuyo código se creó antes de `cutoff`."""
+        ...

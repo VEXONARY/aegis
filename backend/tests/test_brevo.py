@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from services import email_brevo
+from infrastructure.email import brevo as email_brevo
 
 
 @pytest.fixture()

@@ -141,7 +141,7 @@ def test_correo_pendiente_reenvia_codigo_sin_cambiar_la_cuenta(client, db, sent_
 
 
 def test_fallo_de_brevo_no_deja_la_cuenta_a_medias(client, db, monkeypatch):
-    from services import email_brevo
+    from infrastructure.email import brevo as email_brevo
 
     def fail(*_args, **_kwargs):
         raise email_brevo.EmailDeliveryError("Brevo rechazó el envío (HTTP 500).")
@@ -208,11 +208,11 @@ def test_codigo_caducado(client, db, sent_emails):
 
 
 def test_demasiados_intentos_invalidan_el_codigo(client, db, sent_emails):
-    from services import email_verification
+    from domain.identity import codes
 
     _register(client)
     code = _code(sent_emails[0])
-    for _ in range(email_verification.MAX_CODE_ATTEMPTS):
+    for _ in range(codes.MAX_CODE_ATTEMPTS):
         client.post("/api/auth/verify-email", json={"email": "ana@ejemplo.com", "code": _wrong(code)})
     r = client.post("/api/auth/verify-email", json={"email": "ana@ejemplo.com", "code": code})
     assert r.status_code == 400
@@ -253,23 +253,23 @@ def test_reenvio_respeta_la_espera_entre_envios(client, sent_emails):
 
 
 def test_reenvio_tiene_limite_diario(client, db, sent_emails):
-    from services import email_verification
+    from domain.identity import codes
 
     _register(client)
-    for _ in range(email_verification.MAX_SENDS_PER_WINDOW + 2):
+    for _ in range(codes.MAX_SENDS_PER_WINDOW + 2):
         db.execute("UPDATE email_verifications SET last_sent_at = now() - interval '2 minutes'")
         from presentation.http.rate_limit import limiter
         limiter._storage.reset()
         client.post("/api/auth/resend-code", json={"email": "ana@ejemplo.com"})
-    assert len(sent_emails) == email_verification.MAX_SENDS_PER_WINDOW
+    assert len(sent_emails) == codes.MAX_SENDS_PER_WINDOW
 
 
 def test_reenvio_reinicia_los_intentos(client, db, sent_emails):
-    from services import email_verification
+    from domain.identity import codes
 
     _register(client)
     code = _code(sent_emails[0])
-    for _ in range(email_verification.MAX_CODE_ATTEMPTS):
+    for _ in range(codes.MAX_CODE_ATTEMPTS):
         client.post("/api/auth/verify-email", json={"email": "ana@ejemplo.com", "code": _wrong(code)})
     db.execute("UPDATE email_verifications SET last_sent_at = now() - interval '2 minutes'")
     client.post("/api/auth/resend-code", json={"email": "ana@ejemplo.com"})

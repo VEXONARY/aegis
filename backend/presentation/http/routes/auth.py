@@ -9,10 +9,7 @@ from presentation.http import presenters
 from presentation.http.dependencies import Container, container, get_current_user
 from presentation.http.rate_limit import client_address, limiter
 from services import audit as audit_srv
-from services import email_brevo
-from services import email_verification as verification_srv
 from services import password_reset as password_reset_srv
-from services import registration as registration_srv
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -36,7 +33,6 @@ def _qr_svg_data_uri(content: str) -> str:
 REGISTER_ACCEPTED = "Te enviamos un código a tu correo. Escríbelo para activar tu cuenta."
 RESEND_ACCEPTED = "Si tu cuenta está pendiente de confirmar, te enviamos un código nuevo."
 INVALID_CODE = "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
-EMAIL_UNAVAILABLE = "Ahora no podemos enviar correos. Inténtalo de nuevo en unos minutos."
 RESET_ACCEPTED = "Si hay una cuenta con ese correo, te enviamos un código para cambiar tu contraseña."
 
 
@@ -53,56 +49,37 @@ def _text(data: dict, key: str) -> str:
 
 @router.post("/register")
 @limiter.limit("10/hour")
-async def register(request: Request):
+async def register(request: Request, c: Container = Depends(container)):
     """Crea una cuenta pendiente y envía un código de verificación al correo.
 
     No inicia sesión: la cuenta solo puede entrar después de confirmar el
     correo. Si el correo ya está registrado, la respuesta es la misma.
     """
     data = await _json_body(request)
-    try:
-        outcome, user_id = registration_srv.register(
-            _text(data, "username"), _text(data, "email"),
-            _text(data, "password"), _text(data, "phone") or None,
-        )
-    except registration_srv.UsernameTaken as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=409)
-    except registration_srv.RegistrationError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=400)
-    except registration_srv.EmailUnavailable:
-        audit_srv.log_action("account_register", "error", detalle="no se pudo enviar el correo")
-        return JSONResponse({"detail": EMAIL_UNAVAILABLE}, status_code=503)
-    audit_srv.log_action("account_register", "ok" if outcome == registration_srv.CREATED else outcome,
-                         app_user_id=user_id)
+    c.register.execute(
+        _text(data, "username"), _text(data, "email"),
+        _text(data, "password"), _text(data, "phone") or None,
+    )
     return JSONResponse({"detail": REGISTER_ACCEPTED}, status_code=202)
 
 
 @router.post("/verify-email")
 @limiter.limit("10/minute")
 @limiter.limit("30/hour")
-async def verify_email(request: Request):
+async def verify_email(request: Request, c: Container = Depends(container)):
     """Confirma el correo con el código recibido. Después, la cuenta puede entrar."""
     data = await _json_body(request)
-    user_id = verification_srv.verify(_text(data, "email"), _text(data, "code"))
-    if user_id is None:
-        audit_srv.log_action("email_verify", "error", detalle="código incorrecto o vencido")
-        return JSONResponse({"detail": INVALID_CODE}, status_code=400)
-    audit_srv.log_action("email_verify", "ok", app_user_id=user_id)
+    c.verify_email.execute(_text(data, "email"), _text(data, "code"))
     return JSONResponse({"ok": True, "detail": "Tu correo está confirmado. Ya puedes entrar."})
 
 
 @router.post("/resend-code")
 @limiter.limit("3/minute")
 @limiter.limit("10/hour")
-async def resend_code(request: Request):
+async def resend_code(request: Request, c: Container = Depends(container)):
     """Envía un código nuevo si la cuenta está pendiente (respuesta uniforme)."""
     data = await _json_body(request)
-    try:
-        outcome = verification_srv.resend(_text(data, "email"))
-    except email_brevo.EmailDeliveryError:
-        audit_srv.log_action("email_code_resend", "error", detalle="no se pudo enviar el correo")
-        return JSONResponse({"detail": EMAIL_UNAVAILABLE}, status_code=503)
-    audit_srv.log_action("email_code_resend", outcome)
+    c.resend_code.execute(_text(data, "email"))
     return JSONResponse({"detail": RESEND_ACCEPTED}, status_code=202)
 
 
