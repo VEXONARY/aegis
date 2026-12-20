@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
-import { formatBytes, formatRelative, providerName } from '@/services/format';
+import { formatBytes, formatRelative } from '@/services/format';
 import { friendlyBackupProblem, friendlyConnectionProblem, friendlyError } from '@/services/messages';
 import { BackupJob, ConnectionState, getBackupJob, getProjectConnection, Project, restoreProject, startBackup } from '@/services/projects';
 import type { SessionRequest } from '@/services/session';
@@ -166,7 +166,6 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
           style={({ pressed }) => [styles.identity, pressed && styles.pressed]}
         >
           <Text style={styles.name} numberOfLines={2}>{project.nombre}</Text>
-          <Text style={styles.meta} numberOfLines={1}>{providerName(project.provider)}{project.account_nombre ? ` en ${project.account_nombre}` : ''}</Text>
         </Pressable>
 
         {!archived && (
@@ -225,7 +224,6 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   identity: { flex: 1 },
   name: { color: theme.colors.text, fontSize: 17, fontWeight: '700' },
-  meta: { color: theme.colors.textSecondary, fontSize: 13, marginTop: 3 },
   connection: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 9, paddingVertical: 4, borderRadius: theme.radius.pill, marginTop: 1 },
   connectionSpinner: { transform: [{ scale: 0.6 }], width: 10, height: 10 },
   dot: { width: 7, height: 7, borderRadius: 4 },
