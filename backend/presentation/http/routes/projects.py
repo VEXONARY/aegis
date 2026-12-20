@@ -13,10 +13,10 @@ from backup import scheduler_jobs
 from services import audit as audit_srv
 from services import backup_history as history_srv
 from services import backup_jobs as jobs_srv
-from services import connection_limits
+from infrastructure.providers import connection_limits
 from services import projects as projects_srv
-from services import providers
-from services.providers import postgres as postgres_provider
+from infrastructure.providers import registry as providers
+from infrastructure.providers import postgres as postgres_provider
 from infrastructure.config import settings
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])

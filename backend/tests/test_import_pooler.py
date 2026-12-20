@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 from unittest.mock import Mock, patch
 import httpx
-from services import supabase_api as api
+from infrastructure.providers import supabase_api as api
 
 
 # --- _pick_pooler ---

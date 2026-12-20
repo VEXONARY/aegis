@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from services.providers.base import ConnectionTest
+from infrastructure.providers.base import ConnectionTest
 from services.app_users import create_app_user
 
 
@@ -16,7 +16,7 @@ def _login(c):
 
 def test_crear_y_filtrar_proyecto_postgres_por_api(db, monkeypatch):
     from presentation.http.app import app
-    from services import providers
+    from infrastructure.providers import registry as providers
 
     monkeypatch.setattr(
         providers.postgres,
@@ -53,7 +53,8 @@ def test_crear_y_filtrar_proyecto_postgres_por_api(db, monkeypatch):
 
 def test_crear_y_probar_proyecto_postgres_por_campos_estructurados(db, monkeypatch):
     from presentation.http.app import app
-    from services import providers, projects
+    from infrastructure.providers import registry as providers
+    from services import projects
 
     monkeypatch.setattr(
         providers.postgres,
@@ -121,7 +122,7 @@ def test_crear_y_probar_proyecto_postgres_por_campos_estructurados(db, monkeypat
 
 def test_test_connection_endpoint(db, monkeypatch):
     from presentation.http.app import app
-    from services import providers
+    from infrastructure.providers import registry as providers
 
     monkeypatch.setattr(
         providers.postgres,
@@ -157,7 +158,8 @@ def test_test_connection_endpoint(db, monkeypatch):
 
 def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypatch):
     from presentation.http.app import app
-    from services import providers, projects
+    from infrastructure.providers import registry as providers
+    from services import projects
 
     monkeypatch.setattr(
         providers.postgres,
@@ -222,7 +224,7 @@ def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypat
 
 def test_test_connection_con_campos_sin_password_usa_guardado(db, monkeypatch):
     from presentation.http.app import app
-    from services import providers
+    from infrastructure.providers import registry as providers
 
     seen = {}
 

@@ -10,7 +10,7 @@ from presentation.http.dependencies import require_admin
 from services import accounts as accounts_srv
 from services import audit as audit_srv
 from services import projects as projects_srv
-from services import supabase_api as api_srv
+from infrastructure.providers import supabase_api as api_srv
 
 router = APIRouter(prefix="/api/import", tags=["import_projects"])
 

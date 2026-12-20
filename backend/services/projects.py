@@ -16,7 +16,7 @@ from apscheduler.triggers.cron import CronTrigger
 
 from infrastructure.security import crypto
 from infrastructure.persistence.postgres import database as db
-from services.providers import postgres as postgres_provider
+from infrastructure.providers import postgres as postgres_provider
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 PROVIDERS = ("supabase", "postgres")

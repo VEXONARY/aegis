@@ -32,8 +32,8 @@ from pathlib import Path
 from infrastructure.security import crypto as crypto_mod
 from infrastructure.security import sanitize
 from infrastructure.config import settings
-from services import providers
-from services.pg_errors import friendly_db_error
+from infrastructure.providers import postgres as postgres_provider
+from infrastructure.providers.pg_errors import friendly_db_error
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +133,7 @@ def _dump_command(connection: str, dest: Path, options) -> tuple[list[str], dict
     env = os.environ.copy()
     # Solo URIs validadas: una cadena «clave=valor» pasada tal cual a
     # --dbname permitiría cualquier parámetro de libpq (lanza ValueError).
-    data = providers.postgres.parse_dsn(connection)
+    data = postgres_provider.parse_dsn(connection)
     args += ["--host", str(data["host"]), "--port", str(data["port"])]
     if data["user"]:
         args += ["--username", str(data["user"])]
@@ -143,7 +143,7 @@ def _dump_command(connection: str, dest: Path, options) -> tuple[list[str], dict
     # por defecto): 30 s basta para distinguir un servidor caído. psql_env
     # también comprueba que el destino no sea una red interna.
     env.update(
-        providers.postgres.psql_env(
+        postgres_provider.psql_env(
             connection, min(settings().backup_timeout_seconds, 30)
         )
     )

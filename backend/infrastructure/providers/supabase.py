@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from services import supabase_api as _api
-from services.providers.base import ConnectionTest, ProviderCapabilities
-from services.providers import postgres as _postgres
+from infrastructure.providers import supabase_api as _api
+from infrastructure.providers.base import ConnectionTest, ProviderCapabilities
+from infrastructure.providers import postgres as _postgres
 
 capabilities = ProviderCapabilities(
     name="supabase",

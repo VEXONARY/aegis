@@ -6,7 +6,8 @@ import shutil
 
 import httpx
 
-from services import providers, supabase_api as api_srv
+from infrastructure.providers import postgres as postgres_provider
+from infrastructure.providers import supabase_api as api_srv
 
 SUPABASE_API = "https://api.supabase.com"
 
@@ -20,7 +21,7 @@ def check_database_connection(conn_str: str) -> tuple[bool, str]:
     if shutil.which("psql") is None:
         return False, "El binario psql no está disponible (instala postgresql-client)."
 
-    result = providers.postgres.test_connection(conn_str, timeout=20)
+    result = postgres_provider.test_connection(conn_str, timeout=20)
     if not result.ok:
         return False, result.detalle
     extra = f" · PostgreSQL {result.server_version}" if result.server_version else ""

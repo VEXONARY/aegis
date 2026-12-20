@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from services.providers import postgres, supabase
+from infrastructure.providers import postgres, supabase
 
 _PROVIDERS = {
     postgres.capabilities.name: postgres,

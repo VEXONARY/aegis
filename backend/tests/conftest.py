@@ -52,7 +52,7 @@ def _reset_rate_limit():
     # El mini-WAF por IP guarda estado en memoria: todas las pruebas usan la misma IP.
     throttle._hits.clear()
     throttle._blocked_until.clear()
-    from services import connection_limits
+    from infrastructure.providers import connection_limits
     connection_limits.reset()
     from bootstrap.container import reset_container
     reset_container()
@@ -124,7 +124,7 @@ def _dns_de_prueba(monkeypatch):
     ficticia y las IP literales a sí mismas (las internas siguen bloqueadas)."""
     import socket
 
-    from services.providers import postgres
+    from infrastructure.providers import postgres
 
     def resolve(host, port, *args, **kwargs):
         try:
