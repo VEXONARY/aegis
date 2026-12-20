@@ -55,6 +55,12 @@ class PostgresUserRepository:
             "SELECT id FROM app_users WHERE lower(username) = lower(?)", ((username or "").strip(),)
         ) is not None
 
+    def update_username(self, user_id, username) -> None:
+        try:
+            db.execute("UPDATE app_users SET username = ? WHERE id = ?", (username, user_id))
+        except db.INTEGRITY_ERRORS:
+            raise Conflict("Ese nombre de usuario ya está en uso. Prueba con otro.") from None
+
     def set_password_hash(self, user_id, password_hash) -> None:
         db.execute(
             "UPDATE app_users SET password_hash = ? WHERE id = ?",

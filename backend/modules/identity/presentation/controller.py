@@ -160,6 +160,28 @@ async def me(user: dict = Depends(get_current_user), m: AppModule = Depends(app_
     return presenters.me(user, m.identity.get_me.execute(user["id"]))
 
 
+@router.patch("/profile")
+async def update_profile(request: Request, user: dict = Depends(get_current_user),
+                         m: AppModule = Depends(app_module)) -> dict:
+    """Actualiza el nombre de usuario de la cuenta autenticada."""
+    data = await _json_body(request)
+    username = m.identity.update_username.execute(user["id"], _text(data, "username"))
+    return {"username": username}
+
+
+@router.post("/change-password")
+@limiter.limit("5/minute")
+@limiter.limit("30/hour")
+async def change_password(request: Request, user: dict = Depends(get_current_user),
+                          m: AppModule = Depends(app_module)) -> dict:
+    """Cambia la contraseña validando la actual y revoca las sesiones guardadas."""
+    data = await _json_body(request)
+    m.identity.change_password.execute(
+        user["id"], _text(data, "current_password"), _text(data, "new_password")
+    )
+    return {"ok": True, "detail": "La contraseña se cambió. Vuelve a iniciar sesión."}
+
+
 @router.post("/refresh")
 async def refresh_token(request: Request, m: AppModule = Depends(app_module)):
     """Renueva el access token usando el refresh token nativo."""

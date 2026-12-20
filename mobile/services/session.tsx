@@ -12,6 +12,7 @@ type SessionContextValue = {
   user: MobileUser | null;
   accessToken: string | null;
   signIn: (tokens: SessionTokens) => Promise<void>;
+  updateUser: (user: MobileUser) => void;
   signOut: () => Promise<void>;
   request: <T,>(path: string, init?: RequestInit) => Promise<T>;
   renewAccessToken: () => Promise<string>;
@@ -61,6 +62,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setUser(tokens.user);
     setAccessToken(tokens.access_token);
   }, [persist]);
+
+  const updateUser = useCallback((nextUser: MobileUser) => setUser(nextUser), []);
 
   const signOut = useCallback(async () => {
     const refreshToken = await getItem(REFRESH_KEY);
@@ -112,7 +115,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     }
   }, [clearStoredSession, persist]);
 
-  const value = useMemo(() => ({ ready, user, accessToken, signIn, signOut, request, renewAccessToken }), [ready, user, accessToken, signIn, signOut, request, renewAccessToken]);
+  const value = useMemo(() => ({ ready, user, accessToken, signIn, updateUser, signOut, request, renewAccessToken }), [ready, user, accessToken, signIn, updateUser, signOut, request, renewAccessToken]);
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

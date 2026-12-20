@@ -37,6 +37,7 @@ from modules.identity.application.ports import (
 from modules.identity.application.use_cases.authenticate import Authenticate
 from modules.identity.application.use_cases.check_availability import CheckAvailability
 from modules.identity.application.use_cases.check_reset_code import CheckResetCode
+from modules.identity.application.use_cases.change_password import ChangePassword
 from modules.identity.application.use_cases.encrypt_legacy_totp import EncryptLegacyTotp
 from modules.identity.application.use_cases.get_me import GetMe
 from modules.identity.application.use_cases.login import Login
@@ -52,6 +53,7 @@ from modules.identity.application.use_cases.resolve_session import ResolveSessio
 from modules.identity.application.use_cases.totp_confirm import TotpConfirm
 from modules.identity.application.use_cases.totp_disable import TotpDisable
 from modules.identity.application.use_cases.totp_setup import TotpSetup
+from modules.identity.application.use_cases.update_username import UpdateUsername
 from modules.identity.application.use_cases.verify_email import VerifyEmail
 from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
 from modules.identity.application.verification_codes import EmailVerificationCodes
@@ -113,6 +115,9 @@ class IdentityModule:
         self.logout = Logout(refresh_sessions, tokens, access_blacklist)
         self.resolve_session = ResolveSession(tokens, access_blacklist, users)
         self.get_me = GetMe(users)
+        self.update_username = UpdateUsername(users, log_action)
+        self.change_password = ChangePassword(users, password_hasher, refresh_sessions,
+                                              self.login_lockout, log_action)
         self.totp_setup = TotpSetup(users, totp_cipher, totp, log_action)
         self.totp_confirm = TotpConfirm(users, totp_cipher, totp, refresh_sessions,
                                         log_action)

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
@@ -45,13 +46,14 @@ export default function SettingsScreen() {
         <View style={styles.column}>
           <Text style={styles.title}>Mi cuenta</Text>
 
-          <View style={styles.profile}>
+          <Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={styles.profile}>
             <View style={styles.avatar}><Text style={styles.initial}>{initial}</Text></View>
             <View style={styles.profileCopy}>
               <Text style={styles.name} numberOfLines={1}>{user?.username ?? 'Usuario'}</Text>
               <Text style={styles.caption}>{user?.rol === 'admin' ? 'Puedes agregar y administrar bases' : 'Puedes consultar las bases de tu espacio'}</Text>
             </View>
-          </View>
+            <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
+          </Pressable>
 
           <Text style={styles.sectionTitle}>Seguridad</Text>
           <View style={styles.group}>
