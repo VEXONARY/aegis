@@ -54,6 +54,8 @@ def _reset_rate_limit():
     throttle._blocked_until.clear()
     from services import connection_limits
     connection_limits.reset()
+    from bootstrap.container import reset_container
+    reset_container()
 
 
 @pytest.fixture()
@@ -90,12 +92,15 @@ def db(monkeypatch):
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
     import infrastructure.config as cfg
+    from bootstrap.container import reset_container
     from infrastructure.persistence.postgres import database as db_mod
 
     cfg._settings = None
+    reset_container()
     db_mod.init_db()
     yield db_mod
     cfg._settings = None
+    reset_container()
 
 
 @pytest.fixture()

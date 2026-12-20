@@ -9,8 +9,14 @@ from __future__ import annotations
 
 from fastapi import Depends, Header, HTTPException, status
 
+from bootstrap.container import Container, get_container
 from infrastructure.security import jwt
 from services import access_blacklist, app_users as app_users_srv
+
+
+def container() -> Container:
+    """Contenedor de la aplicación, para usar como `Depends(container)`."""
+    return get_container()
 
 
 def get_current_user(authorization: str | None = Header(default=None)) -> dict:
