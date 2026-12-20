@@ -15,6 +15,9 @@ export type RegisterInput = {
 
 export type MessageResponse = { detail: string };
 
+/** true: libre; false: ya en uso; null: no se envió ese campo. */
+export type Availability = { username: boolean | null; email: boolean | null };
+
 export type SessionTokens = {
   access_token: string;
   refresh_token: string;
@@ -86,6 +89,12 @@ export const api = {
   /** Crea la cuenta y envía un código al correo. No inicia sesión. */
   register: (input: RegisterInput) =>
     request<MessageResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  /** Comprueba si un usuario y un correo están libres antes de registrarse. */
+  checkAvailability: (input: { username?: string; email?: string }) =>
+    request<Availability>('/auth/availability', {
       method: 'POST',
       body: JSON.stringify(input),
     }),
