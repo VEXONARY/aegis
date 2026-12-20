@@ -47,7 +47,7 @@ def test_proyecto_eliminado_vuelve_a_disponible(db):
         projects_srv.create_project(slug="nexo", nombre="nexo", account_id=acc_id,
                                     connection="postgresql://u:p@h/db", project_ref="baxqsoqjihtllkakiwxq",
                                     owner_user_id=owner_id)
-        with patch("infrastructure.providers.supabase_api.list_projects", return_value=_fake_refs()):
+        with patch("modules.projects.infrastructure.providers.supabase_api.list_projects", return_value=_fake_refs()):
             resp = c.post("/api/import/fetch", json={"pat": "sbp_x"}, headers=h)
         assert resp.status_code == 200
         data = resp.json()
@@ -58,7 +58,7 @@ def test_proyecto_eliminado_vuelve_a_disponible(db):
         projects_srv.delete_project(pid, owner_user_id=owner_id)
 
         # 3) El ref vuelve a estar disponible para reimportar
-        with patch("infrastructure.providers.supabase_api.list_projects", return_value=_fake_refs()):
+        with patch("modules.projects.infrastructure.providers.supabase_api.list_projects", return_value=_fake_refs()):
             resp2 = c.post("/api/import/fetch", json={"pat": "sbp_x"}, headers=h)
         assert resp2.status_code == 200
         data2 = resp2.json()

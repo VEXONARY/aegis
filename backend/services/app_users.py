@@ -7,7 +7,7 @@ delega en el contenedor (repositorio, bloqueo de login y casos de uso).
 from __future__ import annotations
 
 from modules.identity.application.use_cases.authenticate import lockout_key as _lockout_key
-from bootstrap.container import get_container
+from services._composition import get_container
 from modules.identity.domain.rules import (  # noqa: F401  (reexportadas)
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,

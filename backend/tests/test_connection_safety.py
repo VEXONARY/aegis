@@ -10,7 +10,7 @@ import socket
 import pytest
 from fastapi.testclient import TestClient
 
-from infrastructure.providers import postgres
+from modules.projects.infrastructure.providers import postgres
 
 PUBLIC_IP = "34.120.10.20"
 
@@ -240,7 +240,7 @@ def test_api_nombre_de_base_inyectado_responde_400(db):
 
 def test_api_prueba_de_conexion_tiene_limite_por_usuario(db, monkeypatch):
     from shared.presentation.app import create_app
-    from infrastructure.providers import connection_limits
+    from modules.projects.infrastructure.providers import connection_limits
 
     monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
     with TestClient(create_app()) as client:

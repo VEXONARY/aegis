@@ -7,18 +7,18 @@ los backups (antes lo hacía la ruta).
 
 from __future__ import annotations
 
-from bootstrap.container import get_container
-from domain.projects import rules
-from domain.projects.rules import MAX_SLUG_LENGTH, PROVIDERS, slugify  # noqa: F401  (compatibilidad)
+from services._composition import get_container
+from modules.projects.domain import rules
+from modules.projects.domain.rules import MAX_SLUG_LENGTH, PROVIDERS, slugify  # noqa: F401  (compatibilidad)
 from shared.domain.errors import InvalidInput, NotFound
 from shared.infrastructure import database as db
-from presentation.http import presenters
+from modules.projects.presentation import presenters
 
 ProjectError = InvalidInput
 
 
 def _validate_schedule(schedule: str | None) -> str | None:
-    return rules.validate_schedule(schedule, get_container().schedule_validator.check)
+    return rules.validate_schedule(schedule, get_container().projects.schedule_validator.check)
 
 
 def is_supabase_project(project: dict) -> bool:
@@ -37,7 +37,7 @@ def create_project(
     backup_options=None,
     owner_user_id: int | None = None,
 ) -> int:
-    return get_container().create_project.execute(
+    return get_container().projects.create_project.execute(
         slug, nombre, account_id, connection, project_ref, schedule, provider,
         backup_options, owner_user_id, audit=False, sync=False,
     )
@@ -46,20 +46,20 @@ def create_project(
 def get_project(
     project_id: int, include_secret: bool = False, owner_user_id: int | None = None
 ) -> dict | None:
-    c = get_container()
-    project = c.projects.get(project_id, owner_user_id)
+    repository = get_container().projects.repository
+    project = repository.get(project_id, owner_user_id)
     if project is None:
         return None
     data = presenters.project(project)
     if include_secret:
-        plain = c.projects.get_connection(project_id, owner_user_id)
+        plain = repository.get_connection(project_id, owner_user_id)
         data["connection_masked"] = plain
         data["connection_plain"] = plain
     return data
 
 
 def get_by_slug(slug: str) -> dict | None:
-    project = get_container().projects.get_by_slug(slug)
+    project = get_container().projects.repository.get_by_slug(slug)
     return presenters.project(project) if project is not None else None
 
 
@@ -72,7 +72,7 @@ def list_projects(
         provider = rules.validate_provider(provider)
     return [
         presenters.project(p)
-        for p in get_container().projects.list(only_active, provider, owner_user_id)
+        for p in get_container().projects.repository.list(only_active, provider, owner_user_id)
     ]
 
 
@@ -89,7 +89,7 @@ def update_project(
     backup_options=None,
     owner_user_id: int | None = None,
 ) -> None:
-    get_container().update_project.execute(
+    get_container().projects.update_project.execute(
         project_id, slug, nombre, account_id, connection, project_ref, activo, schedule,
         provider, backup_options, owner_user_id, audit=False, sync=False,
     )
@@ -98,7 +98,7 @@ def update_project(
 def delete_project(project_id: int, owner_user_id: int | None = None) -> None:
     """Eliminación lógica: desactiva el proyecto y libera el slug."""
     try:
-        get_container().delete_project.execute(
+        get_container().projects.delete_project.execute(
             project_id, owner_user_id, audit=False, sync=False
         )
     except NotFound:
@@ -108,7 +108,7 @@ def delete_project(project_id: int, owner_user_id: int | None = None) -> None:
 def restore_project(
     project_id: int, slug: str | None = None, owner_user_id: int | None = None
 ) -> None:
-    get_container().restore_project.execute(
+    get_container().projects.restore_project.execute(
         project_id, slug, owner_user_id, audit=False, sync=False
     )
 

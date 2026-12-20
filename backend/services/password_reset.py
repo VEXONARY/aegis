@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from bootstrap.container import get_container
+from services._composition import get_container
 
 
 def purge_expired() -> int:

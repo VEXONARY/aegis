@@ -3,7 +3,7 @@
 from fastapi.testclient import TestClient
 
 from services.app_users import create_app_user
-from infrastructure.providers.base import ConnectionTest
+from modules.projects.infrastructure.providers.base import ConnectionTest
 
 FIELDS = {
     "host": "db.example.test",
@@ -31,7 +31,7 @@ def _create(c, headers, nombre="Ventas"):
 
 
 def _fake(monkeypatch, result, seen=None):
-    from infrastructure.providers import registry as providers
+    from modules.projects.infrastructure.providers import registry as providers
 
     def fake_test(connection, timeout=15):
         if seen is not None:
@@ -112,7 +112,7 @@ def test_no_se_puede_consultar_la_base_de_otra_cuenta(db, monkeypatch):
 
 
 def test_postgres_sin_psql_indica_que_no_comprobo(monkeypatch):
-    from infrastructure.providers import postgres
+    from modules.projects.infrastructure.providers import postgres
 
     monkeypatch.setattr(postgres.shutil, "which", lambda name: None)
     result = postgres.test_connection("postgresql://u:p@db.example.test:5432/ventas")

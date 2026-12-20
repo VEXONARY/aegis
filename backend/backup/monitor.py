@@ -6,8 +6,8 @@ import shutil
 
 import httpx
 
-from infrastructure.providers import postgres as postgres_provider
-from infrastructure.providers import supabase_api as api_srv
+from modules.projects.infrastructure.providers import postgres as postgres_provider
+from modules.projects.infrastructure.providers import supabase_api as api_srv
 
 SUPABASE_API = "https://api.supabase.com"
 

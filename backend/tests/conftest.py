@@ -123,7 +123,7 @@ def _dns_de_prueba(monkeypatch):
     ficticia y las IP literales a sí mismas (las internas siguen bloqueadas)."""
     import socket
 
-    from infrastructure.providers import postgres
+    from modules.projects.infrastructure.providers import postgres
 
     def resolve(host, port, *args, **kwargs):
         try:

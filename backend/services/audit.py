@@ -5,7 +5,7 @@ Mantiene la API vieja de auditoría y delega en el contenedor.
 
 from __future__ import annotations
 
-from bootstrap.container import get_container
+from services._composition import get_container
 from modules.audit.presentation import presenters
 
 

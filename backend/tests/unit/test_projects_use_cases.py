@@ -6,11 +6,11 @@ import pytest
 
 # El módulo se importa con alias: pytest intentaría recoger la clase
 # `TestConnection` como si fuera una clase de pruebas.
-from application.projects import test_connection as probar_conexion
-from application.projects.list_projects import ListProjects
-from application.projects.resolve_connection import ResolveConnection
-from domain.projects import rules
-from domain.projects.entities import ConnectionTest, Project
+from modules.projects.application.use_cases import test_connection as probar_conexion
+from modules.projects.application.use_cases.list_projects import ListProjects
+from modules.projects.application.use_cases.resolve_connection import ResolveConnection
+from modules.projects.domain import rules
+from modules.projects.domain.entities import ConnectionTest, Project
 from shared.domain.errors import Forbidden, InvalidInput, RateLimited
 
 
@@ -186,7 +186,7 @@ def test_probar_conexion_sin_password_usa_la_guardada_del_propio_proyecto():
 
 
 def test_importar_sin_respuesta_de_supabase_da_bad_gateway():
-    from application.projects.fetch_importable import FetchImportable
+    from modules.projects.application.use_cases.fetch_importable import FetchImportable
     from shared.domain.errors import BadGateway
 
     class GatewaySupabase(FakeGateway):

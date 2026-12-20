@@ -7,7 +7,7 @@ contenedor (`infrastructure.persistence.postgres.refresh_sessions_repository`).
 
 from __future__ import annotations
 
-from bootstrap.container import get_container
+from services._composition import get_container
 
 
 class RefreshTokenStore:

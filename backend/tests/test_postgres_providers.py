@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
-from infrastructure.providers import registry as providers
-from infrastructure.providers.pg_errors import friendly_db_error
-from infrastructure.providers import postgres
+from modules.projects.infrastructure.providers import registry as providers
+from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
+from modules.projects.infrastructure.providers import postgres
 
 
 def test_registro_de_proveedores():

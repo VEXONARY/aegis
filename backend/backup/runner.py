@@ -32,8 +32,8 @@ from pathlib import Path
 from shared.infrastructure import crypto as crypto_mod
 from shared.infrastructure import sanitize
 from shared.infrastructure.config import settings
-from infrastructure.providers import postgres as postgres_provider
-from infrastructure.providers.pg_errors import friendly_db_error
+from modules.projects.infrastructure.providers import postgres as postgres_provider
+from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
 
 logger = logging.getLogger(__name__)
 

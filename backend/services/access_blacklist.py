@@ -7,7 +7,7 @@ reexportan desde su nueva ubicación.
 
 from __future__ import annotations
 
-from bootstrap.container import get_container
+from services._composition import get_container
 from modules.identity.infrastructure.token_revocations_repository import (
     PostgresTokenRevocationRepository as PersistentAccessBlacklist,
 )

@@ -6,7 +6,7 @@ escriben auditoría (antes la escribía la ruta).
 
 from __future__ import annotations
 
-from bootstrap.container import get_container
+from services._composition import get_container
 from modules.accounts.domain.rules import PROVIDERS  # noqa: F401  (compatibilidad)
 from shared.domain.errors import InvalidInput, NotFound
 from modules.accounts.presentation import presenters
