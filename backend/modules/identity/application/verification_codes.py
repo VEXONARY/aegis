@@ -15,7 +15,7 @@ from __future__ import annotations
 import hmac
 from datetime import timedelta
 
-from modules.identity.application.codes import new_code, utc_now
+from modules.identity.application.one_time_codes import new_code, utc_now
 from modules.identity.application.ports import (
     Clock,
     CodeHasher,

@@ -3,23 +3,16 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
 
 from modules.audit.application.use_cases.log_action import LogAction
 from modules.identity.application.ports import LoginLockout, RefreshSessionStore, UserRepository
+from modules.identity.application.results import LoginResult
 from modules.identity.application.use_cases.authenticate import Authenticate, lockout_key
 from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
-from modules.identity.domain.entities import AppUser
 from modules.identity.domain.rules import looks_like_email
 from shared.domain.errors import Forbidden, InvalidInput, Unauthorized
 
 BAD_CREDENTIALS = "Correo o contraseña incorrectos."
-
-
-@dataclass(frozen=True, slots=True)
-class LoginResult:
-    user: AppUser
-    refresh_token: str
 
 
 class Login:

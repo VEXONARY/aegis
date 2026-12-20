@@ -13,7 +13,7 @@ from collections.abc import Callable
 from datetime import timedelta
 
 from modules.audit.application.use_cases.log_action import LogAction
-from modules.identity.application.codes import new_code, utc_now
+from modules.identity.application.one_time_codes import new_code, utc_now
 from modules.identity.application.ports import Clock
 from modules.identity.application.ports import (
     CodeHasher,

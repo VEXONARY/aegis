@@ -7,8 +7,8 @@ mismo límite de intentos.
 from __future__ import annotations
 
 from modules.audit.application.use_cases.log_action import LogAction
-from modules.identity.application.codes import utc_now
 from modules.identity.application.messages import INVALID_CODE, INVALID_CODE_DETAIL
+from modules.identity.application.one_time_codes import utc_now
 from modules.identity.application.ports import Clock
 from modules.identity.application.ports import CodeHasher, PasswordResetStore, UserRepository
 from modules.identity.application.reset_codes import reset_hash, user_for_code

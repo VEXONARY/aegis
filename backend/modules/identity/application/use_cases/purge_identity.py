@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from modules.identity.application.codes import utc_now
+from modules.identity.application.one_time_codes import utc_now
 from modules.identity.application.ports import Clock
 from modules.identity.application.ports import PasswordResetStore
 from modules.identity.domain.codes import SEND_WINDOW_HOURS

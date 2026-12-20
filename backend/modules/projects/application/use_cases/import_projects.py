@@ -8,8 +8,8 @@ from modules.accounts.application.use_cases.create_account import CreateAccount
 from modules.audit.application.use_cases.log_action import LogAction
 from modules.projects.application.messages import PAT_REQUIRED
 from modules.projects.application.ports import ProviderGateway
+from modules.projects.application.supabase_projects import list_supabase_projects
 from modules.projects.application.use_cases.create_project import CreateProject
-from modules.projects.application.use_cases.fetch_importable import list_supabase_projects
 from shared.domain.errors import InvalidInput
 
 DEFAULT_ACCOUNT_NAME = "Importada desde móvil"
