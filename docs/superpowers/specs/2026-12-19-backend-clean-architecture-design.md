@@ -42,7 +42,53 @@ El backend es difícil de leer y entender, y cada funcionalidad nueva lo complic
 
 Elegido el 1 por ser el diseño aprobado. Además, agrupa por contexto dentro de cada capa, con lo que se obtiene la mayor parte de la ventaja del 2.
 
-## Diseño
+> **Cambio de decisión (2026-12-20, pedido por el usuario):** la arquitectura final es **clean architecture modular por dominio, al estilo NestJS** (variante del enfoque 2). Cada dominio es un módulo autocontenido con su propio archivo de módulo, que declara lo que crea (*providers*), lo que expone (*exports*), lo que necesita de otros módulos (*imports*) y su router (*controller*). La sección «Estructura modular final» manda sobre «Estructura objetivo»; esta última describe solo el paso intermedio (tareas 1–7).
+
+## Estructura modular final (manda)
+
+```
+backend/
+  main.py                        # entrada mínima (Dockerfile sin cambios)
+  app_module.py                  # como AppModule: crea los módulos en orden y monta sus routers
+  shared/                        # como un CoreModule: lo transversal, sin dominio de negocio
+    shared_module.py             # crea database, cipher, password hasher, tokens, clock, email...
+    domain/errors.py             # DomainError y subtipos
+    infrastructure/              # config, database (pool + migraciones), crypto, passwords, jwt,
+                                 # sanitize, email (Brevo + plantillas)
+    presentation/                # create_app, traductor de errores, dependencies (auth), parse,
+                                 # rate_limit, throttle
+  modules/
+    <dominio>/                   # audit, accounts, identity, projects, backups
+      <dominio>_module.py        # class <Dominio>Module: imports en __init__, providers, exports, router
+      domain/                    # entidades y reglas puras
+      application/ports.py       # Protocols que necesita el módulo
+      application/use_cases/     # un archivo por caso de uso
+      infrastructure/            # repositorios PostgreSQL y adaptadores propios del dominio
+      presentation/controller.py # APIRouter del dominio (= controller de Nest)
+      presentation/presenters.py # entidad → dict de respuesta (= DTOs)
+  db/                            # esquema y migraciones (sin cambios)
+```
+
+Forma de un módulo (equivalente a `@Module({ imports, providers, controllers, exports })`):
+
+```python
+class AccountsModule:
+    def __init__(self, shared: SharedModule, audit: AuditModule):   # imports
+        repo = PostgresAccountRepository()                           # providers (privados)
+        self.create_account = CreateAccount(repo, shared.pat_cipher, audit.log_action)  # exports
+        self.reveal_pat = RevealPat(repo, shared.pat_cipher)
+        self.router = controller.build_router()                      # controller
+```
+
+Orden de composición en `app_module.py`: shared → audit → accounts → identity → projects → backups. `AppModule` sustituye al contenedor central (`bootstrap/container.py`): mantiene `get_app_module()` (perezoso y con candado) y `reset_app_module()` para las pruebas, y los routers obtienen los casos de uso a través de `shared/presentation/dependencies.py`.
+
+Reglas (las vigila `tests/test_architecture.py`):
+- Dentro de cada módulo: `domain` solo importa stdlib, `shared.domain` y su propio `domain`; `application` importa además su `application` y `domain`, nunca infraestructura, presentación, FastAPI ni psycopg; `infrastructure` no importa `presentation`.
+- Entre módulos: un módulo usa de otro solo sus casos de uso, puertos y entidades (`modules.<otro>.application.*`, `modules.<otro>.domain.*`) y, en su archivo de módulo, el tipo `<Otro>Module` para el constructor. Nunca su `infrastructure` ni su `presentation`. Las capas internas siguen sus reglas: el `domain` de un módulo puede usar el `domain` de otro, pero no su `application`.
+- `shared/` no importa ningún `modules.*`.
+- Ningún archivo importa `app_module` salvo `main.py`, `shared/presentation/dependencies.py` y las pruebas.
+
+## Diseño (paso intermedio, tareas 1–7)
 
 ### Estructura objetivo (`backend/`)
 
