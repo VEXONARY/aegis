@@ -44,3 +44,17 @@ def test_main_importa():
     import main
 
     assert callable(main.run)
+
+
+def test_app_module_conecta_schedule_sync_con_el_scheduler_de_backups(monkeypatch):
+    """Projects no conoce a backups: el relé `schedule_sync` lo conecta la
+    composición. Un cambio de programación en projects llega al scheduler."""
+    from app_module import AppModule
+
+    m = AppModule()
+    llamadas: list[str] = []
+    monkeypatch.setattr(m.backups.scheduler, "resync", lambda: llamadas.append("resync"))
+
+    m.projects.schedule_sync.resync()
+
+    assert llamadas == ["resync"]
