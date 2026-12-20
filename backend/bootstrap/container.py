@@ -5,6 +5,13 @@ from __future__ import annotations
 import threading
 from functools import cached_property
 
+from application.accounts.create_account import CreateAccount
+from application.accounts.delete_account import DeleteAccount
+from application.accounts.ensure_default_group import EnsureDefaultGroup
+from application.accounts.get_account import GetAccount
+from application.accounts.list_accounts import ListAccounts
+from application.accounts.reveal_pat import RevealPat
+from application.accounts.update_account import UpdateAccount
 from application.audit.list_audit import ListAudit
 from application.audit.log_action import LogAction
 from application.identity.authenticate import Authenticate
@@ -25,6 +32,7 @@ from application.identity.totp_disable import TotpDisable
 from application.identity.totp_setup import TotpSetup
 from application.identity.verify_email import VerifyEmail
 from application.identity.verify_totp import VerifyTotpCode
+from application.ports.accounts import AccountRepository, PatCipher
 from application.ports.audit import AuditRepository
 from application.ports.clock import Clock
 from application.ports.email import EmailSender, EmailTemplates
@@ -45,6 +53,7 @@ from infrastructure.clock import SystemClock
 from infrastructure.config import settings
 from infrastructure.email.brevo import BrevoEmailSender
 from infrastructure.email.templates import AegisEmailTemplates
+from infrastructure.persistence.postgres.accounts_repository import PostgresAccountRepository
 from infrastructure.persistence.postgres.audit_repository import PostgresAuditRepository
 from infrastructure.persistence.postgres.email_codes_repository import PostgresEmailCodeRepository
 from infrastructure.persistence.postgres.password_resets_repository import (
@@ -61,6 +70,7 @@ from infrastructure.security.code_hasher import HmacCodeHasher
 from infrastructure.security.jwt import JwtTokenService
 from infrastructure.security.login_lockout import InMemoryLoginLockout
 from infrastructure.security.passwords import Pbkdf2PasswordHasher
+from infrastructure.security.pat_cipher import FernetPatCipher
 from infrastructure.security.totp import FernetTotpCipher, PyotpTotpService
 
 
@@ -249,6 +259,43 @@ class Container:
     @cached_property
     def purge_identity(self) -> PurgeIdentity:
         return PurgeIdentity(self.password_resets, self.clock)
+
+    # --- Cuentas ---
+    @cached_property
+    def accounts(self) -> AccountRepository:
+        return PostgresAccountRepository()
+
+    @cached_property
+    def pat_cipher(self) -> PatCipher:
+        return FernetPatCipher()
+
+    @cached_property
+    def create_account(self) -> CreateAccount:
+        return CreateAccount(self.accounts, self.pat_cipher, self.log_action)
+
+    @cached_property
+    def get_account(self) -> GetAccount:
+        return GetAccount(self.accounts, self.pat_cipher)
+
+    @cached_property
+    def list_accounts(self) -> ListAccounts:
+        return ListAccounts(self.accounts, self.pat_cipher)
+
+    @cached_property
+    def update_account(self) -> UpdateAccount:
+        return UpdateAccount(self.accounts, self.pat_cipher, self.log_action)
+
+    @cached_property
+    def delete_account(self) -> DeleteAccount:
+        return DeleteAccount(self.accounts, self.log_action)
+
+    @cached_property
+    def reveal_pat(self) -> RevealPat:
+        return RevealPat(self.accounts, self.pat_cipher)
+
+    @cached_property
+    def ensure_default_group(self) -> EnsureDefaultGroup:
+        return EnsureDefaultGroup(self.accounts, self.create_account)
 
 
 _container: Container | None = None
