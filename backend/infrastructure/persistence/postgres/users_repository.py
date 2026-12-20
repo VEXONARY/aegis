@@ -5,6 +5,8 @@ from __future__ import annotations
 from domain.identity.entities import AppUser
 from infrastructure.persistence.postgres import database as db
 
+_TOTP_COLUMNS = frozenset({"totp_secret", "totp_pending_secret"})
+
 
 def _to_user(row) -> AppUser | None:
     if row is None:
@@ -90,3 +92,32 @@ class PostgresUserRepository:
             "UPDATE app_users SET password_hash = ? WHERE id = ?",
             (password_hash, user_id),
         )
+
+    def set_totp_pending(self, user_id, sealed_secret) -> None:
+        db.execute("UPDATE app_users SET totp_pending_secret = ? WHERE id = ?",
+                   (sealed_secret, user_id))
+
+    def enable_totp(self, user_id, sealed_secret) -> None:
+        db.execute(
+            "UPDATE app_users SET totp_secret = ?, totp_pending_secret = NULL, totp_enabled = 1 "
+            "WHERE id = ?",
+            (sealed_secret, user_id),
+        )
+
+    def disable_totp(self, user_id) -> None:
+        db.execute("UPDATE app_users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?",
+                   (user_id,))
+
+    def stored_totp_secrets(self) -> list[tuple[int, str | None, str | None]]:
+        rows = db.fetch_all(
+            "SELECT id, totp_secret, totp_pending_secret FROM app_users "
+            "WHERE totp_secret IS NOT NULL OR totp_pending_secret IS NOT NULL"
+        )
+        return [(row["id"], row["totp_secret"], row["totp_pending_secret"]) for row in rows]
+
+    def update_totp_secrets(self, user_id, updates) -> None:
+        if set(updates) - _TOTP_COLUMNS:
+            raise ValueError("Solo se pueden actualizar columnas de secretos TOTP.")
+        assignments = ", ".join(f"{column} = ?" for column in updates)
+        db.execute(f"UPDATE app_users SET {assignments} WHERE id = ?",
+                   (*updates.values(), user_id))

@@ -8,10 +8,14 @@ from functools import cached_property
 from application.audit.list_audit import ListAudit
 from application.audit.log_action import LogAction
 from application.identity.authenticate import Authenticate
+from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
 from application.identity.get_me import GetMe
 from application.identity.login import Login
 from application.identity.logout import Logout
 from application.identity.refresh_session import RefreshSession
+from application.identity.totp_confirm import TotpConfirm
+from application.identity.totp_disable import TotpDisable
+from application.identity.totp_setup import TotpSetup
 from application.identity.verify_totp import VerifyTotpCode
 from application.ports.audit import AuditRepository
 from application.ports.clock import Clock
@@ -117,6 +121,23 @@ class Container:
     @cached_property
     def get_me(self) -> GetMe:
         return GetMe(self.users)
+
+    @cached_property
+    def totp_setup(self) -> TotpSetup:
+        return TotpSetup(self.users, self.totp_cipher, self.totp, self.log_action)
+
+    @cached_property
+    def totp_confirm(self) -> TotpConfirm:
+        return TotpConfirm(self.users, self.totp_cipher, self.totp, self.refresh_sessions,
+                           self.log_action)
+
+    @cached_property
+    def totp_disable(self) -> TotpDisable:
+        return TotpDisable(self.users, self.totp_cipher, self.totp, self.log_action)
+
+    @cached_property
+    def encrypt_legacy_totp(self) -> EncryptLegacyTotp:
+        return EncryptLegacyTotp(self.users, self.totp_cipher)
 
 
 _container: Container | None = None

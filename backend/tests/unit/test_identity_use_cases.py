@@ -9,10 +9,14 @@ import pytest
 
 from application.audit.log_action import LogAction
 from application.identity.authenticate import Authenticate
+from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
 from application.identity.login import Login
+from application.identity.totp_confirm import TotpConfirm
+from application.identity.totp_disable import TotpDisable
+from application.identity.totp_setup import TotpSetup
 from application.identity.verify_totp import VerifyTotpCode
 from domain.identity.entities import AppUser
-from domain.shared.errors import Forbidden, Unauthorized
+from domain.shared.errors import Forbidden, InvalidInput, Unauthorized
 
 
 class FakeAuditRepository:
@@ -239,3 +243,86 @@ def test_login_contrasena_mala_suma_fallo_con_la_clave_del_usuario(caplog):
     assert exc.value.message == "Correo o contraseña incorrectos."
     assert lockout.failures == {("ana", "1.1.1.1"): 1}
     assert audit.entries == [("app_login", "error", None, "credenciales incorrectas (fallo #1)")]
+
+
+def test_totp_setup_guarda_secreto_pendiente_sin_tocar_el_activo():
+    users = FakeUsers(_user())
+    audit = FakeAuditRepository()
+
+    result = TotpSetup(users, FakeCipher(), FakeTotp(), LogAction(audit)).execute(1, None)
+
+    assert result == {"secret": "NUEVO", "otpauth_url": "otpauth://ana/NUEVO"}
+    assert users.by_id[1].totp_pending_secret == "sealed:NUEVO"
+    assert users.by_id[1].totp_enabled is False
+    assert audit.entries == [("totp_setup", "ok", 1, None)]
+
+
+def test_totp_setup_con_2fa_activo_exige_el_codigo_actual():
+    users = FakeUsers(_user(totp_enabled=True, totp_secret="sealed:S3"))
+    audit = FakeAuditRepository()
+
+    with pytest.raises(InvalidInput) as exc:
+        TotpSetup(users, FakeCipher(), FakeTotp(), LogAction(audit)).execute(1, "000000")
+
+    assert exc.value.message == "El código TOTP actual es incorrecto o ha caducado."
+    assert users.by_id[1].totp_pending_secret is None
+    assert audit.entries == []
+
+
+def test_totp_confirm_activa_y_revoca_sesiones():
+    users = FakeUsers(_user(totp_pending_secret="sealed:P1"))
+    sessions, audit = FakeSessions(), FakeAuditRepository()
+
+    TotpConfirm(users, FakeCipher(), FakeTotp(), sessions, LogAction(audit)).execute(1, "ok-P1")
+
+    user = users.by_id[1]
+    assert (user.totp_enabled, user.totp_secret, user.totp_pending_secret) == (
+        True, "sealed:P1", None)
+    assert sessions.revoked_users == [1]
+    assert audit.entries == [("totp_confirm", "ok", 1, None)]
+
+
+def test_totp_confirm_sin_pendiente_audita_el_error():
+    users = FakeUsers(_user())
+    sessions, audit = FakeSessions(), FakeAuditRepository()
+
+    with pytest.raises(InvalidInput) as exc:
+        TotpConfirm(users, FakeCipher(), FakeTotp(), sessions, LogAction(audit)).execute(1, "x")
+
+    msg = "No hay un secreto TOTP pendiente de confirmar."
+    assert exc.value.message == msg
+    assert audit.entries == [("totp_confirm", "error", 1, msg)]
+    assert sessions.revoked_users == []
+
+
+def test_totp_disable_con_codigo_valido():
+    users = FakeUsers(_user(totp_enabled=True, totp_secret="sealed:S3"))
+    audit = FakeAuditRepository()
+
+    TotpDisable(users, FakeCipher(), FakeTotp(), LogAction(audit)).execute(1, "ok-S3")
+
+    assert (users.by_id[1].totp_enabled, users.by_id[1].totp_secret) == (False, None)
+    assert audit.entries == [("totp_disable", "ok", 1, None)]
+
+
+def test_totp_disable_ya_desactivado_audita_el_error():
+    users = FakeUsers(_user())
+    audit = FakeAuditRepository()
+
+    with pytest.raises(InvalidInput):
+        TotpDisable(users, FakeCipher(), FakeTotp(), LogAction(audit)).execute(1, "ok-S3")
+
+    assert audit.entries == [
+        ("totp_disable", "error", 1, "El 2FA ya está desactivado para este usuario.")]
+
+
+def test_encrypt_legacy_totp_cifra_solo_lo_que_esta_en_claro():
+    users = FakeUsers(
+        _user(id=1, totp_secret="PLANO", totp_pending_secret="sealed:YA"),
+        _user(id=2, username="bea", email="bea@ejemplo.com", totp_secret="sealed:OK"),
+    )
+
+    assert EncryptLegacyTotp(users, FakeCipher()).execute() == 1
+    assert users.by_id[1].totp_secret == "sealed:PLANO"
+    assert users.by_id[1].totp_pending_secret == "sealed:YA"
+    assert EncryptLegacyTotp(users, FakeCipher()).execute() == 0

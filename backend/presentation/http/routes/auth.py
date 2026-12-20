@@ -9,7 +9,6 @@ from presentation.http import presenters
 from presentation.http.dependencies import Container, container, get_current_user
 from presentation.http.rate_limit import client_address, limiter
 from services import audit as audit_srv
-from services import app_users as app_users_srv
 from services import email_brevo
 from services import email_verification as verification_srv
 from services import password_reset as password_reset_srv
@@ -203,7 +202,8 @@ async def refresh_token(request: Request, c: Container = Depends(container)):
 
 
 @router.post("/totp/setup")
-async def totp_setup(request: Request, user: dict = Depends(get_current_user)):
+async def totp_setup(request: Request, user: dict = Depends(get_current_user),
+                     c: Container = Depends(container)):
     """Genera un secreto TOTP pendiente para el usuario actual (devuelve QR).
 
     Si el 2FA ya está activo, exige el `code` actual para poder re-registrar
@@ -211,14 +211,10 @@ async def totp_setup(request: Request, user: dict = Depends(get_current_user)):
     en silencio.
     """
     try:
-        try:
-            data = await request.json()
-        except Exception:  # noqa: BLE001
-            data = {}
-        result = app_users_srv.generate_totp_secret(user["id"], data.get("code") or None)
-    except app_users_srv.AppUserError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=400)
-    audit_srv.log_action("totp_setup", "ok", app_user_id=user["id"])
+        data = await request.json()
+    except Exception:  # noqa: BLE001
+        data = {}
+    result = c.totp_setup.execute(user["id"], data.get("code") or None)
     return {
         "secret": result["secret"],
         "otpauth_url": result["otpauth_url"],
@@ -227,32 +223,20 @@ async def totp_setup(request: Request, user: dict = Depends(get_current_user)):
 
 
 @router.post("/totp/confirm")
-async def totp_confirm(request: Request, user: dict = Depends(get_current_user)):
+async def totp_confirm(request: Request, user: dict = Depends(get_current_user),
+                       c: Container = Depends(container)):
     """Confirma el código y activa el 2FA del usuario actual."""
     data = await request.json()
-    code = data.get("code") or ""
-    try:
-        app_users_srv.confirm_totp(user["id"], code)
-    except app_users_srv.AppUserError as exc:
-        audit_srv.log_action("totp_confirm", "error", app_user_id=user["id"],
-                             detalle=str(exc))
-        return JSONResponse({"detail": str(exc)}, status_code=400)
-    audit_srv.log_action("totp_confirm", "ok", app_user_id=user["id"])
+    c.totp_confirm.execute(user["id"], data.get("code") or "")
     return {"ok": True}
 
 
 @router.post("/totp/disable")
-async def totp_disable(request: Request, user: dict = Depends(get_current_user)):
+async def totp_disable(request: Request, user: dict = Depends(get_current_user),
+                       c: Container = Depends(container)):
     """Desactiva el 2FA del usuario actual (requiere un código válido)."""
     data = await request.json()
-    code = data.get("code") or ""
-    try:
-        app_users_srv.disable_totp(user["id"], code)
-    except app_users_srv.AppUserError as exc:
-        audit_srv.log_action("totp_disable", "error", app_user_id=user["id"],
-                             detalle=str(exc))
-        return JSONResponse({"detail": str(exc)}, status_code=400)
-    audit_srv.log_action("totp_disable", "ok", app_user_id=user["id"])
+    c.totp_disable.execute(user["id"], data.get("code") or "")
     return {"ok": True}
 
 

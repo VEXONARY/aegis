@@ -6,10 +6,6 @@ delega en el contenedor (repositorio, bloqueo de login y casos de uso).
 
 from __future__ import annotations
 
-import logging
-
-import pyotp
-
 from application.identity.authenticate import lockout_key as _lockout_key
 from bootstrap.container import get_container
 from domain.identity.rules import (  # noqa: F401  (reexportadas)
@@ -18,15 +14,13 @@ from domain.identity.rules import (  # noqa: F401  (reexportadas)
     looks_like_email,
 )
 from domain.shared.errors import InvalidInput
-from infrastructure.persistence.postgres import database as db
-from infrastructure.security import crypto
 from infrastructure.security.login_lockout import (  # noqa: F401  (reexportadas)
     ACCOUNT_MAX_FAILED_ATTEMPTS,
     LOCKOUT_MINUTES,
     MAX_FAILED_ATTEMPTS,
 )
+from infrastructure.security.totp import TOTP_ISSUER  # noqa: F401  (reexportada)
 from presentation.http import presenters
-from services import refresh_tokens
 
 
 class AppUserError(InvalidInput):
@@ -35,13 +29,6 @@ class AppUserError(InvalidInput):
 
 def _dict(user) -> dict | None:
     return None if user is None else presenters.app_user(user)
-
-
-def _get_raw(user_id: int) -> dict | None:
-    row = db.fetch_one("SELECT * FROM app_users WHERE id = ?", (user_id,))
-    if row is None:
-        return None
-    return dict(row)
 
 
 def username_taken(username: str) -> bool:
@@ -182,118 +169,35 @@ def verify_totp_code(user_id: int, code: str | None) -> bool:
 # TOTP (second-factor authentication)
 # ---------------------------------------------------------------------------
 
-TOTP_ISSUER = "Backups Supabase"
-
-# Los secretos TOTP se guardan cifrados con ENCRYPTION_KEY (Fernet): quien lea
-# la base no puede generar los códigos de 2FA. Los tokens Fernet empiezan por
-# «gAAAA»; un secreto base32 en claro (formato antiguo) nunca lo hace.
-_FERNET_PREFIX = "gAAAA"
-
-
-def _seal(secret: str) -> str:
-    return crypto.encrypt(secret)
-
-
-def _open(stored: str | None) -> str | None:
-    """Devuelve el secreto en claro, o None si no hay o no se puede descifrar."""
-    if not stored:
-        return None
-    if not stored.startswith(_FERNET_PREFIX):
-        return stored  # formato antiguo en claro; encrypt_legacy_totp_secrets lo cifra
-    try:
-        return crypto.decrypt(stored)
-    except ValueError:
-        logging.getLogger("security").error(
-            "No se pudo descifrar un secreto TOTP: ¿cambió ENCRYPTION_KEY?"
-        )
-        return None
-
-
 def encrypt_legacy_totp_secrets() -> int:
     """Cifra los secretos TOTP guardados en claro. Devuelve cuántas cuentas cambió."""
-    changed = 0
-    rows = db.fetch_all(
-        "SELECT id, totp_secret, totp_pending_secret FROM app_users "
-        "WHERE totp_secret IS NOT NULL OR totp_pending_secret IS NOT NULL"
-    )
-    for row in rows:
-        updates = {}
-        for column in ("totp_secret", "totp_pending_secret"):
-            value = row[column]
-            if value and not value.startswith(_FERNET_PREFIX):
-                updates[column] = _seal(value)
-        if updates:
-            assignments = ", ".join(f"{column} = ?" for column in updates)
-            db.execute(f"UPDATE app_users SET {assignments} WHERE id = ?",
-                       (*updates.values(), row["id"]))
-            changed += 1
-    return changed
+    return get_container().encrypt_legacy_totp.execute()
 
 
 def totp_enabled_for(user_id: int) -> bool:
-    row = db.fetch_one("SELECT totp_enabled FROM app_users WHERE id = ?", (user_id,))
-    return bool(row and row["totp_enabled"])
+    user = get_container().users.get_by_id(user_id)
+    return bool(user and user.totp_enabled)
 
 
 def generate_totp_secret(user_id: int, code: str | None = None) -> dict:
-    """Genera (y guarda pendiente de confirmación) un secreto TOTP para un usuario.
-
-    Nunca desactiva un 2FA ya activo de forma silenciosa: si la cuenta ya
-    tiene TOTP habilitado se exige el código actual, y el secreto nuevo queda
-    en `totp_pending_secret` sin tocar el secreto en uso hasta el `confirm`.
-    Así una sesión capturada sin pasar el 2FA no puede apagar la verificación
-    de otro usuario, y quien re-registra su dispositivo no se queda sin factor.
-    """
-    user = _get_raw(user_id)
-    if user is None:
-        raise AppUserError("El usuario no existe.")
-    if user.get("totp_enabled"):
-        if not _totp_valid(_open(user.get("totp_secret")) or "", code or ""):
-            raise AppUserError("El código TOTP actual es incorrecto o ha caducado.")
-    secret = pyotp.random_base32()
-    db.execute("UPDATE app_users SET totp_pending_secret = ? WHERE id = ?",
-               (_seal(secret), user_id))
-    otpauth = pyotp.totp.TOTP(secret).provisioning_uri(
-        name=user["username"], issuer_name=TOTP_ISSUER
-    )
-    return {"secret": secret, "otpauth_url": otpauth}
+    """Genera (y guarda pendiente de confirmación) un secreto TOTP para un usuario."""
+    try:
+        return get_container().totp_setup.execute(user_id, code)
+    except InvalidInput as exc:
+        raise AppUserError(exc.message) from None
 
 
 def confirm_totp(user_id: int, code: str) -> None:
     """Valida el código contra el secreto pendiente y activa el 2FA."""
-    user = _get_raw(user_id)
-    if user is None:
-        raise AppUserError("El usuario no existe.")
-    pending = _open(user.get("totp_pending_secret"))
-    if not pending:
-        raise AppUserError("No hay un secreto TOTP pendiente de confirmar.")
-    if not _totp_valid(pending, code):
-        raise AppUserError("El código TOTP es incorrecto o ha caducado.")
-    db.execute(
-        "UPDATE app_users SET totp_secret = ?, totp_pending_secret = NULL, totp_enabled = 1 "
-        "WHERE id = ?",
-        (_seal(pending), user_id),
-    )
-    # Al activar el 2FA se revocan las sesiones abiertas antes de tenerlo:
-    # una cookie de refresh robada deja de servir sin pasar el segundo factor.
-    refresh_tokens.refresh_store.revoke_user_sessions(user_id)
+    try:
+        get_container().totp_confirm.execute(user_id, code)
+    except InvalidInput as exc:
+        raise AppUserError(exc.message) from None
 
 
 def disable_totp(user_id: int, code: str) -> None:
     """Desactiva el 2FA. Requiere el código actual como confirmación."""
-    user = _get_raw(user_id)
-    if user is None:
-        raise AppUserError("El usuario no existe.")
-    if not user.get("totp_enabled"):
-        raise AppUserError("El 2FA ya está desactivado para este usuario.")
-    if not _totp_valid(_open(user["totp_secret"]) or "", code):
-        raise AppUserError("El código TOTP es incorrecto o ha caducado.")
-    db.execute("UPDATE app_users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?",
-               (user_id,))
-
-
-def _totp_valid(secret: str, code: str) -> bool:
     try:
-        return pyotp.TOTP(secret).verify(code.strip(), valid_window=1)
-    except Exception:  # noqa: BLE001
-        return False
+        get_container().totp_disable.execute(user_id, code)
+    except InvalidInput as exc:
+        raise AppUserError(exc.message) from None
