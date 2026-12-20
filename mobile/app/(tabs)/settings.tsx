@@ -1,11 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
-import { BrandLockup } from '@/components/Brand';
 import { useFeedback } from '@/components/Feedback';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
@@ -103,10 +101,6 @@ export default function SettingsScreen() {
             <AppButton title="Cerrar sesión" icon="log-out-outline" variant="secondary" onPress={() => void handleLogout()} />
           </View>
 
-          <View style={styles.footer}>
-            <BrandLockup size={44} />
-            <Text style={styles.version}>Versión {Constants.expoConfig?.version ?? '1.0.0'}</Text>
-          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -133,6 +127,4 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: theme.colors.border, marginLeft: 34 },
   settingLink: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   logout: { marginTop: 28 },
-  footer: { alignItems: 'center', marginTop: 40, opacity: 0.85 },
-  version: { color: theme.colors.textMuted, fontSize: 12, marginTop: 10 },
 });
