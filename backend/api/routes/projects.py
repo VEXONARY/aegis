@@ -17,7 +17,7 @@ from services import connection_limits
 from services import projects as projects_srv
 from services import providers
 from services.providers import postgres as postgres_provider
-from core.config import settings
+from infrastructure.config import settings
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 

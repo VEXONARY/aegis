@@ -15,7 +15,7 @@ import secrets
 import time
 from typing import Any
 
-from core.config import settings
+from infrastructure.config import settings
 
 _ISSUER = "supabase-backups"
 _AUDIENCE = "supabase-backups-api"

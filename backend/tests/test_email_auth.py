@@ -153,7 +153,7 @@ def test_fallo_de_brevo_no_deja_la_cuenta_a_medias(client, db, monkeypatch):
 
 
 def test_sin_brevo_configurado_el_registro_no_esta_disponible(client, db, monkeypatch):
-    import core.config as cfg
+    import infrastructure.config as cfg
 
     monkeypatch.setenv("BREVO_API_KEY", "")
     cfg._settings = None
@@ -358,7 +358,7 @@ def test_login_fallido_es_uniforme(client, sent_emails):
 
 def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
     """Sin este hash ficticio, la respuesta rápida revelaría qué cuentas existen."""
-    from core import security
+    from infrastructure.security import passwords as security
     from services import app_users
 
     calls = []
@@ -370,7 +370,7 @@ def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
 
 
 def test_login_con_contrasena_enorme_se_rechaza_sin_hash(client, sent_emails, monkeypatch):
-    from core import security
+    from infrastructure.security import passwords as security
 
     _verified(client, sent_emails)
     monkeypatch.setattr(security, "verify_password",
@@ -416,7 +416,7 @@ def test_auditoria_del_flujo(client, db, sent_emails):
 # --------------------------------------------------------------------------
 
 def test_migracion_mantiene_habilitadas_las_cuentas_antiguas(db):
-    from core import security
+    from infrastructure.security import passwords as security
 
     db.execute("DROP TABLE identity.email_verifications")
     db.execute("DROP INDEX IF EXISTS identity.app_users_email_lower_key")

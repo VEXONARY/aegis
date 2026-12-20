@@ -43,13 +43,13 @@ def env(monkeypatch, tmp_path):
 
 
 def test_por_defecto_solo_se_confia_en_localhost(env):
-    from core.config import get_settings
+    from infrastructure.config import get_settings
 
     assert get_settings(env).forwarded_allow_ips == "127.0.0.1"
 
 
 def test_confiar_en_cualquier_origen_se_rechaza(monkeypatch, env):
-    from core.config import get_settings
+    from infrastructure.config import get_settings
 
     monkeypatch.setenv("FORWARDED_ALLOW_IPS", "127.0.0.1,*")
     with pytest.raises(RuntimeError) as error:
@@ -77,7 +77,7 @@ def test_cambiar_x_forwarded_for_no_salta_el_limite_de_login(db):
 
 def test_un_proxy_de_confianza_si_indica_la_ip_real(db, monkeypatch):
     """Detrás de un proxy de confianza, cada cliente real tiene su propio límite."""
-    import core.config as cfg
+    import infrastructure.config as cfg
     from api.app import create_app
 
     monkeypatch.setenv("FORWARDED_ALLOW_IPS", "testclient")

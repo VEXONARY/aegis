@@ -13,8 +13,8 @@ import re
 import threading
 import time
 
-from core import db
-from core.config import EMAIL_PATTERN
+from infrastructure.persistence.postgres import database as db
+from infrastructure.config import EMAIL_PATTERN
 from services import app_users, auth_emails, email_brevo, email_verification
 
 USERNAME_PATTERN = re.compile(r"[A-Za-z0-9._-]{3,32}")

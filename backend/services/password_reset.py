@@ -23,8 +23,9 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 
-from core import db, security
-from core.config import settings
+from infrastructure.persistence.postgres import database as db
+from infrastructure.security import passwords as security
+from infrastructure.config import settings
 from services import app_users, auth_emails, email_brevo, refresh_tokens
 from services.email_verification import CODE_DIGITS, new_code
 

@@ -17,8 +17,8 @@ import hashlib
 import secrets
 import time
 
-from core import db
-from core.config import settings
+from infrastructure.persistence.postgres import database as db
+from infrastructure.config import settings
 
 
 def _hash_token(token: str) -> str:

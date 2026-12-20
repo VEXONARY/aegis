@@ -10,9 +10,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from api.deps import get_current_user, require_admin
-from core import crypto
-from core import db
-from core.config import settings
+from infrastructure.security import crypto
+from infrastructure.persistence.postgres import database as db
+from infrastructure.config import settings
 from services import audit as audit_srv
 from services import backup_jobs as jobs_srv
 

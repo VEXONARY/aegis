@@ -7,7 +7,8 @@ sigue usando `accounts` como agrupador para no romper los datos existentes.
 
 from __future__ import annotations
 
-from core import crypto, db
+from infrastructure.security import crypto
+from infrastructure.persistence.postgres import database as db
 
 PROVIDERS = ("supabase", "postgres")
 

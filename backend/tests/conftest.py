@@ -89,8 +89,8 @@ def db(monkeypatch):
     monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
-    import core.config as cfg
-    from core import db as db_mod
+    import infrastructure.config as cfg
+    from infrastructure.persistence.postgres import database as db_mod
 
     cfg._settings = None
     db_mod.init_db()

@@ -10,8 +10,8 @@ from services.app_users import create_app_user
 
 def test_descarga_devuelve_la_copia_con_un_nombre_legible(db, tmp_path):
     from api.app import app
-    from core import crypto
-    from core.config import settings
+    from infrastructure.security import crypto
+    from infrastructure.config import settings
     from services import backup_history, projects
 
     owner = create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")

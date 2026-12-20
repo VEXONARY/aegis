@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fastapi import Depends, Header, HTTPException, status
 
-from core import jwt
+from infrastructure.security import jwt
 from services import access_blacklist, app_users as app_users_srv
 
 

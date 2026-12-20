@@ -14,7 +14,7 @@ from slowapi.errors import RateLimitExceeded
 from api.rate_limit import _client_address, limiter, should_log_rate_limit
 from api.throttle import throttle
 from api.routes import accounts, audit, auth, backups, import_projects, projects
-from core.config import settings
+from infrastructure.config import settings
 from presentation.http.errors import register_error_handlers
 DOCS_URL = "/api/docs"
 REDOC_URL = "/api/redoc"

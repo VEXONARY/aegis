@@ -103,7 +103,7 @@ def test_backups_api_no_expone_ruta_absoluta(db):
     from fastapi.testclient import TestClient
 
     from api.app import app
-    from core import db as db_mod
+    from infrastructure.persistence.postgres import database as db_mod
     from services import accounts as accounts_srv
     from services import projects as projects_srv
     from services.app_users import create_app_user

@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from backup import cleanup
-from core import crypto
+from infrastructure.security import crypto
 
 
 def test_encrypt_decrypt_roundtrip(db):
@@ -16,7 +16,7 @@ def test_decrypt_clave_incorrecta(db, tmp_path, monkeypatch):
     from cryptography.fernet import Fernet
 
     monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
-    import core.config as cfg
+    import infrastructure.config as cfg
     cfg._settings = None
 
     token = crypto.encrypt("secreto")
@@ -41,7 +41,7 @@ def test_encrypt_file_crea_cifrado_sin_claro_legible(db, tmp_path):
 
 def test_barrido_borra_claro_y_conserva_enc(db, tmp_path, monkeypatch):
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
-    import core.config as cfg
+    import infrastructure.config as cfg
     cfg._settings = None
 
     (tmp_path / "backups" / "nexo").mkdir(parents=True)
@@ -66,7 +66,7 @@ def test_run_backup_usa_verify_dump_y_completa(db, tmp_path, monkeypatch):
 
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("BACKUP_KEEP_COUNT", "5")
-    import core.config as cfg
+    import infrastructure.config as cfg
     cfg._settings = None
 
     dest_dir = tmp_path / "backups" / "nexo"
@@ -109,7 +109,7 @@ def test_run_backup_borra_claro_si_falla_el_cifrado(db, tmp_path, monkeypatch):
 
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("BACKUP_KEEP_COUNT", "5")
-    import core.config as cfg
+    import infrastructure.config as cfg
     cfg._settings = None
 
     def fake_run(args, **kwargs):
@@ -162,7 +162,7 @@ def test_run_backup_no_propaga_excepciones(db, tmp_path, monkeypatch):
 def test_backup_paths_unicos_en_mismo_segundo(db, tmp_path, monkeypatch):
     """El nombre lleva microsegundos: dos llamadas rápidas no comparten archivo."""
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
-    import core.config as cfg
+    import infrastructure.config as cfg
     cfg._settings = None
 
     from backup import runner
@@ -185,7 +185,7 @@ def test_run_backup_serializa_por_proyecto(db, tmp_path, monkeypatch):
 
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("BACKUP_KEEP_COUNT", "5")
-    import core.config as cfg
+    import infrastructure.config as cfg
     cfg._settings = None
 
     pg_dump_entradas: list[float] = []

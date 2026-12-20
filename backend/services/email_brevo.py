@@ -10,7 +10,7 @@ import logging
 
 import httpx
 
-from core.config import settings
+from infrastructure.config import settings
 
 logger = logging.getLogger(__name__)
 

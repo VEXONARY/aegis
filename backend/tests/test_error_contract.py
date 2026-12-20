@@ -25,7 +25,7 @@ def _login(client, email, password, **extra):
 
 
 def test_login_con_2fa_y_codigo_malo_marca_totp_required(client, db):
-    from core import crypto
+    from infrastructure.security import crypto
     from services.app_users import create_app_user
 
     user_id = create_app_user("admin_totp", ADMIN_PASSWORD, rol="admin", email="admin_totp@ejemplo.com")

@@ -14,7 +14,7 @@ import hashlib
 import hmac
 import secrets
 
-from core.config import settings
+from infrastructure.config import settings
 
 # Iteraciones aplicadas a los hashes LEGACY (formato antiguo `salt$digest`,
 # sin contador embebido). Los nuevos hashes embeben su recuento.

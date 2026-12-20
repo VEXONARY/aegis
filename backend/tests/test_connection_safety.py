@@ -130,7 +130,7 @@ def test_host_que_no_existe(resolver):
 
 
 def test_redes_autorizadas_en_la_configuracion(monkeypatch):
-    import core.config as cfg
+    import infrastructure.config as cfg
 
     monkeypatch.setenv("CONNECTION_ALLOWED_NETWORKS", "10.0.0.0/8, 100.64.0.0/10")
     cfg._settings = None
@@ -147,7 +147,7 @@ def test_redes_autorizadas_en_la_configuracion(monkeypatch):
 def test_configuracion_de_redes_invalida_falla_al_arrancar(monkeypatch, tmp_path):
     from cryptography.fernet import Fernet
 
-    from core.config import get_settings
+    from infrastructure.config import get_settings
 
     monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())

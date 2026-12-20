@@ -15,8 +15,8 @@ import hmac
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from core import db
-from core.config import settings
+from infrastructure.persistence.postgres import database as db
+from infrastructure.config import settings
 from services import auth_emails, email_brevo
 
 CODE_DIGITS = 6

@@ -9,9 +9,9 @@ from fastapi.responses import JSONResponse
 
 from api.deps import get_current_user
 from api.rate_limit import client_address, limiter
-from core.config import settings
-from core import jwt
-from core.jwt import create_token
+from infrastructure.config import settings
+from infrastructure.security import jwt
+from infrastructure.security.jwt import create_token
 from services import access_blacklist
 from services import audit as audit_srv
 from services import refresh_tokens

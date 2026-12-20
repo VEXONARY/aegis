@@ -67,7 +67,7 @@ class PersistentAccessBlacklist:
         self._last_purge = 0.0
 
     def revoke(self, jti: str, exp: int) -> None:
-        from core import db
+        from infrastructure.persistence.postgres import database as db
         db.execute(
             "INSERT INTO access_token_revocations (jti, expires_at) VALUES (?, ?) "
             "ON CONFLICT(jti) DO UPDATE SET expires_at = excluded.expires_at",
@@ -77,7 +77,7 @@ class PersistentAccessBlacklist:
     def is_revoked(self, jti: str | None) -> bool:
         if not jti:
             return False
-        from core import db
+        from infrastructure.persistence.postgres import database as db
         now = int(time.time())
         self._purge_expired(now)
         # El filtro por expires_at basta para decidir: la limpieza solo libera espacio.
@@ -92,7 +92,7 @@ class PersistentAccessBlacklist:
             if time.monotonic() - self._last_purge < _COOLDOWN_REFRESH_SECONDS and self._last_purge:
                 return
             self._last_purge = time.monotonic()
-        from core import db
+        from infrastructure.persistence.postgres import database as db
         db.execute("DELETE FROM access_token_revocations WHERE expires_at < ?", (now,))
 
 

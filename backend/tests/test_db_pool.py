@@ -133,7 +133,7 @@ def test_execute_many_es_atomico(db):
 
 def test_la_sesion_usa_utc_aunque_el_servidor_tenga_otra_zona(db, monkeypatch):
     """El VPS usa -05 y Supabase UTC: la app siempre trabaja en UTC."""
-    from core import db as db_mod
+    from infrastructure.persistence.postgres import database as db_mod
 
     db_mod.close_pool()
     monkeypatch.setenv("PGTZ", "America/Lima")  # Simula un servidor con otra zona horaria.

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from cryptography.fernet import Fernet
 
-from core.config import get_settings
+from infrastructure.config import get_settings
 
 
 @pytest.fixture()

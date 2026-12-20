@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 import time
 
-from core.config import settings
+from infrastructure.config import settings
 
 
 

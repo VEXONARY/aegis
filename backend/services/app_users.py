@@ -10,7 +10,8 @@ import pyotp
 
 import logging
 
-from core import crypto, db, security
+from infrastructure.security import crypto, passwords as security
+from infrastructure.persistence.postgres import database as db
 from services import refresh_tokens
 
 MAX_FAILED_ATTEMPTS = 8
