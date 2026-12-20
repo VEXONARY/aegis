@@ -69,3 +69,18 @@ def test_origen_comodin_para_desarrollo(monkeypatch):
     )
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "*"
+
+
+def test_preflight_permite_patch_para_editar_el_perfil():
+    from shared.presentation.app import app
+
+    response = TestClient(app).options(
+        "/api/auth/profile",
+        headers={
+            "Origin": "http://localhost:8081",
+            "Access-Control-Request-Method": "PATCH",
+            "Access-Control-Request-Headers": "authorization,content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert "PATCH" in response.headers["access-control-allow-methods"]

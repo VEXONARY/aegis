@@ -98,7 +98,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=settings().cors_allowed_origins,
         allow_credentials=False,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         # Idempotency-Key: la app la envía al pedir una copia (POST /backup-jobs).
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         # Chrome pide permiso expreso cuando una web pública (p. ej. la app en
