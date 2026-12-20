@@ -196,6 +196,64 @@ def test_worker_con_proyecto_inactivo_falla_sin_ejecutar_el_backup():
     assert jobs.finished == [("j1", "failed", "El proyecto ya no está activo.", 1)]
 
 
+class ExplodingRunner:
+    def run(self, project, connection):
+        raise RuntimeError("pg_dump reventó con /ruta/secreta")
+
+
+class ExplodingTargets:
+    def execute(self, project_id):
+        raise RuntimeError("base caída")
+
+
+def test_worker_con_runner_que_lanza_falla_con_detalle_interno():
+    jobs, history, log, offsite = QueueJobs(_job()), FakeHistory(), FakeLog(), FakeOffsite()
+    use_case = RunNextRequestedJob(jobs, FakeTargets(_target()), ExplodingRunner(), history,
+                                   log, offsite)
+    assert use_case.execute() is True
+    detail = "Error interno al ejecutar el backup. Revisa los logs del servidor."
+    # El detalle no filtra el mensaje de la excepción.
+    assert history.records == [(7, "error", None, detail)]
+    assert jobs.finished == [("j1", "failed", detail, 1)]
+    assert log.calls == [("app_backup", "error",
+                          {"app_user_id": 1, "project_id": 7, "detalle": "job=j1: fallo interno"})]
+    assert offsite.calls == 0
+
+
+def test_worker_sin_poder_cargar_el_proyecto_falla_sin_historial():
+    jobs, history, log = QueueJobs(_job()), FakeHistory(), FakeLog()
+    RunNextRequestedJob(jobs, ExplodingTargets(), FakeRunner(None), history, log,
+                        FakeOffsite()).execute()
+    assert jobs.finished == [("j1", "failed", "No se pudo cargar el proyecto.", None)]
+    assert history.records == [] and log.calls == []
+
+
+def test_backup_programado_con_runner_que_lanza_registra_el_error_y_no_lanza():
+    history, log, offsite = FakeHistory(), FakeLog(), FakeOffsite()
+    RunScheduledBackup(FakeTargets(_target()), ExplodingRunner(), history, log,
+                       offsite).execute(7)
+    msg = "Error inesperado ejecutando el backup: pg_dump reventó con /ruta/secreta"
+    assert history.records == [(7, "error", None, msg)]
+    assert log.calls == [("auto_backup", "error", {"project_id": 7, "detalle": msg})]
+    assert offsite.calls == 0
+
+
+def test_backup_programado_sin_poder_cargar_el_proyecto_no_lanza():
+    history, log = FakeHistory(), FakeLog()
+    RunScheduledBackup(ExplodingTargets(), FakeRunner(None), history, log,
+                       FakeOffsite()).execute(7)
+    assert history.records == [] and log.calls == []
+
+
+def test_backup_programado_correcto_registra_audita_y_sube_la_copia():
+    history, log, offsite = FakeHistory(), FakeLog(), FakeOffsite()
+    runner = FakeRunner(BackupResult(ok=True, detalle="ok", ruta_archivo="/b/v.dump.enc"))
+    RunScheduledBackup(FakeTargets(_target()), runner, history, log, offsite).execute(7)
+    assert history.records == [(7, "ok", "/b/v.dump.enc", "ok")]
+    assert log.calls == [("auto_backup", "ok", {"project_id": 7, "detalle": "programado: ok"})]
+    assert offsite.calls == 1
+
+
 def test_backup_programado_fallido_no_sube_la_copia():
     history, log, offsite = FakeHistory(), FakeLog(), FakeOffsite()
     runner = FakeRunner(BackupResult(ok=False, detalle="sin conexión"))

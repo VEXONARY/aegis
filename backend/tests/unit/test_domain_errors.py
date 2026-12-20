@@ -39,7 +39,19 @@ def _app() -> FastAPI:
     def con_espera():
         raise dominio.RateLimited("Espera.", retry_after=900)
 
+    @app.get("/subclase")
+    def subclase_propia():
+        raise ProyectoBloqueado("Proyecto bloqueado.")
+
+    @app.get("/base")
+    def base_pelada():
+        raise dominio.DomainError("Algo no cuadra.")
+
     return app
+
+
+class ProyectoBloqueado(dominio.Conflict):
+    """Subclase sin entrada en STATUS_BY_ERROR: hereda el estado de Conflict."""
 
 
 def test_estados_por_error_son_los_acordados():
@@ -79,3 +91,15 @@ def test_handler_anade_retry_after():
     r = TestClient(_app()).get("/espera")
     assert r.status_code == 429
     assert r.headers["Retry-After"] == "900"
+
+
+def test_subclase_sin_entrada_usa_el_estado_de_su_ancestro():
+    r = TestClient(_app()).get("/subclase")
+    assert r.status_code == 409
+    assert r.json() == {"detail": "Proyecto bloqueado."}
+
+
+def test_domain_error_pelado_responde_400():
+    r = TestClient(_app()).get("/base")
+    assert r.status_code == 400
+    assert r.json() == {"detail": "Algo no cuadra."}
