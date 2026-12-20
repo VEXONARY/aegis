@@ -9,7 +9,7 @@ from modules.projects.application.account_resolver import AccountResolver
 from modules.projects.application.messages import PROJECT_MISSING
 from modules.projects.application.ports import ProjectRepository, ScheduleSync, ScheduleValidator
 from modules.projects.domain import rules
-from shared.application.ports import PatCipher
+from shared.application.ports import SecretCipher
 from shared.domain.errors import InvalidInput
 
 
@@ -18,7 +18,7 @@ class UpdateProject:
         self,
         repo: ProjectRepository,
         accounts: AccountResolver,
-        cipher: PatCipher,
+        cipher: SecretCipher,
         schedule_validator: ScheduleValidator,
         schedule_sync: ScheduleSync,
         log_action: LogAction,

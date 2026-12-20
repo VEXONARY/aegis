@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from modules.accounts.domain.entities import Account, AccountRecord
 from modules.accounts.domain.rules import mask_pat
-from shared.application.ports import PatCipher
+from shared.application.ports import SecretCipher
 
 
-def to_account(record: AccountRecord, cipher: PatCipher) -> Account:
+def to_account(record: AccountRecord, cipher: SecretCipher) -> Account:
     pat = cipher.unseal(record.pat_sealed) if record.pat_sealed else ""
     return Account(
         id=record.id,

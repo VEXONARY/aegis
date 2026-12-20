@@ -5,12 +5,12 @@ from __future__ import annotations
 from modules.accounts.application.ports import AccountRepository
 from modules.accounts.domain.rules import PAT_REQUIRED, validate_provider
 from modules.audit.application.use_cases.log_action import LogAction
-from shared.application.ports import PatCipher
+from shared.application.ports import SecretCipher
 from shared.domain.errors import InvalidInput
 
 
 class UpdateAccount:
-    def __init__(self, repo: AccountRepository, cipher: PatCipher, log_action: LogAction):
+    def __init__(self, repo: AccountRepository, cipher: SecretCipher, log_action: LogAction):
         self._repo = repo
         self._cipher = cipher
         self._log_action = log_action

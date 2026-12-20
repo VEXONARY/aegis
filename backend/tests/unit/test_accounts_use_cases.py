@@ -14,7 +14,7 @@ from modules.accounts.domain.entities import AccountRecord
 from shared.domain.errors import InvalidInput, NotFound
 
 
-class FakePatCipher:
+class FakeSecretCipher:
     def seal(self, pat):
         return "sealed:" + pat
 
@@ -83,7 +83,7 @@ class FakeAuditRepository:
 @pytest.fixture
 def parts():
     repo, audit = FakeAccountRepository(), FakeAuditRepository()
-    return repo, FakePatCipher(), audit, LogAction(audit)
+    return repo, FakeSecretCipher(), audit, LogAction(audit)
 
 
 def test_crear_cuenta_cifra_pat_y_audita(parts):

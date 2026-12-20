@@ -11,9 +11,9 @@ backend/
   main.py              run(): logging, prepare(), scheduler, worker de backups y uvicorn
   app_module.py        AppModule: compone los módulos; prepare() deja base y disco listos
   shared/              lo transversal, sin dominio de negocio (como un CoreModule)
-    shared_module.py   cifrado del PAT y envío de correo
+    shared_module.py   cifrado de secretos (PAT y conexiones) y envío de correo
     domain/            errores de dominio (NotFound, Conflict…)
-    application/       puertos transversales (EmailSender, PatCipher)
+    application/       puertos transversales (EmailSender, SecretCipher)
     infrastructure/    config, base de datos, crypto, sanitize, Brevo, postgres_client/
     presentation/      create_app, traductor de errores, dependencies (auth), límites
   modules/<dominio>/

@@ -32,6 +32,7 @@ from modules.projects.infrastructure.cron import ApschedulerCronValidator
 from modules.projects.infrastructure.projects_repository import PostgresProjectRepository
 from modules.projects.presentation import presenters as projects_presenters
 from shared.domain.errors import InvalidInput, NotFound
+from shared.infrastructure.secret_cipher import FernetSecretCipher
 
 AccountError = InvalidInput
 ProjectError = InvalidInput
@@ -187,7 +188,7 @@ def get_project(
 ) -> dict | None:
     """El proyecto como lo devuelve la API; con `include_secret`, también la
     conexión en claro (`connection_plain`)."""
-    repository = PostgresProjectRepository()
+    repository = PostgresProjectRepository(FernetSecretCipher())
     project = repository.get(project_id, owner_user_id)
     if project is None:
         return None
@@ -200,7 +201,7 @@ def get_project(
 
 
 def get_by_slug(slug: str) -> dict | None:
-    project = PostgresProjectRepository().get_by_slug(slug)
+    project = PostgresProjectRepository(FernetSecretCipher()).get_by_slug(slug)
     return projects_presenters.project(project) if project is not None else None
 
 
@@ -209,7 +210,7 @@ def list_projects(
 ) -> list[dict]:
     if provider:
         provider = project_rules.validate_provider(provider)
-    projects = PostgresProjectRepository().list(only_active, provider, owner_user_id)
+    projects = PostgresProjectRepository(FernetSecretCipher()).list(only_active, provider, owner_user_id)
     return [projects_presenters.project(p) for p in projects]
 
 

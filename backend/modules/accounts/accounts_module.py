@@ -1,6 +1,6 @@
 """AccountsModule: cuentas o grupos de conexión (Supabase con PAT o PostgreSQL directo).
 
-imports:     SharedModule (pat_cipher), AuditModule (log_action)
+imports:     SharedModule (secret_cipher), AuditModule (log_action)
 providers:   PostgresAccountRepository
 exports:     create_account, get_account, list_accounts, update_account,
              delete_account, ensure_default_group
@@ -26,7 +26,7 @@ from shared.shared_module import SharedModule
 class AccountsModule:
     def __init__(self, shared: SharedModule, audit: AuditModule) -> None:
         self.repository: AccountRepository = PostgresAccountRepository()
-        cipher = shared.pat_cipher
+        cipher = shared.secret_cipher
 
         self.create_account = CreateAccount(self.repository, cipher, audit.log_action)
         self.get_account = GetAccount(self.repository, cipher)

@@ -75,7 +75,7 @@ Forma de un módulo (equivalente a `@Module({ imports, providers, controllers, e
 class AccountsModule:
     def __init__(self, shared: SharedModule, audit: AuditModule):   # imports
         repo = PostgresAccountRepository()                           # providers (privados)
-        self.create_account = CreateAccount(repo, shared.pat_cipher, audit.log_action)  # exports
+        self.create_account = CreateAccount(repo, shared.secret_cipher, audit.log_action)  # exports
         self.router = controller.build_router()                      # controller
 ```
 

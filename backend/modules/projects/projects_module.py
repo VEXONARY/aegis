@@ -1,7 +1,7 @@
 """ProjectsModule: proyectos (bases de datos a respaldar), sus conexiones
 y la importación desde Supabase.
 
-imports:     SharedModule (pat_cipher), AuditModule (log_action),
+imports:     SharedModule (secret_cipher), AuditModule (log_action),
              AccountsModule (repository, ensure_default_group, create_account)
 providers:   PostgresProjectRepository, DefaultProviderGateway (postgres y
              supabase), validador de cron, AccountResolver y el
@@ -52,10 +52,10 @@ class ProjectsModule:
     def __init__(self, shared: SharedModule, audit: AuditModule,
                  accounts: AccountsModule) -> None:
         log_action = audit.log_action
-        cipher = shared.pat_cipher
+        cipher = shared.secret_cipher
 
         # --- providers ---
-        repository: ProjectRepository = PostgresProjectRepository()
+        repository: ProjectRepository = PostgresProjectRepository(cipher)
         schedule_validator: ScheduleValidator = ApschedulerCronValidator()
         gateway: ProviderGateway = DefaultProviderGateway()
         connection_limits: ConnectionRateLimiter = InMemoryConnectionLimiter()

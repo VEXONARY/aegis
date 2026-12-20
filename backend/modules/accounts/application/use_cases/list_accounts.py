@@ -5,11 +5,11 @@ from __future__ import annotations
 from modules.accounts.application.account_view import to_account
 from modules.accounts.application.ports import AccountRepository
 from modules.accounts.domain.entities import Account
-from shared.application.ports import PatCipher
+from shared.application.ports import SecretCipher
 
 
 class ListAccounts:
-    def __init__(self, repo: AccountRepository, cipher: PatCipher):
+    def __init__(self, repo: AccountRepository, cipher: SecretCipher):
         self._repo = repo
         self._cipher = cipher
 

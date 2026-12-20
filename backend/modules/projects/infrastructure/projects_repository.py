@@ -1,19 +1,25 @@
 """Repositorio PostgreSQL de `projects`.
 
-Es el único que descifra la conexión guardada: para enmascararla en las
-lecturas y para entregarla en claro con `get_connection`.
+La conexión de cada proyecto se cifra con el `SecretCipher` de shared en
+los dos sentidos: los casos de uso la cifran antes de guardarla
+(`connection_sealed`) y este repositorio, que recibe el mismo cipher, es el
+único que la descifra: para enmascararla en las lecturas y para entregarla
+en claro con `get_connection`.
 """
 
 from __future__ import annotations
 
 from modules.projects.domain.entities import Project, ProjectRecord
 from modules.projects.domain.rules import read_backup_options
-from shared.infrastructure import crypto
+from shared.application.ports import SecretCipher
 from shared.infrastructure import database as db
 from shared.infrastructure.postgres_client import connection as pg_client
 
 
 class PostgresProjectRepository:
+    def __init__(self, cipher: SecretCipher) -> None:
+        self._cipher = cipher
+
     def add(
         self, *, slug, nombre, provider, account_id, connection_sealed, project_ref,
         backup_options, schedule, owner_user_id,
@@ -47,14 +53,14 @@ class PostgresProjectRepository:
             f"{_base_select()} {where}",
             params,
         )
-        return _to_project(row) if row is not None else None
+        return _to_project(row, self._cipher) if row is not None else None
 
     def get_by_slug(self, slug) -> Project | None:
         row = db.fetch_one(
             f"{_base_select()} WHERE p.slug = ?",
             (slug,),
         )
-        return _to_project(row) if row is not None else None
+        return _to_project(row, self._cipher) if row is not None else None
 
     def list(self, only_active=True, provider=None, owner_user_id=None) -> list[Project]:
         sql = _base_select()
@@ -71,7 +77,7 @@ class PostgresProjectRepository:
         if where:
             sql += " WHERE " + " AND ".join(where)
         sql += " ORDER BY p.slug"
-        return [_to_project(r) for r in db.fetch_all(sql, params)]
+        return [_to_project(r, self._cipher) for r in db.fetch_all(sql, params)]
 
     def get_record(self, project_id, owner_user_id=None) -> ProjectRecord | None:
         sql = "SELECT * FROM projects WHERE id = ?"
@@ -143,7 +149,7 @@ class PostgresProjectRepository:
             sql += " AND owner_user_id = ?"
             params += (owner_user_id,)
         row = db.fetch_one(sql, params)
-        return crypto.decrypt(row["connection_encrypted"]) if row is not None else None
+        return self._cipher.unseal(row["connection_encrypted"]) if row is not None else None
 
 
 def _base_select(last_backup_join: bool = True) -> str:
@@ -168,9 +174,9 @@ def _base_select(last_backup_join: bool = True) -> str:
     )
 
 
-def _to_project(row) -> Project:
+def _to_project(row, cipher: SecretCipher) -> Project:
     keys = row.keys()
-    connection_plain = crypto.decrypt(row["connection_encrypted"])
+    connection_plain = cipher.unseal(row["connection_encrypted"])
     return Project(
         id=row["id"],
         slug=row["slug"],
