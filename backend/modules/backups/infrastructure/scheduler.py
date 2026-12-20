@@ -17,8 +17,8 @@ import logging
 
 from apscheduler.triggers.cron import CronTrigger
 
-from backup import offsite as offsite_mod
-from backup import runner as backup_runner
+from modules.backups.infrastructure import offsite as offsite_mod
+from modules.backups.infrastructure import runner as backup_runner
 from services import audit as audit_srv
 from services import backup_history as history_srv
 from services import projects as projects_srv

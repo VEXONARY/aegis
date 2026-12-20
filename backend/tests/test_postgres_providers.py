@@ -3,8 +3,8 @@
 from pathlib import Path
 
 from modules.projects.infrastructure.providers import registry as providers
-from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
-from modules.projects.infrastructure.providers import postgres
+from shared.infrastructure.postgres_client import connection as pg_client
+from shared.infrastructure.postgres_client.errors import friendly_db_error
 
 
 def test_registro_de_proveedores():
@@ -31,7 +31,7 @@ def test_cloud_status_no_aplica_a_postgres():
 
 
 def test_parse_dsn_descompone_y_decodifica():
-    data = postgres.parse_dsn(
+    data = pg_client.parse_dsn(
         "postgresql://alice:p%40ss@db.example.com:6543/mi%20base?sslmode=require"
     )
     assert data == {
@@ -45,42 +45,42 @@ def test_parse_dsn_descompone_y_decodifica():
 
 
 def test_parse_dsn_puerto_por_defecto():
-    data = postgres.parse_dsn("postgres://user:pass@host/db")
+    data = pg_client.parse_dsn("postgres://user:pass@host/db")
     assert data["port"] == 5432
     assert data["sslmode"] is None
 
 
 def test_validate_dsn():
-    ok, _ = postgres.validate_dsn("postgresql://user:pass@host:5432/db")
+    ok, _ = pg_client.validate_dsn("postgresql://user:pass@host:5432/db")
     assert ok is True
 
-    ok, detalle = postgres.validate_dsn("mysql://user:pass@host/db")
+    ok, detalle = pg_client.validate_dsn("mysql://user:pass@host/db")
     assert ok is False and "postgresql" in detalle
 
-    ok, detalle = postgres.validate_dsn("postgresql://host")
+    ok, detalle = pg_client.validate_dsn("postgresql://host")
     assert ok is False and "base de datos" in detalle
 
 
 def test_psql_env_no_pone_la_clave_en_argv():
     connection = "postgresql://user:s3cr3t@host:5432/db?sslmode=require"
-    env = postgres.psql_env(connection, timeout=7)
+    env = pg_client.psql_env(connection, timeout=7)
 
     assert env["PGPASSWORD"] == "s3cr3t"
     assert env["PGSSLMODE"] == "require"
     assert env["PGCONNECT_TIMEOUT"] == "7"
 
-    args = postgres.psql_command(connection, "SELECT 1")
+    args = pg_client.psql_command(connection, "SELECT 1")
     assert "s3cr3t" not in " ".join(args)
     assert "--host" in args and "--username" in args and "--dbname" in args
 
 
 def test_psql_env_sin_password():
-    env = postgres.psql_env("postgresql://host/db")
+    env = pg_client.psql_env("postgresql://host/db")
     assert "PGPASSWORD" not in env
 
 
 def test_dump_command_usa_entorno_y_opciones(db):
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     args, env = runner._dump_command(
         "postgresql://alice:s3cr3t@db.example.com:6543/app?sslmode=require",
@@ -100,7 +100,7 @@ def test_dump_command_usa_entorno_y_opciones(db):
 
 
 def test_dump_command_sin_opciones(db):
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     args, _ = runner._dump_command(
         "postgresql://u:p@h:5432/d", Path("/tmp/x.dump"), {}
@@ -110,7 +110,7 @@ def test_dump_command_sin_opciones(db):
 
 
 def test_build_dsn_y_mask_dsn():
-    dsn = postgres.build_dsn(
+    dsn = pg_client.build_dsn(
         host="db.example.com",
         port=6543,
         dbname="app",
@@ -119,21 +119,21 @@ def test_build_dsn_y_mask_dsn():
         sslmode="require",
     )
     assert dsn.startswith("postgresql://alice:")
-    parsed = postgres.parse_dsn(dsn)
+    parsed = pg_client.parse_dsn(dsn)
     assert parsed["host"] == "db.example.com"
     assert parsed["port"] == 6543
     assert parsed["dbname"] == "app"
     assert parsed["user"] == "alice"
     assert parsed["password"] == "p@ss:word"
     assert parsed["sslmode"] == "require"
-    masked = postgres.mask_dsn(dsn)
+    masked = pg_client.mask_dsn(dsn)
     assert "p%40ss%3Aword" not in masked
     assert "alice:••••@db.example.com:6543/app" in masked
     assert "sslmode=require" in masked
 
 
 def test_connection_info_no_expone_password():
-    info = postgres.connection_info("postgresql://alice:secret@h:5432/db?sslmode=verify-full")
+    info = pg_client.connection_info("postgresql://alice:secret@h:5432/db?sslmode=verify-full")
     assert info == {
         "host": "h",
         "port": 5432,
@@ -150,7 +150,7 @@ def test_dump_command_rechaza_dsn_antiguo_clave_valor(db):
     parámetro de libpq: ya no se acepta (auditoría 2026-12-16, hallazgo 3)."""
     import pytest
 
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     legacy = "host=db.example.com port=5432 user=u password=p dbname=d"
     with pytest.raises(ValueError):

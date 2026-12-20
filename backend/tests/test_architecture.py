@@ -12,8 +12,7 @@ Estructura vigilada:
     app_module.py            compone los módulos (solo lo importan main.py,
                              shared/presentation/dependencies.py y las pruebas)
 
-Los paquetes heredados `services/` y `backup/` no se vigilan: desaparecen en
-la Task 9.
+El paquete heredado `services/` no se vigila: desaparece en la Task 9.
 """
 
 from __future__ import annotations
@@ -29,8 +28,8 @@ CAPAS = ("domain", "application", "infrastructure", "presentation")
 # Excepciones explícitas a «nadie importa app_module»: el punto de entrada y
 # el proveedor de `Depends` de las rutas (las pruebas no se recorren).
 PUEDEN_IMPORTAR_APP_MODULE = frozenset({"main.py", "shared/presentation/dependencies.py"})
-# Paquetes heredados sin vigilar (sus fachadas usan AppModule); la Task 9 los borra.
-HEREDADOS = ("services/", "backup/")
+# Paquete heredado sin vigilar (sus fachadas usan AppModule); la Task 9 los borra.
+HEREDADOS = ("services/",)
 
 
 # --- Lectura de imports ------------------------------------------------------

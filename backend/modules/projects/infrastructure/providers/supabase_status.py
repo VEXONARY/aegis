@@ -1,31 +1,12 @@
-"""Comprobaciones de estado de un proyecto (conexión y proveedor cloud)."""
+"""Estado de un proyecto en la Management API de Supabase."""
 
 from __future__ import annotations
 
-import shutil
-
 import httpx
 
-from modules.projects.infrastructure.providers import postgres as postgres_provider
 from modules.projects.infrastructure.providers import supabase_api as api_srv
 
 SUPABASE_API = "https://api.supabase.com"
-
-
-def check_database_connection(conn_str: str) -> tuple[bool, str]:
-    """Prueba de conexión a la base vía psql ('SELECT 1'/versión).
-
-    Bloqueante; invocarla desde asyncio con `asyncio.to_thread`. Funciona
-    igual para Supabase y para cualquier PostgreSQL.
-    """
-    if shutil.which("psql") is None:
-        return False, "El binario psql no está disponible (instala postgresql-client)."
-
-    result = postgres_provider.test_connection(conn_str, timeout=20)
-    if not result.ok:
-        return False, result.detalle
-    extra = f" · PostgreSQL {result.server_version}" if result.server_version else ""
-    return True, f"La base de datos responde correctamente{extra}."
 
 
 def check_supabase_api(project_ref: str, pat: str) -> tuple[bool, str]:

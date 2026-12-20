@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from backup import offsite as offsite_mod
-from backup import runner
+from modules.backups.infrastructure import offsite as offsite_mod
+from modules.backups.infrastructure import runner
 from services import audit as audit_srv
 from services import backup_history as history_srv
 from services import backup_jobs as jobs_srv

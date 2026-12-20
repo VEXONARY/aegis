@@ -14,8 +14,8 @@ from urllib.parse import quote, urlparse, urlunparse
 
 import httpx
 
-from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
 from shared.infrastructure import sanitize
+from shared.infrastructure.postgres_client.errors import friendly_db_error
 
 logger = logging.getLogger(__name__)
 

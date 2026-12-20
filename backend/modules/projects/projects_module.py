@@ -4,7 +4,7 @@ y la importación desde Supabase.
 imports:     SharedModule (pat_cipher), AuditModule (log_action),
              AccountsModule (repository, ensure_default_group, create_account)
 providers:   PostgresProjectRepository, DefaultProviderGateway (postgres y
-             supabase), validador de cron, ScheduleSync, AccountResolver y el
+             supabase), validador de cron, AccountResolver y el
              límite en memoria de pruebas de conexión
 exports:     los casos de uso de /api/projects y /api/import;
              repository y schedule_validator (solo para las fachadas
@@ -25,6 +25,7 @@ from modules.projects.application.ports import (
     ScheduleSync,
     ScheduleValidator,
 )
+from modules.projects.application.schedule_relay import ScheduleSyncRelay
 from modules.projects.application.use_cases.connection_status import ConnectionStatus
 from modules.projects.application.use_cases.create_project import CreateProject
 from modules.projects.application.use_cases.delete_project import DeleteProject
@@ -40,7 +41,6 @@ from modules.projects.infrastructure.cron import ApschedulerCronValidator
 from modules.projects.infrastructure.projects_repository import PostgresProjectRepository
 from modules.projects.infrastructure.providers.connection_limits import InMemoryConnectionLimiter
 from modules.projects.infrastructure.providers.gateway import DefaultProviderGateway
-from modules.projects.infrastructure.schedule_sync import SchedulerJobsSync
 from modules.projects.presentation import controller, import_controller
 from shared.shared_module import SharedModule
 
@@ -55,8 +55,10 @@ class ProjectsModule:
         self.repository: ProjectRepository = PostgresProjectRepository()
         self.schedule_validator: ScheduleValidator = ApschedulerCronValidator()
         gateway: ProviderGateway = DefaultProviderGateway()
-        schedule_sync: ScheduleSync = SchedulerJobsSync()
         connection_limits: ConnectionRateLimiter = InMemoryConnectionLimiter()
+        # app_module.py conecta el relé con el scheduler de BackupsModule.
+        self.schedule_sync = ScheduleSyncRelay()
+        schedule_sync: ScheduleSync = self.schedule_sync
         project_accounts = AccountResolver(accounts.repository, accounts.ensure_default_group)
 
         # --- exports ---

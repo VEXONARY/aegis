@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from modules.projects.infrastructure.providers import postgres
+from shared.infrastructure.postgres_client import connection as pg_client
 
 PUBLIC_IP = "34.120.10.20"
 
@@ -28,7 +29,7 @@ def _fake_resolver(mapping):
 @pytest.fixture()
 def resolver(monkeypatch):
     mapping = {"db.ejemplo.com": [PUBLIC_IP]}
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver(mapping))
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver(mapping))
     return mapping
 
 
@@ -44,29 +45,29 @@ def resolver(monkeypatch):
 ])
 def test_nombre_de_base_con_parametros_se_rechaza(dbname):
     with pytest.raises(ValueError):
-        postgres.build_dsn(host="db.ejemplo.com", dbname=dbname, username="u", password="p")
+        pg_client.build_dsn(host="db.ejemplo.com", dbname=dbname, username="u", password="p")
 
 
 def test_uri_con_parametros_codificados_se_rechaza():
     with pytest.raises(ValueError):
-        postgres.parse_dsn("postgresql://u:p@db.ejemplo.com:5432/dbname%3Dx%20host%3D10.0.0.5")
+        pg_client.parse_dsn("postgresql://u:p@db.ejemplo.com:5432/dbname%3Dx%20host%3D10.0.0.5")
 
 
 @pytest.mark.parametrize("host", ["/var/run/postgresql", "a.com,b.com", "db ejemplo.com", "host=x"])
 def test_host_no_valido_se_rechaza(host):
     with pytest.raises(ValueError):
-        postgres.build_dsn(host=host, dbname="postgres")
+        pg_client.build_dsn(host=host, dbname="postgres")
 
 
 @pytest.mark.parametrize("user", ["u=x", "usuario\x00", "a\nb"])
 def test_usuario_no_valido_se_rechaza(user):
     with pytest.raises(ValueError):
-        postgres.build_dsn(host="db.ejemplo.com", dbname="postgres", username=user, password="p")
+        pg_client.build_dsn(host="db.ejemplo.com", dbname="postgres", username=user, password="p")
 
 
 def test_sslmode_desconocido_se_rechaza():
     with pytest.raises(ValueError):
-        postgres.build_dsn(host="db.ejemplo.com", dbname="postgres", sslmode="disable host=x")
+        pg_client.build_dsn(host="db.ejemplo.com", dbname="postgres", sslmode="disable host=x")
 
 
 @pytest.mark.parametrize("dbname,user,host", [
@@ -75,22 +76,22 @@ def test_sslmode_desconocido_se_rechaza():
     ("Ventas 2026", "ana@empresa", "[2001:db8::1]"),
 ])
 def test_valores_normales_se_aceptan(dbname, user, host):
-    dsn = postgres.build_dsn(host=host, dbname=dbname, username=user, password="p=s s", sslmode="require")
-    data = postgres.parse_dsn(dsn)
+    dsn = pg_client.build_dsn(host=host, dbname=dbname, username=user, password="p=s s", sslmode="require")
+    data = pg_client.parse_dsn(dsn)
     assert data["dbname"] == dbname
     assert data["user"] == user
     assert data["password"] == "p=s s"
 
 
 def test_pg_dump_no_acepta_cadenas_que_no_son_uri(tmp_path):
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     with pytest.raises(ValueError):
         runner._dump_command("host=10.0.0.5 dbname=postgres", tmp_path / "x.dump", None)
 
 
 def test_pg_dump_rechaza_nombre_de_base_inyectado(tmp_path, resolver):
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     bad = "postgresql://u:p@db.ejemplo.com:5432/dbname%3Dx%20host%3D10.0.0.5"
     with pytest.raises(ValueError):
@@ -106,26 +107,26 @@ def test_pg_dump_rechaza_nombre_de_base_inyectado(tmp_path, resolver):
     "169.254.169.254", "0.0.0.0", "::1", "::ffff:127.0.0.1", "fd00::1", "fe80::1",
 ])
 def test_redes_internas_bloqueadas(monkeypatch, ip):
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"interno.ejemplo.com": [ip]}))
-    with pytest.raises(postgres.ConnectionTargetError) as error:
-        postgres.resolve_destination("interno.ejemplo.com", 5432)
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"interno.ejemplo.com": [ip]}))
+    with pytest.raises(pg_client.ConnectionTargetError) as error:
+        pg_client.resolve_destination("interno.ejemplo.com", 5432)
     assert "privad" in str(error.value)
 
 
 def test_nombre_que_resuelve_a_una_ip_interna_tambien_se_bloquea(monkeypatch):
-    monkeypatch.setattr(postgres, "_getaddrinfo",
+    monkeypatch.setattr(pg_client, "_getaddrinfo",
                         _fake_resolver({"mixto.ejemplo.com": [PUBLIC_IP, "10.0.0.7"]}))
-    with pytest.raises(postgres.ConnectionTargetError):
-        postgres.resolve_destination("mixto.ejemplo.com", 5432)
+    with pytest.raises(pg_client.ConnectionTargetError):
+        pg_client.resolve_destination("mixto.ejemplo.com", 5432)
 
 
 def test_ip_publica_permitida(resolver):
-    assert postgres.resolve_destination("db.ejemplo.com", 5432) == PUBLIC_IP
+    assert pg_client.resolve_destination("db.ejemplo.com", 5432) == PUBLIC_IP
 
 
 def test_host_que_no_existe(resolver):
-    with pytest.raises(postgres.ConnectionTargetError) as error:
-        postgres.resolve_destination("no-existe.ejemplo.com", 5432)
+    with pytest.raises(pg_client.ConnectionTargetError) as error:
+        pg_client.resolve_destination("no-existe.ejemplo.com", 5432)
     assert "No encontramos ese servidor" in str(error.value)
 
 
@@ -134,12 +135,12 @@ def test_redes_autorizadas_en_la_configuracion(monkeypatch):
 
     monkeypatch.setenv("CONNECTION_ALLOWED_NETWORKS", "10.0.0.0/8, 100.64.0.0/10")
     cfg._settings = None
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"nas.local": ["10.1.2.3"], "vps": ["100.80.1.2"], "otro": ["192.168.1.5"]}))
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"nas.local": ["10.1.2.3"], "vps": ["100.80.1.2"], "otro": ["192.168.1.5"]}))
     try:
-        assert postgres.resolve_destination("nas.local", 5432) == "10.1.2.3"
-        assert postgres.resolve_destination("vps", 5432) == "100.80.1.2"
-        with pytest.raises(postgres.ConnectionTargetError):
-            postgres.resolve_destination("otro", 5432)
+        assert pg_client.resolve_destination("nas.local", 5432) == "10.1.2.3"
+        assert pg_client.resolve_destination("vps", 5432) == "100.80.1.2"
+        with pytest.raises(pg_client.ConnectionTargetError):
+            pg_client.resolve_destination("otro", 5432)
     finally:
         cfg._settings = None
 
@@ -162,12 +163,12 @@ def test_configuracion_de_redes_invalida_falla_al_arrancar(monkeypatch, tmp_path
 def test_psql_se_conecta_a_la_ip_comprobada(resolver):
     """PGHOSTADDR fija la IP revisada: un cambio de DNS entre la comprobación
     y la conexión no lleva a otra máquina."""
-    env = postgres.psql_env("postgresql://u:p@db.ejemplo.com:5432/postgres")
+    env = pg_client.psql_env("postgresql://u:p@db.ejemplo.com:5432/postgres")
     assert env["PGHOSTADDR"] == PUBLIC_IP
 
 
 def test_prueba_de_conexion_bloqueada_no_lanza_psql(monkeypatch):
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
     monkeypatch.setattr(postgres.shutil, "which", lambda name: "/usr/bin/psql")
     monkeypatch.setattr(postgres.subprocess, "run",
                         lambda *a, **k: pytest.fail("no debe ejecutar psql"))
@@ -178,17 +179,17 @@ def test_prueba_de_conexion_bloqueada_no_lanza_psql(monkeypatch):
 
 
 def test_pg_dump_bloquea_redes_internas(monkeypatch, tmp_path):
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"interno": ["10.0.0.9"]}))
-    with pytest.raises(postgres.ConnectionTargetError):
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"interno": ["10.0.0.9"]}))
+    with pytest.raises(pg_client.ConnectionTargetError):
         runner._dump_command("postgresql://u:p@interno:5432/postgres", tmp_path / "x.dump", None)
 
 
 def test_backup_hacia_red_interna_falla_con_mensaje_claro(monkeypatch, tmp_path):
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"interno": ["10.0.0.9"]}))
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"interno": ["10.0.0.9"]}))
     monkeypatch.setattr(runner, "backup_path_for", lambda slug: (tmp_path, tmp_path / f"{slug}.dump"))
     monkeypatch.setattr(runner.subprocess, "run", lambda *a, **k: pytest.fail("no debe lanzar pg_dump"))
     result = runner.run_backup({"id": 999, "slug": "interna",
@@ -218,7 +219,7 @@ def _fields(host="localhost"):
 def test_api_prueba_de_conexion_a_localhost_se_bloquea(db, monkeypatch):
     from shared.presentation.app import create_app
 
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
     monkeypatch.setattr(postgres.shutil, "which", lambda name: "/usr/bin/psql")
     monkeypatch.setattr(postgres.subprocess, "run", lambda *a, **k: pytest.fail("no debe ejecutar psql"))
     with TestClient(create_app()) as client:
@@ -242,7 +243,7 @@ def test_api_prueba_de_conexion_tiene_limite_por_usuario(db, monkeypatch):
     from shared.presentation.app import create_app
     from modules.projects.infrastructure.providers import connection_limits
 
-    monkeypatch.setattr(postgres, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"localhost": ["127.0.0.1"]}))
     with TestClient(create_app()) as client:
         headers = _headers(client)
         codes = [client.post("/api/projects/test-connection", json=_fields(), headers=headers).status_code

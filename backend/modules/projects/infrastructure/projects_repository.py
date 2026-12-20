@@ -8,9 +8,9 @@ from __future__ import annotations
 
 from modules.projects.domain.entities import Project, ProjectRecord
 from modules.projects.domain.rules import read_backup_options
-from modules.projects.infrastructure.providers import postgres as postgres_provider
-from shared.infrastructure import database as db
 from shared.infrastructure import crypto
+from shared.infrastructure import database as db
+from shared.infrastructure.postgres_client import connection as pg_client
 
 
 class PostgresProjectRepository:
@@ -186,8 +186,8 @@ def _to_project(row) -> Project:
         activo=bool(row["activo"]),
         owner_user_id=row["owner_user_id"],
         created_at=row["created_at"],
-        connection_masked=postgres_provider.mask_dsn(connection_plain),
-        connection_info=postgres_provider.connection_info(connection_plain),
+        connection_masked=pg_client.mask_dsn(connection_plain),
+        connection_info=pg_client.connection_info(connection_plain),
         ultimo_backup=row["ultimo_backup"] if "ultimo_backup" in keys else None,
         ultimo_tamano=row["ultimo_tamano"] if "ultimo_tamano" in keys else None,
     )

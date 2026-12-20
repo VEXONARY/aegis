@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from modules.projects.infrastructure.providers import supabase_api as _api
 from modules.projects.infrastructure.providers import postgres as _postgres
+from modules.projects.infrastructure.providers import supabase_api as _api
+from modules.projects.infrastructure.providers import supabase_status
 from modules.projects.infrastructure.providers.base import ConnectionTest, ProviderCapabilities
 
 capabilities = ProviderCapabilities(
@@ -39,6 +40,4 @@ def test_connection(connection: str, timeout: int = 15) -> ConnectionTest:
 
 def cloud_status(project_ref: str, pat: str) -> tuple[bool, str]:
     """Consulta el estado del proyecto en la Management API de Supabase."""
-    from backup import monitor
-
-    return monitor.check_supabase_api(project_ref, pat)
+    return supabase_status.check_supabase_api(project_ref, pat)

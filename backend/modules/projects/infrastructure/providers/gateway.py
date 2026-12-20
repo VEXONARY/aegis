@@ -1,25 +1,26 @@
 """Adaptador `ProviderGateway`: PostgreSQL genérico y Management API de Supabase.
 
-Los módulos se consultan en cada llamada (`postgres.test_connection`,
+Los módulos se consultan en cada llamada (`registry.get_provider(...).test_connection`,
 `supabase_api.list_projects`...), así las pruebas pueden sustituirlos.
 """
 
 from __future__ import annotations
 
 from modules.projects.domain.entities import ConnectionTest
-from modules.projects.infrastructure.providers import postgres, registry, supabase_api
+from modules.projects.infrastructure.providers import registry, supabase_api
 from shared.domain.errors import InvalidInput
+from shared.infrastructure.postgres_client import connection as pg_client
 
 
 class DefaultProviderGateway:
     def build_dsn(self, *, host, port, dbname, username, password, sslmode) -> str:
-        return postgres.build_dsn(
+        return pg_client.build_dsn(
             host=host, port=port, dbname=dbname, username=username,
             password=password, sslmode=sslmode,
         )
 
     def stored_password(self, dsn: str) -> str | None:
-        return postgres.parse_dsn(dsn).get("password")
+        return pg_client.parse_dsn(dsn).get("password")
 
     def test_connection(self, provider, dsn, timeout=None) -> ConnectionTest:
         module = registry.get_provider(provider)

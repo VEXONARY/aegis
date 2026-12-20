@@ -5,7 +5,7 @@ from pathlib import Path
 
 def test_rel_key_con_prefijo(db, tmp_path, monkeypatch):
     import shared.infrastructure.config as cfg
-    from backup import offsite
+    from modules.backups.infrastructure import offsite
 
     base = tmp_path / "backups"
     (base / "nexo").mkdir(parents=True)
@@ -21,7 +21,7 @@ def test_rel_key_con_prefijo(db, tmp_path, monkeypatch):
 
 def test_deshabilitado_no_subirna_nada(db, monkeypatch):
     import shared.infrastructure.config as cfg
-    from backup import offsite
+    from modules.backups.infrastructure import offsite
 
     monkeypatch.setenv("OFFSITE_ENABLED", "")
     cfg._settings = None
@@ -32,7 +32,7 @@ def test_deshabilitado_no_subirna_nada(db, monkeypatch):
 
 def test_retencion_borra_solo_los_mas_viejos(db, monkeypatch):
     import shared.infrastructure.config as cfg
-    from backup import offsite
+    from modules.backups.infrastructure import offsite
 
     class FakeClient:
         def __init__(self):
@@ -65,7 +65,7 @@ def test_retencion_por_proyecto_no_mezcla_slugs(db, monkeypatch):
     """Regresión: la retención no se aplica de forma global-alfabética, que
     podía borrar los respaldos recientes de un proyecto en favor de otro."""
     import shared.infrastructure.config as cfg
-    from backup import offsite
+    from modules.backups.infrastructure import offsite
 
     class FakeClient:
         def __init__(self):
@@ -98,7 +98,7 @@ def test_retencion_por_proyecto_no_mezcla_slugs(db, monkeypatch):
 def test_prefix_vacio_no_desactiva_la_retencion(db, monkeypatch):
     """C5: aunque OFFSET_PREFIX llegue vacío, la retención sigue lista objetos."""
     import shared.infrastructure.config as cfg
-    from backup import offsite
+    from modules.backups.infrastructure import offsite
 
     monkeypatch.setenv("OFFSITE_PREFIX", "")
     cfg._settings = None

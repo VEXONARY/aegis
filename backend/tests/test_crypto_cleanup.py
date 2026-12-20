@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from backup import cleanup
+from modules.backups.infrastructure import cleanup
 from shared.infrastructure import crypto
 
 
@@ -61,7 +61,7 @@ def test_barrido_borra_claro_y_conserva_enc(db, tmp_path, monkeypatch):
 def test_run_backup_usa_verify_dump_y_completa(db, tmp_path, monkeypatch):
     """Regresión: run_backup debe llamar a verify_dump (no _verify_dump)."""
     import subprocess
-    from backup import runner
+    from modules.backups.infrastructure import runner
     from services import projects as projects_srv
 
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
@@ -105,7 +105,7 @@ def test_run_backup_usa_verify_dump_y_completa(db, tmp_path, monkeypatch):
 def test_run_backup_borra_claro_si_falla_el_cifrado(db, tmp_path, monkeypatch):
     """Regresión: si el cifrado del .dump falla, no queda ningún claro en disco."""
     import subprocess
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("BACKUP_KEEP_COUNT", "5")
@@ -146,7 +146,7 @@ def test_run_backup_borra_claro_si_falla_el_cifrado(db, tmp_path, monkeypatch):
 
 def test_run_backup_no_propaga_excepciones(db, tmp_path, monkeypatch):
     """Regresión: un error inesperado no debe escapar y matar al scheduler."""
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     def boom(_project):
         raise RuntimeError("boom interno")
@@ -165,7 +165,7 @@ def test_backup_paths_unicos_en_mismo_segundo(db, tmp_path, monkeypatch):
     import shared.infrastructure.config as cfg
     cfg._settings = None
 
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     names = [runner.backup_path_for("nexo")[1].name for _ in range(5)]
     assert len(names) == len(set(names))
@@ -181,7 +181,7 @@ def test_run_backup_serializa_por_proyecto(db, tmp_path, monkeypatch):
     import time as _time
     from pathlib import Path
 
-    from backup import runner
+    from modules.backups.infrastructure import runner
 
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("BACKUP_KEEP_COUNT", "5")

@@ -123,7 +123,7 @@ def _dns_de_prueba(monkeypatch):
     ficticia y las IP literales a sí mismas (las internas siguen bloqueadas)."""
     import socket
 
-    from modules.projects.infrastructure.providers import postgres
+    from shared.infrastructure.postgres_client import connection as pg_client
 
     def resolve(host, port, *args, **kwargs):
         try:
@@ -134,4 +134,4 @@ def _dns_de_prueba(monkeypatch):
         family = socket.AF_INET6 if ":" in ip else socket.AF_INET
         return [(family, socket.SOCK_STREAM, 6, "", (ip, port))]
 
-    monkeypatch.setattr(postgres, "_getaddrinfo", resolve)
+    monkeypatch.setattr(pg_client, "_getaddrinfo", resolve)
