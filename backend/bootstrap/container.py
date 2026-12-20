@@ -8,14 +8,18 @@ from functools import cached_property
 from application.audit.list_audit import ListAudit
 from application.audit.log_action import LogAction
 from application.identity.authenticate import Authenticate
+from application.identity.check_reset_code import CheckResetCode
 from application.identity.email_verification import EmailVerification
 from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
 from application.identity.get_me import GetMe
 from application.identity.login import Login
 from application.identity.logout import Logout
+from application.identity.purge_identity import PurgeIdentity
 from application.identity.refresh_session import RefreshSession
 from application.identity.register import NoticeCooldown, Register
+from application.identity.request_password_reset import RequestPasswordReset
 from application.identity.resend_code import ResendCode
+from application.identity.reset_password import ResetPassword
 from application.identity.totp_confirm import TotpConfirm
 from application.identity.totp_disable import TotpDisable
 from application.identity.totp_setup import TotpSetup
@@ -31,6 +35,7 @@ from application.ports.identity import (
     EmailCodeStore,
     LoginLockout,
     PasswordHasher,
+    PasswordResetStore,
     RefreshSessionStore,
     TokenService,
     TotpService,
@@ -42,6 +47,9 @@ from infrastructure.email.brevo import BrevoEmailSender
 from infrastructure.email.templates import AegisEmailTemplates
 from infrastructure.persistence.postgres.audit_repository import PostgresAuditRepository
 from infrastructure.persistence.postgres.email_codes_repository import PostgresEmailCodeRepository
+from infrastructure.persistence.postgres.password_resets_repository import (
+    PostgresPasswordResetRepository,
+)
 from infrastructure.persistence.postgres.refresh_sessions_repository import (
     PostgresRefreshSessionRepository,
 )
@@ -200,6 +208,47 @@ class Container:
     @cached_property
     def resend_code(self) -> ResendCode:
         return ResendCode(self.email_verification, self.log_action)
+
+    @cached_property
+    def password_resets(self) -> PasswordResetStore:
+        return PostgresPasswordResetRepository()
+
+    @cached_property
+    def request_password_reset(self) -> RequestPasswordReset:
+        return RequestPasswordReset(
+            self.users,
+            self.password_resets,
+            self.code_hasher,
+            self.email_sender,
+            self.email_templates,
+            self.clock,
+            settings().email_code_ttl_minutes,
+            self.log_action,
+        )
+
+    @cached_property
+    def check_reset_code(self) -> CheckResetCode:
+        return CheckResetCode(self.users, self.password_resets, self.code_hasher, self.clock,
+                              self.log_action)
+
+    @cached_property
+    def reset_password(self) -> ResetPassword:
+        return ResetPassword(
+            self.users,
+            self.password_resets,
+            self.code_hasher,
+            self.password_hasher,
+            self.refresh_sessions,
+            self.login_lockout,
+            self.email_sender,
+            self.email_templates,
+            self.clock,
+            self.log_action,
+        )
+
+    @cached_property
+    def purge_identity(self) -> PurgeIdentity:
+        return PurgeIdentity(self.password_resets, self.clock)
 
 
 _container: Container | None = None

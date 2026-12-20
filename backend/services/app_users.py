@@ -93,11 +93,6 @@ def reset_failed_logins(username: str, ip: str | None = None) -> None:
     get_container().login_lockout.reset(username, ip)
 
 
-def clear_failed_logins(username: str) -> None:
-    """Quita los intentos fallidos de una cuenta desde todas las IP."""
-    get_container().login_lockout.clear(username)
-
-
 def update_app_user(
     user_id: int,
     username: str | None = None,

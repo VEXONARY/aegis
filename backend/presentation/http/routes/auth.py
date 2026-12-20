@@ -8,8 +8,6 @@ from fastapi.responses import JSONResponse
 from presentation.http import presenters
 from presentation.http.dependencies import Container, container, get_current_user
 from presentation.http.rate_limit import client_address, limiter
-from services import audit as audit_srv
-from services import password_reset as password_reset_srv
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -32,7 +30,6 @@ def _qr_svg_data_uri(content: str) -> str:
 
 REGISTER_ACCEPTED = "Te enviamos un código a tu correo. Escríbelo para activar tu cuenta."
 RESEND_ACCEPTED = "Si tu cuenta está pendiente de confirmar, te enviamos un código nuevo."
-INVALID_CODE = "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
 RESET_ACCEPTED = "Si hay una cuenta con ese correo, te enviamos un código para cambiar tu contraseña."
 
 
@@ -86,58 +83,37 @@ async def resend_code(request: Request, c: Container = Depends(container)):
 @router.post("/forgot-password")
 @limiter.limit("6/minute")
 @limiter.limit("20/hour")
-async def forgot_password(request: Request, background: BackgroundTasks):
+async def forgot_password(request: Request, background: BackgroundTasks,
+                          c: Container = Depends(container)):
     """Envía un código para cambiar la contraseña (respuesta siempre igual).
 
     El correo se envía en segundo plano: la respuesta tarda lo mismo exista o
     no la cuenta, y un fallo de Brevo tampoco revela nada.
     """
     data = await _json_body(request)
-    try:
-        outcome, deliver = password_reset_srv.request(_text(data, "email"))
-    except password_reset_srv.RequestsBlocked as blocked:
-        audit_srv.log_action("password_reset_request", "blocked")
-        return JSONResponse(
-            {"detail": str(blocked)},
-            status_code=429,
-            headers={"Retry-After": str(blocked.retry_after_seconds)},
-        )
+    _, deliver = c.request_password_reset.execute(_text(data, "email"))
     if deliver is not None:
         background.add_task(deliver)
-    audit_srv.log_action("password_reset_request", outcome)
     return JSONResponse({"detail": RESET_ACCEPTED}, status_code=202)
 
 
 @router.post("/verify-reset-code")
 @limiter.limit("10/minute")
 @limiter.limit("30/hour")
-async def verify_reset_code(request: Request):
+async def verify_reset_code(request: Request, c: Container = Depends(container)):
     """Comprueba el código sin gastarlo, antes de pedir la contraseña nueva."""
     data = await _json_body(request)
-    user_id = password_reset_srv.check(_text(data, "email"), _text(data, "code"))
-    if user_id is None:
-        audit_srv.log_action("password_reset_check", "error", detalle="código incorrecto o vencido")
-        return JSONResponse({"detail": INVALID_CODE}, status_code=400)
-    audit_srv.log_action("password_reset_check", "ok", app_user_id=user_id)
+    c.check_reset_code.execute(_text(data, "email"), _text(data, "code"))
     return JSONResponse({"ok": True, "detail": "Código correcto. Ahora elige tu contraseña nueva."})
 
 
 @router.post("/reset-password")
 @limiter.limit("10/minute")
 @limiter.limit("30/hour")
-async def reset_password(request: Request):
+async def reset_password(request: Request, c: Container = Depends(container)):
     """Cambia la contraseña con el código recibido y cierra todas las sesiones."""
     data = await _json_body(request)
-    try:
-        user_id = password_reset_srv.reset(
-            _text(data, "email"), _text(data, "code"), _text(data, "password")
-        )
-    except password_reset_srv.PasswordResetError as exc:
-        return JSONResponse({"detail": str(exc)}, status_code=400)
-    if user_id is None:
-        audit_srv.log_action("password_reset", "error", detalle="código incorrecto o vencido")
-        return JSONResponse({"detail": INVALID_CODE}, status_code=400)
-    audit_srv.log_action("password_reset", "ok", app_user_id=user_id)
+    c.reset_password.execute(_text(data, "email"), _text(data, "code"), _text(data, "password"))
     return JSONResponse({"ok": True, "detail": "Tu contraseña se cambió. Ya puedes entrar con la nueva."})
 
 

@@ -9,21 +9,32 @@ import pytest
 
 from application.audit.log_action import LogAction
 from application.identity.authenticate import Authenticate
+from application.identity.check_reset_code import CheckResetCode
 from application.identity.email_verification import EmailVerification
 from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
 from application.identity.login import Login
 from application.identity.logout import Logout
 from application.identity.refresh_session import RefreshSession
 from application.identity.register import NoticeCooldown, Register
+from application.identity.request_password_reset import RequestPasswordReset
 from application.identity.resend_code import ResendCode
+from application.identity.reset_password import ResetPassword
 from application.identity.totp_confirm import TotpConfirm
 from application.identity.totp_disable import TotpDisable
 from application.identity.totp_setup import TotpSetup
 from application.identity.verify_email import VerifyEmail
 from application.identity.verify_totp import VerifyTotpCode
 from application.ports.email import EMAIL_UNAVAILABLE
+from domain.identity.codes import ResetRequestCounter, count_reset_request
 from domain.identity.entities import AppUser, Session
-from domain.shared.errors import Conflict, Forbidden, InvalidInput, Unauthorized, Unavailable
+from domain.shared.errors import (
+    Conflict,
+    Forbidden,
+    InvalidInput,
+    RateLimited,
+    Unauthorized,
+    Unavailable,
+)
 
 
 class FakeAuditRepository:
@@ -634,3 +645,181 @@ def test_reenvio_sin_poder_enviar_audita_y_da_unavailable():
         ResendCode(verification, LogAction(audit)).execute("ana@ejemplo.com")
 
     assert audit.entries == [("email_code_resend", "error", None, "no se pudo enviar el correo")]
+
+
+# --- Recuperación de contraseña ---
+
+class FakeResets:
+    """Bloqueo por correo con la regla real; `rotate` siempre deja enviar."""
+
+    def __init__(self, users: FakeUsers):
+        self.users = users
+        self.counters: dict[str, ResetRequestCounter] = {}
+        self.codes: dict[int, str] = {}
+        self.attempts = 0
+
+    def count_request(self, email_key, now):
+        current = self.counters.get(email_key, ResetRequestCounter(0, now, None))
+        self.counters[email_key] = count_reset_request(current, now)
+
+    def rotate(self, user_id, code_hash, expires_at, now):
+        self.codes[user_id] = code_hash
+        return True
+
+    def check(self, user_id, code_hash, now):
+        if self.codes.get(user_id) == code_hash:
+            return True
+        self.attempts += 1
+        return False
+
+    def reset(self, user_id, code_hash, now, password_hash):
+        if not self.check(user_id, code_hash, now):
+            return False
+        del self.codes[user_id]
+        self.users.set_password_hash(user_id, password_hash)
+        return True
+
+    def purge_expired(self, cutoff, now):
+        return 0
+
+
+def _reset_cases(users, sender=None):
+    sender = sender or FakeSender()
+    resets, audit, clock = FakeResets(users), FakeAuditRepository(), FakeClock()
+    sessions, lockout = FakeSessions(), FakeLockout()
+    request = RequestPasswordReset(users, resets, FakeCodeHasher(), sender, FakeTemplates(),
+                                   clock, 10, LogAction(audit))
+    check = CheckResetCode(users, resets, FakeCodeHasher(), clock, LogAction(audit))
+    reset = ResetPassword(users, resets, FakeCodeHasher(), FakeHasher(), sessions, lockout,
+                          sender, FakeTemplates(), clock, LogAction(audit))
+    return request, check, reset, resets, sender, sessions, lockout, audit
+
+
+def _requested_code(request, sender) -> str:
+    outcome, deliver = request.execute("ana@ejemplo.com")
+    assert outcome == "sent"
+    deliver()
+    return sender.outbox[-1][3].split(":")[1]
+
+
+def test_cuarta_peticion_de_reset_da_rate_limited_con_retry_after():
+    request, *_, audit = _reset_cases(FakeUsers(_user()))
+    for _ in range(3):
+        request.execute(" ANA@ejemplo.com ")
+
+    with pytest.raises(RateLimited) as exc:
+        request.execute("ana@ejemplo.com")
+
+    assert exc.value.retry_after == 15 * 60
+    assert exc.value.message == (
+        "Pediste 3 códigos seguidos. Por seguridad, las peticiones se bloquean 15 minutos: "
+        "podrás pedir otro en 15 min.")
+    assert audit.entries[-1] == ("password_reset_request", "blocked", None, None)
+
+
+def test_el_bloqueo_de_reset_tambien_vale_sin_cuenta_y_guarda_solo_un_hash():
+    request, _, _, resets, sender, *_ = _reset_cases(FakeUsers())
+    for _ in range(3):
+        assert request.execute("nadie@ejemplo.com") == ("no_account", None)
+
+    with pytest.raises(RateLimited):
+        request.execute("nadie@ejemplo.com")
+    assert list(resets.counters) == ["h(password-reset-requests:nadie@ejemplo.com)"]
+    assert sender.outbox == []
+
+
+def test_peticion_de_reset_envia_el_codigo_solo_al_ejecutar_la_tarea():
+    request, _, _, resets, sender, *_, audit = _reset_cases(FakeUsers(_user()))
+
+    outcome, deliver = request.execute("ana@ejemplo.com")
+
+    assert outcome == "sent"
+    assert sender.outbox == []
+    deliver()
+    [(to, name, subject, text)] = sender.outbox
+    code = text.split(":")[1]
+    assert (to, name, subject, text) == ("ana@ejemplo.com", "ana", "reset", f"ana:{code}:10")
+    assert resets.codes == {1: f"h(password-reset:1:{code})"}
+    assert audit.entries == [("password_reset_request", "sent", None, None)]
+
+
+@pytest.mark.parametrize("user", [_user(email_verified=False), _user(activo=False)],
+                         ids=["sin_verificar", "inactiva"])
+def test_peticion_de_reset_sin_cuenta_valida_no_prepara_codigo(user):
+    request, _, _, resets, *_ = _reset_cases(FakeUsers(user))
+
+    assert request.execute("ana@ejemplo.com") == ("no_account", None)
+    assert resets.codes == {}
+
+
+def test_fallo_al_enviar_el_codigo_de_reset_solo_deja_un_log(caplog):
+    request, *_ = _reset_cases(FakeUsers(_user()), sender=FakeSender(fails=True))
+    _, deliver = request.execute("ana@ejemplo.com")
+
+    with caplog.at_level(logging.ERROR, logger="security"):
+        deliver()
+
+    assert [r.getMessage() for r in caplog.records] == [
+        "No se pudo enviar el código para restablecer la contraseña."]
+
+
+def test_reset_con_codigo_valido_revoca_sesiones():
+    users = FakeUsers(_user())
+    request, _, reset, resets, sender, sessions, lockout, audit = _reset_cases(users)
+    code = _requested_code(request, sender)
+    lockout.failures[("ana", "1.1.1.1")] = 5
+
+    assert reset.execute("ana@ejemplo.com", f" {code} ", "Clave-Nueva-12345") == 1
+
+    assert users.by_id[1].password_hash == "hash:Clave-Nueva-12345"
+    assert sessions.revoked_users == [1]
+    assert lockout.failures == {}
+    assert sender.outbox[-1] == ("ana@ejemplo.com", "ana", "cambiada", "ana:cambiada")
+    assert audit.entries[-1] == ("password_reset", "ok", 1, None)
+    assert resets.codes == {}
+
+
+def test_reset_con_contrasena_corta_no_gasta_el_codigo():
+    users = FakeUsers(_user())
+    request, _, reset, resets, sender, sessions, _, audit = _reset_cases(users)
+    code = _requested_code(request, sender)
+
+    with pytest.raises(InvalidInput) as exc:
+        reset.execute("ana@ejemplo.com", code, "corta")
+
+    assert exc.value.message == "La contraseña debe tener al menos 12 caracteres."
+    assert resets.attempts == 0
+    assert sessions.revoked_users == []
+    assert audit.entries[-1][0] == "password_reset_request"
+
+
+@pytest.mark.parametrize("email,code", [("ana@ejemplo.com", "000000"), ("ana", "123456"),
+                                        ("ana@ejemplo.com", "12ab")])
+def test_reset_con_codigo_malo_audita_y_no_cambia_nada(email, code):
+    users = FakeUsers(_user())
+    _, _, reset, resets, sender, sessions, _, audit = _reset_cases(users)
+    resets.codes[1] = "h(password-reset:1:123456)"
+
+    with pytest.raises(InvalidInput) as exc:
+        reset.execute(email, code, "Clave-Nueva-12345")
+
+    assert exc.value.message == "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
+    assert audit.entries == [("password_reset", "error", None, "código incorrecto o vencido")]
+    assert users.by_id[1].password_hash == "hash:Clave-Correcta-1"
+    assert sessions.revoked_users == [] and sender.outbox == []
+
+
+def test_comprobar_codigo_de_reset_no_lo_gasta():
+    users = FakeUsers(_user())
+    request, check, _, resets, sender, *_, audit = _reset_cases(users)
+    code = _requested_code(request, sender)
+
+    assert check.execute("ana@ejemplo.com", code) == 1
+    with pytest.raises(InvalidInput):
+        check.execute("ana@ejemplo.com", "000000" if code != "000000" else "111111")
+
+    assert resets.codes == {1: f"h(password-reset:1:{code})"}
+    assert audit.entries[-2:] == [
+        ("password_reset_check", "ok", 1, None),
+        ("password_reset_check", "error", None, "código incorrecto o vencido"),
+    ]

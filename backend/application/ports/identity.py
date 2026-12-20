@@ -174,3 +174,29 @@ class EmailCodeStore(Protocol):
     def purge_stale_pending_accounts(self, cutoff: datetime) -> int:
         """Borra las cuentas sin confirmar cuyo código se creó antes de `cutoff`."""
         ...
+
+
+class PasswordResetStore(Protocol):
+    """Códigos para restablecer la contraseña (`password_resets`) y bloqueo de
+    peticiones por correo (`password_reset_requests`)."""
+
+    def count_request(self, email_key: str, now: datetime) -> None:
+        """Cuenta una petición para el correo; lanza RateLimited si está bloqueado."""
+        ...
+
+    def rotate(self, user_id: int, code_hash: str, expires_at: datetime, now: datetime) -> bool:
+        """Crea o reemplaza el código si los límites de envío lo permiten (False si no)."""
+        ...
+
+    def check(self, user_id: int, code_hash: str, now: datetime) -> bool:
+        """Comprueba el código sin gastarlo; un fallo gasta un intento."""
+        ...
+
+    def reset(self, user_id: int, code_hash: str, now: datetime, password_hash: str) -> bool:
+        """Si el código vale, cambia la contraseña y borra el código; si no,
+        gasta un intento."""
+        ...
+
+    def purge_expired(self, cutoff: datetime, now: datetime) -> int:
+        """Borra códigos vencidos antes de `cutoff` y bloqueos ya terminados."""
+        ...
