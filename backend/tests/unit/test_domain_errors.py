@@ -16,6 +16,7 @@ SUBCLASES = [
     dominio.NotFound,
     dominio.Conflict,
     dominio.RateLimited,
+    dominio.BadGateway,
     dominio.Unavailable,
 ]
 
@@ -49,6 +50,7 @@ def test_estados_por_error_son_los_acordados():
         dominio.NotFound: 404,
         dominio.Conflict: 409,
         dominio.RateLimited: 429,
+        dominio.BadGateway: 502,
         dominio.Unavailable: 503,
     }
 

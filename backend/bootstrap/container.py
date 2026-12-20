@@ -36,7 +36,9 @@ from application.projects.account_resolver import AccountResolver
 from application.projects.connection_status import ConnectionStatus
 from application.projects.create_project import CreateProject
 from application.projects.delete_project import DeleteProject
+from application.projects.fetch_importable import FetchImportable
 from application.projects.get_project import GetProject
+from application.projects.import_projects import ImportProjects
 from application.projects.list_projects import ListProjects
 from application.projects.resolve_connection import ResolveConnection
 from application.projects.restore_project import RestoreProject
@@ -379,6 +381,15 @@ class Container:
     @cached_property
     def connection_status(self) -> ConnectionStatus:
         return ConnectionStatus(self.projects, self.get_project, self.provider_gateway)
+
+    @cached_property
+    def fetch_importable(self) -> FetchImportable:
+        return FetchImportable(self.projects, self.provider_gateway)
+
+    @cached_property
+    def import_projects(self) -> ImportProjects:
+        return ImportProjects(self.provider_gateway, self.create_account, self.create_project,
+                              self.log_action)
 
 
 _container: Container | None = None

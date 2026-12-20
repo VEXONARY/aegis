@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from domain.shared.errors import (
+    BadGateway,
     Conflict,
     DomainError,
     Forbidden,
@@ -23,6 +24,7 @@ STATUS_BY_ERROR: dict[type[DomainError], int] = {
     NotFound: 404,
     Conflict: 409,
     RateLimited: 429,
+    BadGateway: 502,
     Unavailable: 503,
 }
 

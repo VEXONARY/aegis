@@ -45,5 +45,9 @@ class RateLimited(DomainError):
     """Demasiadas peticiones."""
 
 
+class BadGateway(DomainError):
+    """Un servicio externo del que dependemos falló."""
+
+
 class Unavailable(DomainError):
     """Servicio no disponible."""

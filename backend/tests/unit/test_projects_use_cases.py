@@ -183,3 +183,31 @@ def test_probar_conexion_sin_password_usa_la_guardada_del_propio_proyecto():
     assert gateway.tested[0][1] == "postgresql://alice:guardada@new:5432/db"
     # El proyecto de otro propietario no aporta su contraseña.
     assert gateway.tested[1][1] == "postgresql://alice@new:5432/db"
+
+
+def test_importar_sin_respuesta_de_supabase_da_bad_gateway():
+    from application.projects.fetch_importable import FetchImportable
+    from domain.shared.errors import BadGateway
+
+    class GatewaySupabase(FakeGateway):
+        def __init__(self, error=None):
+            super().__init__()
+            self.error = error
+
+        def list_supabase_projects(self, pat):
+            if self.error is not None:
+                raise self.error
+            return [{"ref": "ya"}, {"ref": "nuevo"}]
+
+    project = Project(**{**{f: getattr(_project(1), f) for f in Project.__slots__}, "project_ref": "ya"})
+    repo = FakeProjectRepository([project])
+
+    with pytest.raises(InvalidInput, match="Debes ingresar un PAT."):
+        FetchImportable(repo, GatewaySupabase()).execute(1, "")
+    with pytest.raises(BadGateway, match="No se pudo consultar a Supabase. Inténtalo de nuevo.") as exc:
+        FetchImportable(repo, GatewaySupabase(RuntimeError("tls 10.0.0.1"))).execute(1, "sbp")
+    assert "10.0.0.1" not in exc.value.message
+    with pytest.raises(InvalidInput, match="PAT"):
+        FetchImportable(repo, GatewaySupabase(InvalidInput("El token (PAT) no es válido."))).execute(1, "sbp")
+
+    assert FetchImportable(repo, GatewaySupabase()).execute(1, "sbp") == ([{"ref": "nuevo"}], 1)
