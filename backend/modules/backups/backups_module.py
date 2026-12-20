@@ -90,6 +90,7 @@ class BackupsModule:
         self.sync_offsite = SyncOffsite(offsite)
         self.mark_interrupted_jobs = MarkInterruptedJobs(jobs)
 
+        # --- controller ---
         self.router = controller.router
         self.project_router = project_controller.router
 

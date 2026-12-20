@@ -3,8 +3,9 @@
 imports:     SharedModule (secret_cipher), AuditModule (log_action)
 providers:   PostgresAccountRepository
 exports:     create_account, get_account, list_accounts, update_account,
-             delete_account, ensure_default_group
-             repository (lo usa el módulo projects para resolver la cuenta)
+             delete_account, ensure_default_group;
+             repository (público: el AccountResolver de projects lee con él
+             la cuenta de un proyecto sin pasar por un caso de uso)
 controller:  presentation/controller.py (/api/accounts)
 """
 
@@ -25,14 +26,19 @@ from shared.shared_module import SharedModule
 
 class AccountsModule:
     def __init__(self, shared: SharedModule, audit: AuditModule) -> None:
-        self.repository: AccountRepository = PostgresAccountRepository()
+        log_action = audit.log_action
         cipher = shared.secret_cipher
 
-        self.create_account = CreateAccount(self.repository, cipher, audit.log_action)
+        # --- providers ---
+        self.repository: AccountRepository = PostgresAccountRepository()
+
+        # --- exports ---
+        self.create_account = CreateAccount(self.repository, cipher, log_action)
         self.get_account = GetAccount(self.repository, cipher)
         self.list_accounts = ListAccounts(self.repository, cipher)
-        self.update_account = UpdateAccount(self.repository, cipher, audit.log_action)
-        self.delete_account = DeleteAccount(self.repository, audit.log_action)
+        self.update_account = UpdateAccount(self.repository, cipher, log_action)
+        self.delete_account = DeleteAccount(self.repository, log_action)
         self.ensure_default_group = EnsureDefaultGroup(self.repository, self.create_account)
 
+        # --- controller ---
         self.router = controller.router

@@ -20,10 +20,13 @@ from shared.shared_module import SharedModule
 
 class AuditModule:
     def __init__(self, shared: SharedModule) -> None:
+        # --- providers ---
         repository: AuditRepository = PostgresAuditRepository()
 
+        # --- exports ---
         self.log_action = LogAction(repository)
         self.list_audit = ListAudit(repository)
         self.purge_audit = PurgeAudit(repository)
 
+        # --- controller ---
         self.router = controller.router

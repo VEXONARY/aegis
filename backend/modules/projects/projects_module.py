@@ -83,5 +83,6 @@ class ProjectsModule:
         self.import_projects = ImportProjects(gateway, accounts.create_account,
                                               self.create_project, log_action)
 
+        # --- controller ---
         self.router = controller.router
         self.import_router = import_controller.router

@@ -90,6 +90,7 @@ class IdentityModule:
         tokens: TokenService = JwtTokenService()
         refresh_sessions: RefreshSessionStore = PostgresRefreshSessionRepository()
         access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
+        # Público: el bloqueo vive en memoria en esta instancia y las pruebas lo leen.
         self.login_lockout: LoginLockout = InMemoryLoginLockout(clock)
         owner_notices = NoticeCooldown(clock)
         totp: TotpService = PyotpTotpService()
@@ -102,7 +103,8 @@ class IdentityModule:
             email_codes, users, code_hasher, sender, templates, clock, code_ttl
         )
 
-        # --- sesión y 2FA ---
+        # --- exports ---
+        # Sesión y 2FA.
         self.authenticate = Authenticate(users, password_hasher)
         self.verify_totp = VerifyTotpCode(users, totp_cipher, totp)
         self.login = Login(users, self.authenticate, self.login_lockout, self.verify_totp,
@@ -117,13 +119,13 @@ class IdentityModule:
         self.totp_disable = TotpDisable(users, totp_cipher, totp, log_action)
         self.encrypt_legacy_totp = EncryptLegacyTotp(users, totp_cipher)
 
-        # --- registro y verificación de correo ---
+        # Registro y verificación de correo.
         self.register = Register(users, password_hasher, verification, sender,
                                  templates, owner_notices, log_action)
         self.verify_email = VerifyEmail(verification, log_action)
         self.resend_code = ResendCode(verification, log_action)
 
-        # --- recuperación de contraseña ---
+        # Recuperación de contraseña.
         self.request_password_reset = RequestPasswordReset(
             users, password_resets, code_hasher, sender, templates, clock, code_ttl,
             log_action,
@@ -134,7 +136,9 @@ class IdentityModule:
             users, password_resets, code_hasher, password_hasher,
             refresh_sessions, self.login_lockout, sender, templates, clock, log_action,
         )
+        # Purga de retención (la usa el módulo backups).
         self.purge_identity = PurgeIdentity(password_resets, clock)
         self.purge_sessions = PurgeSessions(refresh_sessions)
 
+        # --- controller ---
         self.router = controller.router
