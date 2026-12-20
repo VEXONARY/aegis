@@ -5,7 +5,12 @@ from __future__ import annotations
 import logging
 
 from modules.audit.application.use_cases.log_action import LogAction
-from modules.identity.application.ports import LoginLockout, RefreshSessionStore, UserRepository
+from modules.identity.application.ports import (
+    LoginLockout,
+    RefreshSessionStore,
+    TokenService,
+    UserRepository,
+)
 from modules.identity.application.results import LoginResult
 from modules.identity.application.use_cases.authenticate import Authenticate, lockout_key
 from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
@@ -23,6 +28,7 @@ class Login:
         lockout: LoginLockout,
         verify_totp: VerifyTotpCode,
         sessions: RefreshSessionStore,
+        tokens: TokenService,
         audit: LogAction,
     ):
         self._users = users
@@ -30,6 +36,7 @@ class Login:
         self._lockout = lockout
         self._verify_totp = verify_totp
         self._sessions = sessions
+        self._tokens = tokens
         self._audit = audit
 
     def execute(self, identifier: str, password: str, code: str, ip: str | None) -> LoginResult:
@@ -88,4 +95,4 @@ class Login:
         self._lockout.reset(key, ip)
         refresh_token = self._sessions.create(user.id, user.username, user.rol)
         self._audit.execute("app_login", "ok", app_user_id=user.id)
-        return LoginResult(user, refresh_token)
+        return LoginResult(user, self._tokens.create_access(user), refresh_token)

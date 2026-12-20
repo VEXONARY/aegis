@@ -137,9 +137,7 @@ async def login(request: Request, m: AppModule = Depends(app_module)):
     result = m.identity.login.execute(
         identifier, _text(data, "password"), _text(data, "code"), client_address(request)
     )
-    return JSONResponse(presenters.session_payload(
-        result.user, m.identity.tokens.create_access(result.user), result.refresh_token
-    ))
+    return JSONResponse(presenters.session_payload(result))
 
 
 @router.get("/me")
@@ -155,9 +153,7 @@ async def refresh_token(request: Request, m: AppModule = Depends(app_module)):
     except Exception:  # noqa: BLE001
         data = {}
     result = m.identity.refresh_session.execute(data.get("refresh_token"))
-    return JSONResponse(presenters.session_payload(
-        result.user, m.identity.tokens.create_access(result.user), result.refresh_token
-    ))
+    return JSONResponse(presenters.session_payload(result))
 
 
 @router.post("/totp/setup")

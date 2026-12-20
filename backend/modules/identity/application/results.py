@@ -9,7 +9,9 @@ from modules.identity.domain.entities import AppUser
 
 @dataclass(frozen=True, slots=True)
 class LoginResult:
-    """Sesión abierta o renovada: el usuario y su refresh token."""
+    """Sesión abierta o renovada: el usuario, su access token (JWT) y su
+    refresh token."""
 
     user: AppUser
+    access_token: str
     refresh_token: str

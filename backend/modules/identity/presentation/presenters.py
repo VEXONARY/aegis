@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from modules.identity.application.results import LoginResult
 from modules.identity.domain.entities import AppUser
 from shared.infrastructure.config import settings
 
@@ -26,13 +27,13 @@ def session_user(u: AppUser) -> dict:
             "email": u.email, "totp_enabled": u.totp_enabled}
 
 
-def session_payload(user: AppUser, access_token: str, refresh_token: str) -> dict:
+def session_payload(result: LoginResult) -> dict:
     return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
+        "access_token": result.access_token,
+        "refresh_token": result.refresh_token,
         "expires_in": settings().jwt_ttl_seconds,
         "token_type": "bearer",
-        "user": session_user(user),
+        "user": session_user(result.user),
     }
 
 

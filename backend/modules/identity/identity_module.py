@@ -6,8 +6,7 @@ providers:   repositorios PostgreSQL de usuarios, sesiones, códigos y
              recuperaciones; hasher de contraseñas, TOTP, plantillas de
              correo y EmailVerificationCodes (colaborador interno)
 exports:     los casos de uso de /api/auth; resolve_session (lo usa
-             get_current_user); tokens (el controller emite el access token);
-             users (pruebas); encrypt_legacy_totp (arranque);
+             get_current_user); users (pruebas); encrypt_legacy_totp (arranque);
              purge_identity y purge_sessions (purga de retención de backups);
              authenticate, verify_totp y login_lockout (también los usan las
              pruebas: el bloqueo de login vive en memoria en esta instancia)
@@ -88,7 +87,7 @@ class IdentityModule:
         clock: Clock = SystemClock()
         self.users: UserRepository = PostgresUserRepository()
         password_hasher: PasswordHasher = Pbkdf2PasswordHasher()
-        self.tokens: TokenService = JwtTokenService()
+        tokens: TokenService = JwtTokenService()
         refresh_sessions: RefreshSessionStore = PostgresRefreshSessionRepository()
         access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
         self.login_lockout: LoginLockout = InMemoryLoginLockout(clock)
@@ -107,10 +106,10 @@ class IdentityModule:
         self.authenticate = Authenticate(self.users, password_hasher)
         self.verify_totp = VerifyTotpCode(self.users, totp_cipher, totp)
         self.login = Login(self.users, self.authenticate, self.login_lockout, self.verify_totp,
-                           refresh_sessions, log_action)
-        self.refresh_session = RefreshSession(refresh_sessions, self.users)
-        self.logout = Logout(refresh_sessions, self.tokens, access_blacklist)
-        self.resolve_session = ResolveSession(self.tokens, access_blacklist, self.users)
+                           refresh_sessions, tokens, log_action)
+        self.refresh_session = RefreshSession(refresh_sessions, self.users, tokens)
+        self.logout = Logout(refresh_sessions, tokens, access_blacklist)
+        self.resolve_session = ResolveSession(tokens, access_blacklist, self.users)
         self.get_me = GetMe(self.users)
         self.totp_setup = TotpSetup(self.users, totp_cipher, totp, log_action)
         self.totp_confirm = TotpConfirm(self.users, totp_cipher, totp, refresh_sessions,

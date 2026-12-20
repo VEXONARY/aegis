@@ -201,6 +201,7 @@ def _login(users, lockout=None, sessions=None, audit=None):
         lockout,
         VerifyTotpCode(users, cipher, totp),
         sessions,
+        FakeTokens({}),
         LogAction(audit),
     )
     return case, lockout, sessions, audit
@@ -260,6 +261,7 @@ def test_login_ok_resetea_fallos_y_crea_sesion():
 
     assert result.user.id == 1
     assert result.refresh_token == "refresh-1"
+    assert result.access_token == "access"
     assert sessions.created == [(1, "ana", "admin")]
     assert lockout.resets == [("ana", "1.1.1.1")]
     assert lockout.failures == {}
@@ -404,7 +406,7 @@ def test_refresh_con_usuario_inactivo_o_borrado_revoca_el_token_nuevo(users):
     sessions = RotatingSessions(Session(1, "ana", "admin"))
 
     with pytest.raises(Unauthorized) as exc:
-        RefreshSession(sessions, users).execute("refresh-viejo")
+        RefreshSession(sessions, users, FakeTokens({})).execute("refresh-viejo")
 
     assert exc.value.message == "Sesión expirada."
     assert sessions.revoked == ["refresh-nuevo"]
@@ -413,9 +415,9 @@ def test_refresh_con_usuario_inactivo_o_borrado_revoca_el_token_nuevo(users):
 def test_refresh_con_usuario_activo_entrega_el_token_rotado():
     sessions = RotatingSessions(Session(1, "ana", "admin"))
 
-    result = RefreshSession(sessions, FakeUsers(_user())).execute("refresh-viejo")
+    result = RefreshSession(sessions, FakeUsers(_user()), FakeTokens({})).execute("refresh-viejo")
 
-    assert (result.user.id, result.refresh_token) == (1, "refresh-nuevo")
+    assert (result.user.id, result.access_token, result.refresh_token) == (1, "access", "refresh-nuevo")
     assert sessions.revoked == []
 
 
