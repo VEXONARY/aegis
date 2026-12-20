@@ -101,6 +101,10 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         # Idempotency-Key: la app la envía al pedir una copia (POST /backup-jobs).
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+        # Chrome pide permiso expreso cuando una web pública (p. ej. la app en
+        # https://…expo.app) llama a la API en una IP privada o de Tailscale.
+        # Solo se concede a los orígenes de la lista.
+        allow_private_network=True,
     )
 
     # La capa más externa: corrige `request.client` con X-Forwarded-For solo
