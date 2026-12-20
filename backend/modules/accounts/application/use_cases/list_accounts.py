@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from modules.accounts.application.account_view import to_account
 from modules.accounts.application.ports import AccountRepository
-from shared.application.ports import PatCipher
 from modules.accounts.domain.entities import Account
+from shared.application.ports import PatCipher
 
 
 class ListAccounts:

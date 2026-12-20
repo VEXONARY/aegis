@@ -7,8 +7,8 @@ Los módulos se consultan en cada llamada (`postgres.test_connection`,
 from __future__ import annotations
 
 from modules.projects.domain.entities import ConnectionTest
-from shared.domain.errors import InvalidInput
 from modules.projects.infrastructure.providers import postgres, registry, supabase_api
+from shared.domain.errors import InvalidInput
 
 
 class DefaultProviderGateway:

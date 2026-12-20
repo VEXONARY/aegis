@@ -2,7 +2,7 @@
 
 Las comprobaciones de límites y de intentos se hacen dentro de una
 transacción con la fila bloqueada (FOR UPDATE), usando las reglas de
-`domain.identity.codes`.
+`modules.identity.domain.codes`.
 """
 
 from __future__ import annotations

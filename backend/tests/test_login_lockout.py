@@ -52,13 +52,13 @@ def test_login_bloqueado_responde_igual_que_credencial_mala(db, monkeypatch):
     genérico que una contraseña errónea)."""
     from fastapi.testclient import TestClient
 
-    from bootstrap.container import get_container
+    from app_module import get_app_module
     from shared.presentation.app import app
     from services.app_users import create_app_user
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     monkeypatch.setattr(
-        get_container().identity.login_lockout, "seconds_left", lambda _u, _ip=None: 60
+        get_app_module().identity.login_lockout, "seconds_left", lambda _u, _ip=None: 60
     )
 
     with TestClient(app) as c:
@@ -69,7 +69,7 @@ def test_login_bloqueado_responde_igual_que_credencial_mala(db, monkeypatch):
         assert r.json()["detail"] == "Correo o contraseña incorrectos."
 
 
-# Review Focus 3: el estado del bloqueo vive en el contenedor y se descarta
+# Review Focus 3: el estado del bloqueo vive en AppModule y se descarta
 # entre pruebas. Estas dos pruebas van seguidas y cada una registra un fallo
 # de la misma (usuario, IP) sin limpiar: la segunda tiene que ver 1, no 2.
 def test_fallos_no_se_filtran_entre_pruebas_primera():

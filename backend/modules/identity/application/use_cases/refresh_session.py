@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from modules.identity.application.use_cases.login import LoginResult
 from modules.identity.application.ports import RefreshSessionStore, UserRepository
+from modules.identity.application.use_cases.login import LoginResult
 from shared.domain.errors import Unauthorized
 
 SESSION_EXPIRED = "Sesión expirada."

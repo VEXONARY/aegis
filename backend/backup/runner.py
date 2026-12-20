@@ -14,7 +14,7 @@ Cada backup produce DOS archivos por proyecto:
 Al terminar, ambos se CIFRAN EN DISCO con la clave BACKUP_ENCRYPTION_KEY
 (Fernet) y el claro se borra: en `./data/backups` solo existe
 `.dump.enc` / `.sql.enc`. Quien quiera enviarlos/restaurarlos debe
-descifrarlos con la clave desde `infrastructure.security.crypto`.
+descifrarlos con la clave desde `shared.infrastructure.crypto`.
 """
 
 from __future__ import annotations
@@ -29,11 +29,11 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from modules.projects.infrastructure.providers import postgres as postgres_provider
+from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
 from shared.infrastructure import crypto as crypto_mod
 from shared.infrastructure import sanitize
 from shared.infrastructure.config import settings
-from modules.projects.infrastructure.providers import postgres as postgres_provider
-from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
 
 logger = logging.getLogger(__name__)
 

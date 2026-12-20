@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from modules.audit.application.use_cases.log_action import LogAction
 from modules.accounts.application.ports import AccountRepository
-from shared.application.ports import PatCipher
 from modules.accounts.domain.rules import PAT_REQUIRED, validate_provider
+from modules.audit.application.use_cases.log_action import LogAction
+from shared.application.ports import PatCipher
 from shared.domain.errors import InvalidInput
 
 

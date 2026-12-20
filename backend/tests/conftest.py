@@ -52,9 +52,9 @@ def _reset_rate_limit():
     # El mini-WAF por IP guarda estado en memoria: todas las pruebas usan la misma IP.
     throttle._hits.clear()
     throttle._blocked_until.clear()
-    # El límite de pruebas de conexión vive en el contenedor: se descarta con él.
-    from bootstrap.container import reset_container
-    reset_container()
+    # El límite de pruebas de conexión vive en AppModule: se descarta con él.
+    from app_module import reset_app_module
+    reset_app_module()
 
 
 @pytest.fixture()
@@ -91,15 +91,15 @@ def db(monkeypatch):
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
     import shared.infrastructure.config as cfg
-    from bootstrap.container import reset_container
+    from app_module import reset_app_module
     from shared.infrastructure import database as db_mod
 
     cfg._settings = None
-    reset_container()
+    reset_app_module()
     db_mod.init_db()
     yield db_mod
     cfg._settings = None
-    reset_container()
+    reset_app_module()
 
 
 @pytest.fixture()

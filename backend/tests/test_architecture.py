@@ -29,6 +29,8 @@ CAPAS = ("domain", "application", "infrastructure", "presentation")
 # Excepciones explícitas a «nadie importa app_module»: el punto de entrada y
 # el proveedor de `Depends` de las rutas (las pruebas no se recorren).
 PUEDEN_IMPORTAR_APP_MODULE = frozenset({"main.py", "shared/presentation/dependencies.py"})
+# Paquetes heredados sin vigilar (sus fachadas usan AppModule); la Task 9 los borra.
+HEREDADOS = ("services/", "backup/")
 
 
 # --- Lectura de imports ------------------------------------------------------
@@ -188,7 +190,7 @@ def _reglas_modulos(fallos: list[str]) -> None:
 def _reglas_app_module(fallos: list[str]) -> None:
     for archivo in sorted(BACKEND.rglob("*.py")):
         rel = _rel(archivo)
-        if rel.startswith(("tests/", "shared/", "modules/", ".venv/", "venv/")):
+        if rel.startswith(("tests/", "shared/", "modules/", ".venv/", "venv/") + HEREDADOS):
             continue  # shared y modules se revisan arriba; las pruebas pueden importarlo
         if rel in PUEDEN_IMPORTAR_APP_MODULE or rel == "app_module.py":
             continue
@@ -236,3 +238,9 @@ def test_las_reglas_detectan_una_violacion():
     assert _permitido_en_capa("projects", "module", "modules.accounts.accounts_module") is None
     assert _permitido_en_capa("projects", "presentation", "modules.accounts.accounts_module")
 
+
+def test_no_quedan_capas_globales():
+    """Las capas globales del paso intermedio no vuelven a aparecer: todo vive
+    en `shared/` o en `modules/<dominio>/`."""
+    globales = ("domain", "application", "infrastructure", "presentation", "bootstrap")
+    assert [c for c in globales if (BACKEND / c).exists()] == []

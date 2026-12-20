@@ -1,13 +1,13 @@
-"""Acceso perezoso a la raíz de composición para las fachadas heredadas.
+"""Acceso perezoso a AppModule para las fachadas heredadas (Task 9 las borra).
 
 Se importa al llamar: los controllers de los módulos importan estas fachadas
-y la raíz de composición importa los controllers (ciclo de imports).
+y `app_module` importa los controllers (ciclo de imports).
 """
 
 from __future__ import annotations
 
 
-def get_container():
-    from bootstrap.container import get_container as _get_container
+def get_app_module():
+    from app_module import get_app_module as _get_app_module
 
-    return _get_container()
+    return _get_app_module()

@@ -12,32 +12,29 @@ from typing import TYPE_CHECKING
 from fastapi import Depends, Header, HTTPException, status
 
 if TYPE_CHECKING:
-    from bootstrap.container import Container as AppModule
+    from app_module import AppModule
 
-__all__ = ["AppModule", "Container", "app_module", "container", "get_current_user",
-           "require_admin"]
+__all__ = ["AppModule", "app_module", "get_current_user", "require_admin"]
 
 
 def app_module() -> AppModule:
     """La aplicación compuesta, para usar como `Depends(app_module)`.
 
-    Se importa al llamar: los controllers importan este archivo y la raíz de
-    composición importa los controllers.
+    Se importa al llamar: los controllers importan este archivo y
+    `app_module` importa los controllers.
     """
-    from bootstrap.container import get_container
+    from app_module import get_app_module
 
-    return get_container()
-
-
-# Transitorio: AppModule sustituye al contenedor al terminar la Task 8.
-container = app_module
+    return get_app_module()
 
 
 def __getattr__(name: str):
-    if name in ("AppModule", "Container"):
-        from bootstrap.container import Container
+    """`AppModule` también se puede importar de aquí (los controllers lo usan
+    en sus anotaciones sin importar `app_module`)."""
+    if name == "AppModule":
+        from app_module import AppModule
 
-        return Container
+        return AppModule
     raise AttributeError(name)
 
 
@@ -55,8 +52,8 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
             detail="Token Bearer inválido o ausente.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    c = app_module()
-    claims = c.identity.tokens.decode(token.strip())
+    identity = app_module().identity
+    claims = identity.tokens.decode(token.strip())
     if claims is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -66,14 +63,14 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
 
     # Token revocado en logout: se invalida de inmediato (no se espera a expirar).
     # Se comprueba antes de consultar al usuario.
-    if c.identity.access_blacklist.is_revoked(claims.get("jti")):
+    if identity.access_blacklist.is_revoked(claims.get("jti")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sesión cerrada. Vuelve a iniciar sesión.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user = c.identity.users.get_by_id(int(claims["sub"]))
+    user = identity.users.get_by_id(int(claims["sub"]))
     if user is None or not user.activo:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -14,8 +14,8 @@ import secrets
 import time
 
 from modules.identity.domain.entities import Session
-from shared.infrastructure.config import settings
 from shared.infrastructure import database as db
+from shared.infrastructure.config import settings
 
 
 def _hash_token(token: str) -> str:

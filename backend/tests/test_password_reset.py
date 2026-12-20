@@ -111,12 +111,12 @@ def test_correo_sin_distinguir_mayusculas(client, user, sent_emails):
 
 def test_espera_entre_envios_y_limite_diario(client, db, user, sent_emails):
     from modules.identity.application.use_cases import request_password_reset as password_reset
-    from bootstrap.container import get_container
+    from app_module import get_app_module
     from modules.identity.domain import codes
 
     def ask():
         # Directo al caso de uso: el límite por IP del endpoint cortaría antes.
-        outcome, deliver = get_container().identity.request_password_reset.execute("ana@ejemplo.com")
+        outcome, deliver = get_app_module().identity.request_password_reset.execute("ana@ejemplo.com")
         if deliver:
             deliver()
         return outcome
@@ -330,9 +330,9 @@ BLOCKED_TEXT = "Pediste 3 códigos seguidos"
 
 
 def _ask(email="ana@ejemplo.com"):
-    from bootstrap.container import get_container
+    from app_module import get_app_module
 
-    outcome, deliver = get_container().identity.request_password_reset.execute(email)
+    outcome, deliver = get_app_module().identity.request_password_reset.execute(email)
     if deliver:
         deliver()
     return outcome

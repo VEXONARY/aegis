@@ -12,7 +12,6 @@ import time
 from shared.infrastructure.config import settings
 
 
-
 class IpThrottle:
     def __init__(self) -> None:
         self._hits: dict[str, list[float]] = {}

@@ -16,9 +16,9 @@ import subprocess
 import time
 from urllib.parse import parse_qs, quote, unquote, urlencode, urlparse, urlunparse
 
-from shared.infrastructure.config import settings
-from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
 from modules.projects.infrastructure.providers.base import ConnectionTest, ProviderCapabilities
+from modules.projects.infrastructure.providers.pg_errors import friendly_db_error
+from shared.infrastructure.config import settings
 
 capabilities = ProviderCapabilities(
     name="postgres",

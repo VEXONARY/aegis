@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from modules.projects.domain.entities import Project, ProjectRecord
 from modules.projects.domain.rules import read_backup_options
-from shared.infrastructure import database as db
 from modules.projects.infrastructure.providers import postgres as postgres_provider
+from shared.infrastructure import database as db
 from shared.infrastructure import crypto
 
 

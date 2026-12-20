@@ -14,17 +14,17 @@ from datetime import timedelta
 
 from modules.audit.application.use_cases.log_action import LogAction
 from modules.identity.application.codes import new_code, utc_now
-from modules.identity.application.reset_codes import reset_account, reset_hash
 from modules.identity.application.ports import Clock
-from shared.application.ports import EmailSender
 from modules.identity.application.ports import (
     CodeHasher,
     EmailTemplates,
     PasswordResetStore,
     UserRepository,
 )
+from modules.identity.application.reset_codes import reset_account, reset_hash
 from modules.identity.domain.entities import AppUser
 from modules.identity.domain.rules import looks_like_email
+from shared.application.ports import EmailSender
 from shared.domain.errors import RateLimited, Unavailable
 
 # Resultados para auditoría (la API responde igual en todos).

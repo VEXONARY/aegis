@@ -2,8 +2,8 @@
 
 Cada prueba hace que el servidor intente conectar a un host elegido por el
 usuario; sin límite podría usarse para probar contraseñas o explorar
-servicios. Vive en memoria (un solo proceso): la instancia la crea el
-contenedor.
+servicios. Vive en memoria (un solo proceso): la instancia la crea
+ProjectsModule.
 """
 
 from __future__ import annotations

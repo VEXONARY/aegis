@@ -15,7 +15,6 @@ class EmailSender(Protocol):
         ...
 
 
-
 class PatCipher(Protocol):
     """Cifra el PAT de las cuentas (lo usan los módulos accounts y projects)."""
 

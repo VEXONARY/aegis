@@ -11,11 +11,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from slowapi.errors import RateLimitExceeded
 
-from shared.presentation.rate_limit import _client_address, limiter, should_log_rate_limit
-from shared.presentation.throttle import throttle
 from shared.infrastructure.config import settings
 from shared.presentation.dependencies import app_module
 from shared.presentation.errors import register_error_handlers
+from shared.presentation.rate_limit import _client_address, limiter, should_log_rate_limit
+from shared.presentation.throttle import throttle
 
 DOCS_URL = "/api/docs"
 REDOC_URL = "/api/redoc"

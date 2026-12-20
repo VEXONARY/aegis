@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from modules.projects.infrastructure.providers import supabase_api as _api
-from modules.projects.infrastructure.providers.base import ConnectionTest, ProviderCapabilities
 from modules.projects.infrastructure.providers import postgres as _postgres
+from modules.projects.infrastructure.providers.base import ConnectionTest, ProviderCapabilities
 
 capabilities = ProviderCapabilities(
     name="supabase",

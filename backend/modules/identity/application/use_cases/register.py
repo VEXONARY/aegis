@@ -12,12 +12,12 @@ from __future__ import annotations
 import threading
 
 from modules.audit.application.use_cases.log_action import LogAction
-from modules.identity.application.verification_codes import EmailVerificationCodes
 from modules.identity.application.messages import EMAIL_FAILED_DETAIL
 from modules.identity.application.ports import Clock
-from shared.application.ports import EMAIL_UNAVAILABLE, EmailSender
 from modules.identity.application.ports import EmailTemplates, PasswordHasher, UserRepository
+from modules.identity.application.verification_codes import EmailVerificationCodes
 from modules.identity.domain.rules import validate_registration
+from shared.application.ports import EMAIL_UNAVAILABLE, EmailSender
 from shared.domain.errors import Conflict, Unavailable
 
 USERNAME_TAKEN = "Ese nombre de usuario no está disponible. Prueba con otro."

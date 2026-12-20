@@ -8,7 +8,6 @@ from modules.projects.domain.entities import Project
 from shared.domain.errors import NotFound
 
 
-
 class GetProject:
     def __init__(self, repo: ProjectRepository):
         self._repo = repo

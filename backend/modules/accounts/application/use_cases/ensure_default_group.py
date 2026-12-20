@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from modules.accounts.application.use_cases.create_account import CreateAccount
 from modules.accounts.application.ports import AccountRepository
+from modules.accounts.application.use_cases.create_account import CreateAccount
 from modules.accounts.domain.rules import DEFAULT_GROUP_NAME
 
 

@@ -3,8 +3,8 @@
 Fallos por (usuario, IP). El bloqueo es por IP de origen para que un tercero
 no pueda dejar fuera de la cuenta a su dueño desde otra dirección (DoS por
 lockout). Vive en memoria: reiniciar el proceso lo limpia, lo cual es
-aceptable para un control anti fuerza bruta. Hay una instancia por
-contenedor.
+aceptable para un control anti fuerza bruta. IdentityModule crea una
+instancia por AppModule.
 """
 
 from __future__ import annotations

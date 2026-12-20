@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 
 from modules.audit.application.use_cases.log_action import LogAction
-from shared.application.ports import PatCipher
-from modules.projects.application.ports import ProjectRepository, ScheduleSync, ScheduleValidator
 from modules.projects.application.account_resolver import AccountResolver
 from modules.projects.application.messages import PROJECT_MISSING
+from modules.projects.application.ports import ProjectRepository, ScheduleSync, ScheduleValidator
 from modules.projects.domain import rules
+from shared.application.ports import PatCipher
 from shared.domain.errors import InvalidInput
-
 
 
 class UpdateProject:
