@@ -1,0 +1,21 @@
+"""Caso de uso: leer un proyecto del usuario."""
+
+from __future__ import annotations
+
+from application.ports.projects import ProjectRepository
+from domain.projects.entities import Project
+from domain.shared.errors import NotFound
+
+PROJECT_NOT_FOUND = "Proyecto no encontrado."
+
+
+class GetProject:
+    def __init__(self, repo: ProjectRepository):
+        self._repo = repo
+
+    def execute(self, user: dict, project_id: int) -> Project:
+        project = self._repo.get(project_id, user["id"])
+        # Los proyectos desactivados solo los ve un admin (coherente con el listado).
+        if project is None or (not project.activo and user.get("rol") != "admin"):
+            raise NotFound(PROJECT_NOT_FOUND)
+        return project

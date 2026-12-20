@@ -52,8 +52,7 @@ def _reset_rate_limit():
     # El mini-WAF por IP guarda estado en memoria: todas las pruebas usan la misma IP.
     throttle._hits.clear()
     throttle._blocked_until.clear()
-    from infrastructure.providers import connection_limits
-    connection_limits.reset()
+    # El límite de pruebas de conexión vive en el contenedor: se descarta con él.
     from bootstrap.container import reset_container
     reset_container()
 

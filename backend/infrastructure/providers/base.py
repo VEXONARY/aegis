@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from domain.projects.entities import ConnectionTest  # noqa: F401  (resultado común de los proveedores)
+
 
 @dataclass(frozen=True)
 class ProviderCapabilities:
@@ -17,15 +19,3 @@ class ProviderCapabilities:
     supports_import: bool = False
     supports_cloud_status: bool = False
     requires_pat: bool = False
-
-
-@dataclass
-class ConnectionTest:
-    ok: bool
-    detalle: str = ""
-    host: str | None = None
-    database: str | None = None
-    server_version: str | None = None
-    latency_ms: float | None = None
-    # False cuando no se pudo comprobar de verdad (p. ej. falta psql en el servidor).
-    checked: bool = True

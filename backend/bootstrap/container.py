@@ -32,8 +32,25 @@ from application.identity.totp_disable import TotpDisable
 from application.identity.totp_setup import TotpSetup
 from application.identity.verify_email import VerifyEmail
 from application.identity.verify_totp import VerifyTotpCode
+from application.projects.account_resolver import AccountResolver
+from application.projects.connection_status import ConnectionStatus
+from application.projects.create_project import CreateProject
+from application.projects.delete_project import DeleteProject
+from application.projects.get_project import GetProject
+from application.projects.list_projects import ListProjects
+from application.projects.resolve_connection import ResolveConnection
+from application.projects.restore_project import RestoreProject
+from application.projects.test_connection import TestConnection
+from application.projects.update_project import UpdateProject
 from application.ports.accounts import AccountRepository, PatCipher
 from application.ports.audit import AuditRepository
+from application.ports.projects import (
+    ConnectionRateLimiter,
+    ProjectRepository,
+    ProviderGateway,
+    ScheduleSync,
+    ScheduleValidator,
+)
 from application.ports.clock import Clock
 from application.ports.email import EmailSender, EmailTemplates
 from application.ports.identity import (
@@ -49,6 +66,8 @@ from application.ports.identity import (
     TotpService,
     UserRepository,
 )
+from infrastructure.backup.cron import ApschedulerCronValidator
+from infrastructure.backup.schedule_sync import SchedulerJobsSync
 from infrastructure.clock import SystemClock
 from infrastructure.config import settings
 from infrastructure.email.brevo import BrevoEmailSender
@@ -59,6 +78,7 @@ from infrastructure.persistence.postgres.email_codes_repository import PostgresE
 from infrastructure.persistence.postgres.password_resets_repository import (
     PostgresPasswordResetRepository,
 )
+from infrastructure.persistence.postgres.projects_repository import PostgresProjectRepository
 from infrastructure.persistence.postgres.refresh_sessions_repository import (
     PostgresRefreshSessionRepository,
 )
@@ -66,6 +86,8 @@ from infrastructure.persistence.postgres.token_revocations_repository import (
     PostgresTokenRevocationRepository,
 )
 from infrastructure.persistence.postgres.users_repository import PostgresUserRepository
+from infrastructure.providers.connection_limits import InMemoryConnectionLimiter
+from infrastructure.providers.gateway import DefaultProviderGateway
 from infrastructure.security.code_hasher import HmacCodeHasher
 from infrastructure.security.jwt import JwtTokenService
 from infrastructure.security.login_lockout import InMemoryLoginLockout
@@ -83,6 +105,7 @@ class Container:
         self.login_lockout: LoginLockout = InMemoryLoginLockout(self.clock)
         self.access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
         self.owner_notices = NoticeCooldown(self.clock)
+        self.connection_limits: ConnectionRateLimiter = InMemoryConnectionLimiter()
 
     # --- Auditoría ---
     @cached_property
@@ -296,6 +319,66 @@ class Container:
     @cached_property
     def ensure_default_group(self) -> EnsureDefaultGroup:
         return EnsureDefaultGroup(self.accounts, self.create_account)
+
+    # --- Proyectos ---
+    @cached_property
+    def projects(self) -> ProjectRepository:
+        return PostgresProjectRepository()
+
+    @cached_property
+    def provider_gateway(self) -> ProviderGateway:
+        return DefaultProviderGateway()
+
+    @cached_property
+    def schedule_validator(self) -> ScheduleValidator:
+        return ApschedulerCronValidator()
+
+    @cached_property
+    def schedule_sync(self) -> ScheduleSync:
+        return SchedulerJobsSync()
+
+    @cached_property
+    def project_accounts(self) -> AccountResolver:
+        return AccountResolver(self.accounts, self.ensure_default_group)
+
+    @cached_property
+    def resolve_connection(self) -> ResolveConnection:
+        return ResolveConnection(self.projects, self.provider_gateway)
+
+    @cached_property
+    def list_projects(self) -> ListProjects:
+        return ListProjects(self.projects)
+
+    @cached_property
+    def get_project(self) -> GetProject:
+        return GetProject(self.projects)
+
+    @cached_property
+    def create_project(self) -> CreateProject:
+        return CreateProject(self.projects, self.project_accounts, self.pat_cipher,
+                             self.schedule_validator, self.schedule_sync, self.log_action)
+
+    @cached_property
+    def update_project(self) -> UpdateProject:
+        return UpdateProject(self.projects, self.project_accounts, self.pat_cipher,
+                             self.schedule_validator, self.schedule_sync, self.log_action)
+
+    @cached_property
+    def delete_project(self) -> DeleteProject:
+        return DeleteProject(self.projects, self.schedule_sync, self.log_action)
+
+    @cached_property
+    def restore_project(self) -> RestoreProject:
+        return RestoreProject(self.projects, self.schedule_sync, self.log_action)
+
+    @cached_property
+    def test_connection(self) -> TestConnection:
+        return TestConnection(self.connection_limits, self.resolve_connection,
+                              self.provider_gateway)
+
+    @cached_property
+    def connection_status(self) -> ConnectionStatus:
+        return ConnectionStatus(self.projects, self.get_project, self.provider_gateway)
 
 
 _container: Container | None = None
