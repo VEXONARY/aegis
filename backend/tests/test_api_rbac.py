@@ -2,7 +2,7 @@
 
 import pytest
 
-from services.app_users import create_app_user
+from helpers import create_app_user
 
 
 def _token(headers):
@@ -53,17 +53,16 @@ def test_viewer_no_lee_proyecto_archivado_por_id(db):
     """Regresión: un viewer no debe poder leer por id un proyecto desactivado."""
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
-    from services import accounts as accounts_srv
-    from services import projects as projects_srv
+    import helpers
 
     admin_id = create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     create_app_user("viewer", "ViewerPass-12345", rol="viewer", email="viewer@ejemplo.com")
-    acc = accounts_srv.create_account("A", "pat-x", owner_user_id=admin_id)
-    pid = projects_srv.create_project(
+    acc = helpers.create_account("A", "pat-x", owner_user_id=admin_id)
+    pid = helpers.create_project(
         "archivado", "Archivado", acc, "postgresql://u:p@h/db", "ref1",
         owner_user_id=admin_id,
     )
-    projects_srv.delete_project(pid, owner_user_id=admin_id)
+    helpers.delete_project(pid, owner_user_id=admin_id)
 
     with TestClient(app) as c:
         viewer = c.post("/api/auth/login", json={"email": "viewer@ejemplo.com", "password": "ViewerPass-12345"}).json()

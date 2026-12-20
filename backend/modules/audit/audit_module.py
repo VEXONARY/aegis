@@ -4,7 +4,6 @@ imports:     SharedModule
 providers:   PostgresAuditRepository
 exports:     log_action (lo usan los demás módulos), list_audit,
              purge_audit (purga de retención del módulo backups)
-             repository (solo para las fachadas heredadas de services/)
 controller:  presentation/controller.py (/api/audit)
 """
 
@@ -21,10 +20,10 @@ from shared.shared_module import SharedModule
 
 class AuditModule:
     def __init__(self, shared: SharedModule) -> None:
-        self.repository: AuditRepository = PostgresAuditRepository()
+        repository: AuditRepository = PostgresAuditRepository()
 
-        self.log_action = LogAction(self.repository)
-        self.list_audit = ListAudit(self.repository)
-        self.purge_audit = PurgeAudit(self.repository)
+        self.log_action = LogAction(repository)
+        self.list_audit = ListAudit(repository)
+        self.purge_audit = PurgeAudit(repository)
 
         self.router = controller.router

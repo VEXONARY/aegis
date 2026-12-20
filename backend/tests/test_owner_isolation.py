@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from services.app_users import create_app_user
+from helpers import create_app_user
 
 
 def _headers(client: TestClient, username: str, password: str) -> dict[str, str]:
@@ -15,22 +15,22 @@ def _headers(client: TestClient, username: str, password: str) -> dict[str, str]
 def test_usuario_no_lee_ni_modifica_recursos_de_otra_cuenta(db, tmp_path):
     from shared.presentation.app import app
     from shared.infrastructure.config import settings
-    from services import accounts, audit, backup_history, projects
+    import helpers
 
     owner_a = create_app_user("cuenta-a", "Password-A-12345", rol="admin", email="cuenta-a@ejemplo.com")
     owner_b = create_app_user("cuenta-b", "Password-B-12345", rol="admin", email="cuenta-b@ejemplo.com")
-    account_a = accounts.create_account(
+    account_a = helpers.create_account(
         "A", "", provider="postgres", owner_user_id=owner_a
     )
-    account_b = accounts.create_account(
+    account_b = helpers.create_account(
         "B", "", provider="postgres", owner_user_id=owner_b
     )
-    project_a = projects.create_project(
+    project_a = helpers.create_project(
         "proyecto-a", "Proyecto A", account_a,
         "postgresql://user:secret@db-a.example.com/postgres",
         provider="postgres", owner_user_id=owner_a,
     )
-    project_b = projects.create_project(
+    project_b = helpers.create_project(
         "proyecto-b", "Proyecto B", account_b,
         "postgresql://user:secret@db-b.example.com/postgres",
         provider="postgres", owner_user_id=owner_b,
@@ -39,8 +39,8 @@ def test_usuario_no_lee_ni_modifica_recursos_de_otra_cuenta(db, tmp_path):
     backup_dir.mkdir(parents=True, exist_ok=True)
     backup_file = backup_dir / "proyecto-b.dump.enc"
     backup_file.write_bytes(b"encrypted-placeholder")
-    backup_id = backup_history.record(project_b, "ok", ruta_archivo=str(backup_file))
-    audit.log_action(
+    backup_id = helpers.record_backup(project_b, "ok", ruta_archivo=str(backup_file))
+    helpers.log_action(
         "cross_owner_probe", "ok", app_user_id=owner_a, project_id=project_b
     )
 
@@ -69,4 +69,4 @@ def test_usuario_no_lee_ni_modifica_recursos_de_otra_cuenta(db, tmp_path):
             headers=headers_a,
         )
         assert edit.status_code != 200
-        assert projects.get_project(project_b, owner_user_id=owner_b)["nombre"] == "Proyecto B"
+        assert helpers.get_project(project_b, owner_user_id=owner_b)["nombre"] == "Proyecto B"

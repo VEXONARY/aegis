@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta
 
-from services import audit, backup_history
+import helpers
 
 
 def _insert_old(db, table, days=400):
@@ -27,13 +27,13 @@ def _insert_old(db, table, days=400):
 
 def test_purge_borra_solo_lo_viejo(db):
     _insert_old(db, "audit_log")
-    assert audit.purge_old(365) == 1
+    assert helpers.purge_audit(365) == 1
     assert db.fetch_one("SELECT COUNT(*) c FROM audit_log WHERE accion='reciente'")["c"] == 1
 
 
 def test_purge_history_borra_solo_lo_viejo(db):
     _insert_old(db, "backup_history")
-    assert backup_history.purge_old(365) == 1
+    assert helpers.purge_history(365) == 1
     assert db.fetch_one("SELECT COUNT(*) c FROM backup_history WHERE resultado='ok' AND detalle IS NULL")["c"] >= 0
 
 
@@ -47,14 +47,14 @@ def test_purge_retention_se_calcura_en_utc(db):
     just_outside = (now - timedelta(days=30, minutes=1)).strftime("%Y-%m-%d %H:%M:%S")
     db.execute("INSERT INTO audit_log (accion, resultado, timestamp) VALUES ('in','ok',?)", (just_inside,))
     db.execute("INSERT INTO audit_log (accion, resultado, timestamp) VALUES ('out','ok',?)", (just_outside,))
-    assert audit.purge_old(30) == 1
+    assert helpers.purge_audit(30) == 1
     assert db.fetch_one("SELECT COUNT(*) c FROM audit_log")["c"] == 1
 
 
 def test_audit_listado_paginado(db):
     for i in range(5):
         db.execute("INSERT INTO audit_log (accion, resultado) VALUES (?, 'ok')", (f"a{i}",))
-    rows = audit.list_audit(limit=2, offset=2)
+    rows = helpers.list_audit(limit=2, offset=2)
     assert len(rows) == 2
     assert rows[0]["accion"] == "a2"
 
@@ -65,7 +65,7 @@ def test_audit_expone_fecha_y_origen(db):
         "INSERT INTO audit_log (accion, resultado, app_user_id) VALUES ('accion', 'ok', ?)",
         (account_id,),
     )
-    rows = audit.list_audit()
+    rows = helpers.list_audit()
     assert len(rows) == 1
     row = rows[0]
     assert row["fecha"] == row["timestamp"]

@@ -43,9 +43,6 @@ class UpdateProject:
         provider: str | None = None,
         backup_options=None,
         owner_user_id: int | None = None,
-        *,
-        audit: bool = True,
-        sync: bool = True,
     ) -> None:
         """`None` conserva el valor actual, salvo `activo`, que reactiva el proyecto."""
         current = self._repo.get_record(project_id, owner_user_id)
@@ -115,9 +112,7 @@ class UpdateProject:
             activo=1 if activo is None else int(activo),
             schedule=new_schedule,
         )
-        if sync:
-            self._schedule_sync.resync()
-        if audit:
-            self._log_action.execute(
-                "app_proyecto_editar", "ok", app_user_id=owner_user_id, project_id=project_id,
-            )
+        self._schedule_sync.resync()
+        self._log_action.execute(
+            "app_proyecto_editar", "ok", app_user_id=owner_user_id, project_id=project_id,
+        )

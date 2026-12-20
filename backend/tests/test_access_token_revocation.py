@@ -4,7 +4,7 @@ import pytest
 
 
 def test_blacklist_revoca_y_detecta():
-    from services.access_blacklist import AccessBlacklist
+    from modules.identity.infrastructure.access_blacklist import AccessBlacklist
 
     bl = AccessBlacklist()
     assert bl.is_revoked("abc") is False
@@ -17,7 +17,7 @@ def test_blacklist_revoca_y_detecta():
 
 
 def test_blacklist_poda_expirados():
-    from services.access_blacklist import AccessBlacklist
+    from modules.identity.infrastructure.access_blacklist import AccessBlacklist
 
     bl = AccessBlacklist()
     import time
@@ -34,7 +34,7 @@ def test_blacklist_no_se_vacia_al_llenarse():
     pero el resto de las revocadas sigue invalidado (antes se limpiaba todo)."""
     import time
 
-    from services.access_blacklist import AccessBlacklist
+    from modules.identity.infrastructure.access_blacklist import AccessBlacklist
 
     bl = AccessBlacklist(max_size=5)
     now = int(time.time())
@@ -51,10 +51,10 @@ def test_blacklist_no_se_vacia_al_llenarse():
 
 def test_jwt_lleva_jti(db):
     from modules.identity.infrastructure import jwt
-    from services import app_users
+    import helpers
 
-    uid = app_users.create_app_user("u1", "LargaSegura-2026", rol="admin", email="u1@ejemplo.com")
-    user = app_users.get_app_user_by_id(uid)
+    uid = helpers.create_app_user("u1", "LargaSegura-2026", rol="admin", email="u1@ejemplo.com")
+    user = helpers.get_app_user_by_id(uid)
     token = jwt.create_token({"id": user["id"], "username": user["username"], "rol": user["rol"]})
     claims = jwt.decode_token(token)
     assert isinstance(claims.get("jti"), str) and len(claims["jti"]) > 8
@@ -64,10 +64,10 @@ def test_jwt_lleva_audiencia_y_se_valida(db):
     import pytest
 
     from modules.identity.infrastructure import jwt
-    from services import app_users
+    import helpers
 
-    uid = app_users.create_app_user("u1", "LargaSegura-2026", rol="admin", email="u1@ejemplo.com")
-    user = app_users.get_app_user_by_id(uid)
+    uid = helpers.create_app_user("u1", "LargaSegura-2026", rol="admin", email="u1@ejemplo.com")
+    user = helpers.get_app_user_by_id(uid)
     token = jwt.create_token({"id": user["id"], "username": user["username"], "rol": user["rol"]})
     claims = jwt.decode_token(token)
     assert claims.get("aud") == "supabase-backups-api"
@@ -87,15 +87,16 @@ def test_jwt_lleva_audiencia_y_se_valida(db):
 def test_token_revocado_queda_invalido_en_deps(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
+    from app_module import get_app_module
     from modules.identity.infrastructure import jwt
-    from services import access_blacklist, app_users
+    import helpers
 
-    app_users.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+    helpers.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     with TestClient(app) as c:
         tok = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()["access_token"]
         claims = jwt.decode_token(tok)
         assert c.get("/api/backups", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
-        access_blacklist.blacklist.revoke(claims["jti"], int(claims["exp"]))
+        get_app_module().identity.access_blacklist.revoke(claims["jti"], int(claims["exp"]))
         assert c.get("/api/backups", headers={"Authorization": f"Bearer {tok}"}).status_code == 401
 
 
@@ -103,9 +104,9 @@ def test_logout_revoca_access_token(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
     from modules.identity.infrastructure import jwt
-    from services import app_users
+    import helpers
 
-    app_users.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+    helpers.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     with TestClient(app) as c:
         resp = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"})
         tok = resp.json()["access_token"]

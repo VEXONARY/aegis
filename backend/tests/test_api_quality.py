@@ -1,9 +1,9 @@
 """Regresiones del lote API hardening (A3-A4 y B3-B6)."""
 
 def _admin_client(c):
-    from services import app_users
+    import helpers
 
-    app_users.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+    helpers.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     tok = c.post("/api/auth/login", json={
         "email": "admin@ejemplo.com", "password": "AdminPass-12345",
     }).json()["access_token"]
@@ -31,13 +31,12 @@ def test_activo_false_como_cadena_desactiva_proyecto(db):
     from fastapi.testclient import TestClient
 
     from shared.presentation.app import app
-    from services import accounts as accounts_srv
-    from services import projects as projects_srv
-    from services.app_users import create_app_user
+    import helpers
+    from helpers import create_app_user
 
     owner_id = create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
-    acc = accounts_srv.create_account("A", "pat-x", owner_user_id=owner_id)
-    pid = projects_srv.create_project(
+    acc = helpers.create_account("A", "pat-x", owner_user_id=owner_id)
+    pid = helpers.create_project(
         "p1", "P1", acc, "postgresql://u:p@h/db", "ref1", owner_user_id=owner_id
     )
     with TestClient(app) as c:
@@ -51,7 +50,7 @@ def test_activo_false_como_cadena_desactiva_proyecto(db):
             headers=admin,
         )
         assert r.status_code == 200, r.text
-        assert projects_srv.get_project(pid)["activo"] == 0
+        assert helpers.get_project(pid)["activo"] == 0
 
 
 def test_delete_inexistente_devuelve_404(db):
@@ -104,13 +103,12 @@ def test_backups_api_no_expone_ruta_absoluta(db):
 
     from shared.presentation.app import app
     from shared.infrastructure import database as db_mod
-    from services import accounts as accounts_srv
-    from services import projects as projects_srv
-    from services.app_users import create_app_user
+    import helpers
+    from helpers import create_app_user
 
     owner_id = create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
-    acc = accounts_srv.create_account("A", "pat-x", owner_user_id=owner_id)
-    pid = projects_srv.create_project(
+    acc = helpers.create_account("A", "pat-x", owner_user_id=owner_id)
+    pid = helpers.create_project(
         "p1", "P1", acc, "postgresql://u:p@h/db", "ref1", owner_user_id=owner_id
     )
     db_mod.execute(

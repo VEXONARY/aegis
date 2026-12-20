@@ -42,7 +42,7 @@ def test_un_error_no_deja_la_conexion_inservible(db):
 
 
 def test_las_escrituras_se_confirman(db):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     user_id = create_app_user("pool-user", "PoolPass-12345", rol="admin", email="pool-user@ejemplo.com")
     row = db.fetch_one("SELECT username FROM app_users WHERE id = ?", (user_id,))
@@ -103,7 +103,7 @@ def test_comprueba_la_conexion_si_lleva_tiempo_inactiva(db, monkeypatch):
 
 
 def test_un_bloque_connect_sigue_siendo_atomico(db):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     create_app_user("atomico", "AtomicoPass-12345", rol="admin", email="atomico@ejemplo.com")
     try:
@@ -117,7 +117,7 @@ def test_un_bloque_connect_sigue_siendo_atomico(db):
 
 
 def test_execute_many_es_atomico(db):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     create_app_user("lote", "LotePass-12345", rol="admin", email="lote@ejemplo.com")
     try:

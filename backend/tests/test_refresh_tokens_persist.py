@@ -4,13 +4,19 @@ import time
 
 import pytest
 
-from services import refresh_tokens
-from services import app_users
+import helpers
+from modules.identity.infrastructure.refresh_sessions_repository import (
+    PostgresRefreshSessionRepository,
+)
 
 
 def _make_user(db, uid=1, username="user1"):
-    created = app_users.create_app_user(username, "LargaSegura-2026", rol="admin", email=f"{username}@ejemplo.com")
+    created = helpers.create_app_user(username, "LargaSegura-2026", rol="admin", email=f"{username}@ejemplo.com")
     return {"id": created, "username": username, "rol": "admin"}
+
+
+def _session_args(user):
+    return user["id"], user["username"], user["rol"]
 
 
 def _login(client):
@@ -23,8 +29,8 @@ def _login(client):
 
 
 def test_create_y_rotacion_en_bd(db):
-    store = refresh_tokens.RefreshTokenStore()
-    token = store.create(_make_user(db))
+    store = PostgresRefreshSessionRepository()
+    token = store.create(*_session_args(_make_user(db)))
     row = db.fetch_one("SELECT token_hash, user_id, rol FROM refresh_sessions")
     assert row is not None
     assert row["rol"] == "admin"
@@ -34,15 +40,15 @@ def test_create_y_rotacion_en_bd(db):
     rotated = store.validate_and_rotate(token)
     assert rotated is not None
     new_token, entry = rotated
-    assert entry["username"] == "user1" and entry["rol"] == "admin"
+    assert entry.username == "user1" and entry.rol == "admin"
     # El viejo ya no es válido, el nuevo sí.
     assert store.validate_and_rotate(token) is None
     assert store.validate_and_rotate(new_token) is not None
 
 
 def test_revoca_y_queda_invalido(db):
-    store = refresh_tokens.RefreshTokenStore()
-    token = store.create(_make_user(db))
+    store = PostgresRefreshSessionRepository()
+    token = store.create(*_session_args(_make_user(db)))
     store.revoke(token)
     assert store.validate_and_rotate(token) is None
 
@@ -50,8 +56,8 @@ def test_revoca_y_queda_invalido(db):
 def test_rotacion_no_deja_sesiones_duplicadas(db):
     """Regresión: un token solo se rota una vez (replay descartado), y nunca
     quedan dos sesiones vivas del mismo token."""
-    store = refresh_tokens.RefreshTokenStore()
-    token = store.create(_make_user(db))
+    store = PostgresRefreshSessionRepository()
+    token = store.create(*_session_args(_make_user(db)))
     assert db.fetch_one("SELECT COUNT(*) AS c FROM refresh_sessions")["c"] == 1
 
     rotated = store.validate_and_rotate(token)
@@ -64,29 +70,29 @@ def test_rotacion_no_deja_sesiones_duplicadas(db):
 
 def test_revoke_user_sessions(db):
     """Revoca todas las sesiones de un usuario (p. ej. al resetear password)."""
-    store = refresh_tokens.RefreshTokenStore()
+    store = PostgresRefreshSessionRepository()
     a = _make_user(db, username="a")
     b = _make_user(db, username="b")
-    store.create(a)
-    store.create(b)
+    store.create(*_session_args(a))
+    store.create(*_session_args(b))
     assert db.fetch_one("SELECT COUNT(*) AS c FROM refresh_sessions")["c"] == 2
-    assert store.revoke_user_sessions(a["id"]) == 1
+    assert store.revoke_user(a["id"]) == 1
     assert db.fetch_one("SELECT COUNT(*) AS c FROM refresh_sessions")["c"] == 1
 
 
 def test_reinicio_mantiene_sesiones(db):
-    first = refresh_tokens.RefreshTokenStore()
-    token = first.create(_make_user(db))
+    first = PostgresRefreshSessionRepository()
+    token = first.create(*_session_args(_make_user(db)))
     # Simula un reinicio del proceso: instancia nueva que lee la misma BD.
-    second = refresh_tokens.RefreshTokenStore()
+    second = PostgresRefreshSessionRepository()
     rotated = second.validate_and_rotate(token)
     assert rotated is not None
-    assert rotated[1]["username"] == "user1"
+    assert rotated[1].username == "user1"
 
 
 def test_podados_vencidos_se_descarta(db):
-    store = refresh_tokens.RefreshTokenStore()
-    token = store.create(_make_user(db))
+    store = PostgresRefreshSessionRepository()
+    token = store.create(*_session_args(_make_user(db)))
     db.execute("UPDATE refresh_sessions SET expires_at = ?", (time.time() - 10,))
     assert store.validate_and_rotate(token) is None
     assert db.fetch_one("SELECT COUNT(*) AS c FROM refresh_sessions")["c"] == 0
@@ -94,15 +100,15 @@ def test_podados_vencidos_se_descarta(db):
 
 def test_purga_semanal_de_sesiones_expirables(db):
     """purge_expired_sessions borra solo las vencidas (job semanal)."""
-    store = refresh_tokens.RefreshTokenStore()
-    store.create(_make_user(db, username="activa"))
+    store = PostgresRefreshSessionRepository()
+    store.create(*_session_args(_make_user(db, username="activa")))
     vencida = _make_user(db, username="vencida")
     db.execute(
         "INSERT INTO refresh_sessions (token_hash, user_id, username, rol, created_at, expires_at) "
         "VALUES (?, ?, ?, ?, ?, ?)",
         ("deadbeef", vencida["id"], vencida["username"], "admin", time.time(), time.time() - 10),
     )
-    assert refresh_tokens.purge_expired_sessions() == 1
+    assert helpers.purge_expired_sessions() == 1
     remaining = db.fetch_one("SELECT COUNT(*) AS c FROM refresh_sessions")["c"]
     assert remaining == 1  # solo quedó la activa
 
@@ -112,14 +118,14 @@ def test_cambio_de_password_revoca_sesiones(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
 
-    uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
+    uid = helpers.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
         refresh_token = _login(c)
         refreshed = c.post("/api/auth/refresh", json={"refresh_token": refresh_token})
         assert refreshed.status_code == 200
         refresh_token = refreshed.json()["refresh_token"]
 
-        app_users.update_app_user(uid, password="OtraSegura-2027!!")
+        helpers.update_app_user(uid, password="OtraSegura-2027!!")
 
         assert c.post("/api/auth/refresh", json={"refresh_token": refresh_token}).status_code == 401
 
@@ -129,11 +135,11 @@ def test_sesion_vieja_sigue_valida_sin_cambio_de_password(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
 
-    uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
+    uid = helpers.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
         refresh_token = _login(c)
 
-        app_users.update_app_user(uid, rol="admin")
+        helpers.update_app_user(uid, rol="admin")
 
         refreshed = c.post("/api/auth/refresh", json={"refresh_token": refresh_token})
         assert refreshed.status_code == 200
@@ -143,14 +149,14 @@ def test_refresh_rechazado_si_usuario_desactivado(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
 
-    uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
+    uid = helpers.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
         refresh_token = _login(c)
         refreshed = c.post("/api/auth/refresh", json={"refresh_token": refresh_token})
         assert refreshed.status_code == 200
         refresh_token = refreshed.json()["refresh_token"]
 
-        app_users.update_app_user(uid, activo=False)
+        helpers.update_app_user(uid, activo=False)
 
         # Desactivado: la sesión deja de renovarse (y se revoca).
         assert c.post("/api/auth/refresh", json={"refresh_token": refresh_token}).status_code == 401
@@ -160,11 +166,11 @@ def test_refresh_rechazado_si_usuario_eliminado(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
 
-    uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
+    uid = helpers.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
         refresh_token = _login(c)
 
-        app_users.delete_app_user(uid)
+        helpers.delete_app_user(uid)
 
         assert c.post("/api/auth/refresh", json={"refresh_token": refresh_token}).status_code == 401
 
@@ -173,9 +179,8 @@ def test_sesion_movil_usa_json_sin_cookie(db):
     """La app recibe refresh token en JSON sin crear cookies de navegador."""
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
-    from services import app_users
 
-    app_users.create_app_user("user1", "LargaSegura-2026", rol="admin", email="user1@ejemplo.com")
+    helpers.create_app_user("user1", "LargaSegura-2026", rol="admin", email="user1@ejemplo.com")
     with TestClient(app) as c:
         resp = c.post("/api/auth/login", json={
             "email": "user1@ejemplo.com", "password": "LargaSegura-2026",

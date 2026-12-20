@@ -359,13 +359,13 @@ def test_login_fallido_es_uniforme(client, sent_emails):
 def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
     """Sin este hash ficticio, la respuesta rápida revelaría qué cuentas existen."""
     from modules.identity.infrastructure import passwords as security
-    from services import app_users
+    import helpers
 
     calls = []
     original = security.verify_password
     monkeypatch.setattr(security, "verify_password",
                         lambda p, s: calls.append(s) or original(p, s))
-    assert app_users.authenticate("nadie@ejemplo.com", "Clave-Cualquiera-1") is None
+    assert helpers.authenticate("nadie@ejemplo.com", "Clave-Cualquiera-1") is None
     assert len(calls) == 1
 
 
@@ -380,23 +380,23 @@ def test_login_con_contrasena_enorme_se_rechaza_sin_hash(client, sent_emails, mo
 
 
 def test_bloqueo_por_cuenta_desde_muchas_ip(db):
-    from services import app_users
+    import helpers
 
     user = "objetivo"
-    for i in range(app_users.ACCOUNT_MAX_FAILED_ATTEMPTS):
-        app_users.record_failed_login(user, f"10.0.0.{i}")
+    for i in range(helpers.ACCOUNT_MAX_FAILED_ATTEMPTS):
+        helpers.record_failed_login(user, f"10.0.0.{i}")
     # Una IP nueva también queda bloqueada para esta cuenta…
-    assert app_users.get_lock_seconds(user, "10.9.9.9") > 0
+    assert helpers.get_lock_seconds(user, "10.9.9.9") > 0
     # …pero no otras cuentas.
-    assert app_users.get_lock_seconds("otra", "10.9.9.9") == 0
+    assert helpers.get_lock_seconds("otra", "10.9.9.9") == 0
 
 
 def test_contador_de_fallos_por_cuenta(client, sent_emails):
-    from services import app_users
+    import helpers
 
     _verified(client, sent_emails)
-    assert app_users.lockout_key("ANA@ejemplo.com") == app_users.lockout_key("ana@ejemplo.com") == "ana"
-    assert app_users.lockout_key("Nadie@Ejemplo.com") == "nadie@ejemplo.com"
+    assert helpers.lockout_key("ANA@ejemplo.com") == helpers.lockout_key("ana@ejemplo.com") == "ana"
+    assert helpers.lockout_key("Nadie@Ejemplo.com") == "nadie@ejemplo.com"
 
 
 def test_auditoria_del_flujo(client, db, sent_emails):

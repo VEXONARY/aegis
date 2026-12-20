@@ -7,7 +7,7 @@ from shared.infrastructure.config import settings
 
 
 def app_user(u: AppUser) -> dict:
-    """Usuario para la API y las fachadas: nunca incluye hash ni secretos TOTP."""
+    """Usuario para la API: nunca incluye hash ni secretos TOTP."""
     return {
         "id": u.id,
         "username": u.username,

@@ -109,7 +109,8 @@ def create_app() -> FastAPI:
     app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=settings().forwarded_allow_ips)
 
     # Esquema de seguridad Bearer para el botón "Authorize" de Swagger.
-    # Solo afecta a la documentación: la autenticación real la leen las deps.
+    # Solo afecta a la documentación: la autenticación real la hacen las
+    # dependencias de shared/presentation/dependencies.py.
     if docs_enabled:
         _setup_bearer_auth(app)
 

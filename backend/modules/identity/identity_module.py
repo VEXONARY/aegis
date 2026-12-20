@@ -6,9 +6,10 @@ providers:   repositorios PostgreSQL de usuarios, sesiones, códigos y
              recuperaciones; hasher de contraseñas, TOTP, plantillas de
              correo y EmailVerificationCodes (colaborador interno)
 exports:     los casos de uso de /api/auth; tokens, users y access_blacklist
-             (los usa get_current_user); y, para las fachadas heredadas de
-             services/: password_hasher, refresh_sessions, login_lockout,
-             authenticate, verify_totp, encrypt_legacy_totp y purge_identity
+             (los usa get_current_user); encrypt_legacy_totp (arranque);
+             purge_identity y purge_sessions (purga de retención de backups);
+             authenticate, verify_totp y login_lockout (también los usan las
+             pruebas: el bloqueo de login vive en memoria en esta instancia)
 controller:  presentation/controller.py (/api/auth)
 
 El estado en memoria (intentos de login y avisos de registro) se crea aquí,
@@ -84,9 +85,9 @@ class IdentityModule:
         # --- providers ---
         clock: Clock = SystemClock()
         self.users: UserRepository = PostgresUserRepository()
-        self.password_hasher: PasswordHasher = Pbkdf2PasswordHasher()
+        password_hasher: PasswordHasher = Pbkdf2PasswordHasher()
         self.tokens: TokenService = JwtTokenService()
-        self.refresh_sessions: RefreshSessionStore = PostgresRefreshSessionRepository()
+        refresh_sessions: RefreshSessionStore = PostgresRefreshSessionRepository()
         self.access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
         self.login_lockout: LoginLockout = InMemoryLoginLockout(clock)
         owner_notices = NoticeCooldown(clock)
@@ -101,21 +102,21 @@ class IdentityModule:
         )
 
         # --- sesión y 2FA ---
-        self.authenticate = Authenticate(self.users, self.password_hasher)
+        self.authenticate = Authenticate(self.users, password_hasher)
         self.verify_totp = VerifyTotpCode(self.users, totp_cipher, totp)
         self.login = Login(self.users, self.authenticate, self.login_lockout, self.verify_totp,
-                           self.refresh_sessions, log_action)
-        self.refresh_session = RefreshSession(self.refresh_sessions, self.users)
-        self.logout = Logout(self.refresh_sessions, self.tokens, self.access_blacklist)
+                           refresh_sessions, log_action)
+        self.refresh_session = RefreshSession(refresh_sessions, self.users)
+        self.logout = Logout(refresh_sessions, self.tokens, self.access_blacklist)
         self.get_me = GetMe(self.users)
         self.totp_setup = TotpSetup(self.users, totp_cipher, totp, log_action)
-        self.totp_confirm = TotpConfirm(self.users, totp_cipher, totp, self.refresh_sessions,
+        self.totp_confirm = TotpConfirm(self.users, totp_cipher, totp, refresh_sessions,
                                         log_action)
         self.totp_disable = TotpDisable(self.users, totp_cipher, totp, log_action)
         self.encrypt_legacy_totp = EncryptLegacyTotp(self.users, totp_cipher)
 
         # --- registro y verificación de correo ---
-        self.register = Register(self.users, self.password_hasher, verification, sender,
+        self.register = Register(self.users, password_hasher, verification, sender,
                                  templates, owner_notices, log_action)
         self.verify_email = VerifyEmail(verification, log_action)
         self.resend_code = ResendCode(verification, log_action)
@@ -128,10 +129,10 @@ class IdentityModule:
         self.check_reset_code = CheckResetCode(self.users, password_resets, code_hasher, clock,
                                                log_action)
         self.reset_password = ResetPassword(
-            self.users, password_resets, code_hasher, self.password_hasher,
-            self.refresh_sessions, self.login_lockout, sender, templates, clock, log_action,
+            self.users, password_resets, code_hasher, password_hasher,
+            refresh_sessions, self.login_lockout, sender, templates, clock, log_action,
         )
         self.purge_identity = PurgeIdentity(password_resets, clock)
-        self.purge_sessions = PurgeSessions(self.refresh_sessions)
+        self.purge_sessions = PurgeSessions(refresh_sessions)
 
         self.router = controller.router

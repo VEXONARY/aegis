@@ -13,7 +13,7 @@ class DeleteAccount:
         self._log_action = log_action
 
     def execute(
-        self, account_id: int, owner_user_id: int | None = None, *, audit: bool = True
+        self, account_id: int, owner_user_id: int | None = None
     ) -> None:
         if self._repo.get(account_id, owner_user_id) is None:
             raise NotFound("Cuenta no encontrada.")
@@ -23,8 +23,7 @@ class DeleteAccount:
                 "Elimina primero (o reasigna) sus proyectos."
             )
         self._repo.delete(account_id, owner_user_id)
-        if audit:
-            self._log_action.execute(
-                "app_cuenta_eliminar", "ok", app_user_id=owner_user_id,
-                detalle=f"cuenta id {account_id}",
-            )
+        self._log_action.execute(
+            "app_cuenta_eliminar", "ok", app_user_id=owner_user_id,
+            detalle=f"cuenta id {account_id}",
+        )

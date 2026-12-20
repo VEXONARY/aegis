@@ -23,9 +23,6 @@ class DeleteProject:
         self,
         project_id: int,
         owner_user_id: int | None = None,
-        *,
-        audit: bool = True,
-        sync: bool = True,
     ) -> None:
         if self._repo.get(project_id, owner_user_id) is None:
             raise NotFound(PROJECT_NOT_FOUND)
@@ -33,10 +30,8 @@ class DeleteProject:
         if current is None:
             raise InvalidInput(PROJECT_MISSING)
         self._repo.soft_delete(project_id, archived_slug(current.id, current.slug), owner_user_id)
-        if sync:
-            self._schedule_sync.resync()
-        if audit:
-            self._log_action.execute(
-                "app_proyecto_eliminar", "ok", app_user_id=owner_user_id,
-                project_id=project_id, detalle="eliminación lógica, historial conservado",
-            )
+        self._schedule_sync.resync()
+        self._log_action.execute(
+            "app_proyecto_eliminar", "ok", app_user_id=owner_user_id,
+            project_id=project_id, detalle="eliminación lógica, historial conservado",
+        )

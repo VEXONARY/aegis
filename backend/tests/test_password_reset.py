@@ -23,7 +23,7 @@ def client(db, sent_emails):
 
 @pytest.fixture()
 def user(db):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     return create_app_user("ana", OLD_PASSWORD, rol="admin", email="ana@ejemplo.com")
 
@@ -93,7 +93,7 @@ def test_respuesta_uniforme_sin_cuenta(client, user, sent_emails, email):
 
 
 def test_cuenta_sin_verificar_o_desactivada_no_recibe_codigo(client, db, sent_emails):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     create_app_user("pendiente", OLD_PASSWORD, rol="admin", email="p@ejemplo.com",
                     email_verified=False)
@@ -214,7 +214,7 @@ def test_pedir_otro_codigo_invalida_el_anterior(client, db, user, sent_emails):
 
 
 def test_codigo_de_otra_cuenta_no_sirve(client, user, sent_emails):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     create_app_user("luis", OLD_PASSWORD, rol="admin", email="luis@ejemplo.com")
     _forgot(client, "luis@ejemplo.com")
@@ -241,10 +241,10 @@ def test_restablecer_cierra_todas_las_sesiones(client, user, sent_emails):
 
 
 def test_restablecer_quita_el_bloqueo_por_intentos(client, user, sent_emails):
-    from services import app_users
+    import helpers
 
-    for i in range(app_users.ACCOUNT_MAX_FAILED_ATTEMPTS):
-        app_users.record_failed_login("ana", f"10.0.0.{i}")
+    for i in range(helpers.ACCOUNT_MAX_FAILED_ATTEMPTS):
+        helpers.record_failed_login("ana", f"10.0.0.{i}")
     assert _login(client, OLD_PASSWORD).status_code == 401
     _forgot(client)
     _reset(client, _code(sent_emails[0]))

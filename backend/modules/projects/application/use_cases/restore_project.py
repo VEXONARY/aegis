@@ -20,9 +20,6 @@ class RestoreProject:
         project_id: int,
         slug: str | None = None,
         owner_user_id: int | None = None,
-        *,
-        audit: bool = True,
-        sync: bool = True,
     ) -> None:
         current = self._repo.get_record(project_id, owner_user_id)
         if current is None:
@@ -33,9 +30,7 @@ class RestoreProject:
         if self._repo.slug_taken(candidate, exclude_id=project_id):
             raise InvalidInput(f"El slug '{candidate}' ya está en uso por otro proyecto.")
         self._repo.restore(project_id, candidate, owner_user_id)
-        if sync:
-            self._schedule_sync.resync()
-        if audit:
-            self._log_action.execute(
-                "app_proyecto_restaurar", "ok", app_user_id=owner_user_id, project_id=project_id,
-            )
+        self._schedule_sync.resync()
+        self._log_action.execute(
+            "app_proyecto_restaurar", "ok", app_user_id=owner_user_id, project_id=project_id,
+        )

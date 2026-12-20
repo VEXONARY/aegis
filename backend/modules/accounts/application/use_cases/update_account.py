@@ -22,8 +22,6 @@ class UpdateAccount:
         pat: str | None = None,
         provider: str | None = None,
         owner_user_id: int | None = None,
-        *,
-        audit: bool = True,
     ) -> None:
         current = self._repo.get(account_id, owner_user_id)
         if current is None:
@@ -41,8 +39,7 @@ class UpdateAccount:
             raise InvalidInput(PAT_REQUIRED)
 
         self._repo.update(account_id, new_nombre, new_provider, new_sealed, owner_user_id)
-        if audit:
-            self._log_action.execute(
-                "app_cuenta_editar", "ok", app_user_id=owner_user_id,
-                detalle=f"cuenta id {account_id}",
-            )
+        self._log_action.execute(
+            "app_cuenta_editar", "ok", app_user_id=owner_user_id,
+            detalle=f"cuenta id {account_id}",
+        )

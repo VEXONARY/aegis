@@ -14,7 +14,7 @@ class RefreshSession:
         self._sessions = sessions
         self._users = users
 
-    def execute(self, refresh_token) -> LoginResult:
+    def execute(self, refresh_token: str | None) -> LoginResult:
         rotated = self._sessions.validate_and_rotate(refresh_token) if refresh_token else None
         if rotated is None:
             raise Unauthorized(SESSION_EXPIRED)

@@ -9,8 +9,7 @@ providers:   PostgresProjectRepository, DefaultProviderGateway (postgres y
 exports:     los casos de uso de /api/projects y /api/import;
              get_backup_target y list_active_projects (para el módulo backups);
              schedule_sync (relé que app_module.py conecta con el scheduler
-             de backups); repository y schedule_validator (solo para las
-             fachadas heredadas de services/)
+             de backups)
 controller:  presentation/controller.py (/api/projects) y
              presentation/import_controller.py (/api/import)
 """
@@ -56,8 +55,8 @@ class ProjectsModule:
         cipher = shared.pat_cipher
 
         # --- providers ---
-        self.repository: ProjectRepository = PostgresProjectRepository()
-        self.schedule_validator: ScheduleValidator = ApschedulerCronValidator()
+        repository: ProjectRepository = PostgresProjectRepository()
+        schedule_validator: ScheduleValidator = ApschedulerCronValidator()
         gateway: ProviderGateway = DefaultProviderGateway()
         connection_limits: ConnectionRateLimiter = InMemoryConnectionLimiter()
         # app_module.py conecta el relé con el scheduler de BackupsModule.
@@ -66,21 +65,21 @@ class ProjectsModule:
         project_accounts = AccountResolver(accounts.repository, accounts.ensure_default_group)
 
         # --- exports ---
-        self.list_projects = ListProjects(self.repository)
-        self.get_project = GetProject(self.repository)
+        self.list_projects = ListProjects(repository)
+        self.get_project = GetProject(repository)
         # Para el módulo backups (scheduler y worker, sin propietario).
-        self.get_backup_target = GetBackupTarget(self.repository)
-        self.list_active_projects = ListActiveProjects(self.repository)
-        self.create_project = CreateProject(self.repository, project_accounts, cipher,
-                                            self.schedule_validator, schedule_sync, log_action)
-        self.update_project = UpdateProject(self.repository, project_accounts, cipher,
-                                            self.schedule_validator, schedule_sync, log_action)
-        self.delete_project = DeleteProject(self.repository, schedule_sync, log_action)
-        self.restore_project = RestoreProject(self.repository, schedule_sync, log_action)
-        self.resolve_connection = ResolveConnection(self.repository, gateway)
+        self.get_backup_target = GetBackupTarget(repository)
+        self.list_active_projects = ListActiveProjects(repository)
+        self.create_project = CreateProject(repository, project_accounts, cipher,
+                                            schedule_validator, schedule_sync, log_action)
+        self.update_project = UpdateProject(repository, project_accounts, cipher,
+                                            schedule_validator, schedule_sync, log_action)
+        self.delete_project = DeleteProject(repository, schedule_sync, log_action)
+        self.restore_project = RestoreProject(repository, schedule_sync, log_action)
+        self.resolve_connection = ResolveConnection(repository, gateway)
         self.test_connection = TestConnection(connection_limits, self.resolve_connection, gateway)
-        self.connection_status = ConnectionStatus(self.repository, self.get_project, gateway)
-        self.fetch_importable = FetchImportable(self.repository, gateway)
+        self.connection_status = ConnectionStatus(repository, self.get_project, gateway)
+        self.fetch_importable = FetchImportable(repository, gateway)
         self.import_projects = ImportProjects(gateway, accounts.create_account,
                                               self.create_project, log_action)
 

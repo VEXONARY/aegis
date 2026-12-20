@@ -2,7 +2,7 @@
 
 from fastapi.testclient import TestClient
 
-from services.app_users import create_app_user
+from helpers import create_app_user
 from modules.projects.infrastructure.providers.base import ConnectionTest
 
 FIELDS = {

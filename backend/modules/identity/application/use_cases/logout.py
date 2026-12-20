@@ -16,7 +16,7 @@ class Logout:
         self._tokens = tokens
         self._blacklist = blacklist
 
-    def execute(self, access_token: str | None, refresh_token) -> None:
+    def execute(self, access_token: str | None, refresh_token: str | None) -> None:
         if refresh_token:
             self._sessions.revoke(refresh_token)
         # Invalida también el access token presente (si lo hay).

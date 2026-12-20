@@ -12,7 +12,6 @@ Estructura vigilada:
     app_module.py            compone los módulos (solo lo importan main.py,
                              shared/presentation/dependencies.py y las pruebas)
 
-El paquete heredado `services/` no se vigila: desaparece en la Task 9.
 """
 
 from __future__ import annotations
@@ -28,8 +27,6 @@ CAPAS = ("domain", "application", "infrastructure", "presentation")
 # Excepciones explícitas a «nadie importa app_module»: el punto de entrada y
 # el proveedor de `Depends` de las rutas (las pruebas no se recorren).
 PUEDEN_IMPORTAR_APP_MODULE = frozenset({"main.py", "shared/presentation/dependencies.py"})
-# Paquete heredado sin vigilar (sus fachadas usan AppModule); la Task 9 los borra.
-HEREDADOS = ("services/",)
 
 
 # --- Lectura de imports ------------------------------------------------------
@@ -189,7 +186,7 @@ def _reglas_modulos(fallos: list[str]) -> None:
 def _reglas_app_module(fallos: list[str]) -> None:
     for archivo in sorted(BACKEND.rglob("*.py")):
         rel = _rel(archivo)
-        if rel.startswith(("tests/", "shared/", "modules/", ".venv/", "venv/") + HEREDADOS):
+        if rel.startswith(("tests/", "shared/", "modules/", ".venv/", "venv/")):
             continue  # shared y modules se revisan arriba; las pruebas pueden importarlo
         if rel in PUEDEN_IMPORTAR_APP_MODULE or rel == "app_module.py":
             continue
@@ -243,3 +240,19 @@ def test_no_quedan_capas_globales():
     en `shared/` o en `modules/<dominio>/`."""
     globales = ("domain", "application", "infrastructure", "presentation", "bootstrap")
     assert [c for c in globales if (BACKEND / c).exists()] == []
+
+
+def test_no_vuelven_los_paquetes_legados():
+    """Los paquetes de antes de la arquitectura modular no reaparecen, ni como
+    carpeta ni como import."""
+    legados = ("services", "backup", "core", "api")
+    assert [p for p in legados if (BACKEND / p).exists()] == []
+    usos = []
+    for archivo in sorted(BACKEND.rglob("*.py")):
+        rel = _rel(archivo)
+        if rel.startswith((".venv/", "venv/")):
+            continue
+        for nombre in _importados(archivo):
+            if nombre.split(".")[0] in legados:
+                usos.append(f"{rel}: importa {nombre}")
+    assert usos == []

@@ -62,7 +62,7 @@ def test_run_backup_usa_verify_dump_y_completa(db, tmp_path, monkeypatch):
     """Regresión: run_backup debe llamar a verify_dump (no _verify_dump)."""
     import subprocess
     from modules.backups.infrastructure import runner
-    from services import projects as projects_srv
+    import helpers
 
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     monkeypatch.setenv("BACKUP_KEEP_COUNT", "5")
