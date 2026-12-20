@@ -389,7 +389,6 @@ def test_bloqueo_por_cuenta_desde_muchas_ip(db):
     assert app_users.get_lock_seconds(user, "10.9.9.9") > 0
     # …pero no otras cuentas.
     assert app_users.get_lock_seconds("otra", "10.9.9.9") == 0
-    app_users._login_failures.clear()
 
 
 def test_contador_de_fallos_por_cuenta(client, sent_emails):

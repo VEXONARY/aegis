@@ -10,8 +10,8 @@ from __future__ import annotations
 from fastapi import Depends, Header, HTTPException, status
 
 from bootstrap.container import Container, get_container
-from infrastructure.security import jwt
-from services import access_blacklist, app_users as app_users_srv
+
+__all__ = ["Container", "container", "get_current_user", "require_admin"]
 
 
 def container() -> Container:
@@ -33,25 +33,26 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
             detail="Token Bearer inválido o ausente.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    try:
-        claims = jwt.decode_token(token.strip())
-    except jwt.InvalidToken:
+    c = get_container()
+    claims = c.tokens.decode(token.strip())
+    if claims is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Tu sesión no es válida. Vuelve a iniciar sesión.",
             headers={"WWW-Authenticate": "Bearer"},
-        ) from None
+        )
 
     # Token revocado en logout: se invalida de inmediato (no se espera a expirar).
-    if access_blacklist.blacklist.is_revoked(claims.get("jti")):
+    # Se comprueba antes de consultar al usuario.
+    if c.access_blacklist.is_revoked(claims.get("jti")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sesión cerrada. Vuelve a iniciar sesión.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user = app_users_srv.get_app_user_by_id(int(claims["sub"]))
-    if user is None or not user["activo"]:
+    user = c.users.get_by_id(int(claims["sub"]))
+    if user is None or not user.activo:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sesión no válida: el usuario fue eliminado o desactivado.",
@@ -63,9 +64,9 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
 
     # Rol y nombre SIEMPRE vienen de la BD (los cambios aplican al instante).
     return {
-        "id": user["id"],
-        "username": user["username"],
-        "rol": user["rol"],
+        "id": user.id,
+        "username": user.username,
+        "rol": user.rol,
     }
 
 

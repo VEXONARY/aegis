@@ -64,3 +64,15 @@ def verify_password(password: str, stored: str) -> bool:
 def needs_rehash(stored: str) -> bool:
     """True si el hash usa menos iteraciones que las actuales (o es legacy)."""
     return _iterations_of(stored) < _active_iterations()
+
+class Pbkdf2PasswordHasher:
+    """Adaptador del puerto `PasswordHasher` (resuelve las funciones al llamar)."""
+
+    def hash(self, password: str) -> str:
+        return hash_password(password)
+
+    def verify(self, password: str, stored: str) -> bool:
+        return verify_password(password, stored)
+
+    def needs_rehash(self, stored: str) -> bool:
+        return needs_rehash(stored)

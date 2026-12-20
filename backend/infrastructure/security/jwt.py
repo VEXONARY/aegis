@@ -91,3 +91,16 @@ def decode_token(token: str) -> dict:
 
 def random_token_bytes(n: int = 32) -> str:
     return secrets.token_urlsafe(n)
+
+
+class JwtTokenService:
+    """Adaptador del puerto `TokenService`."""
+
+    def create_access(self, user) -> str:
+        return create_token({"id": user.id, "username": user.username, "rol": user.rol})
+
+    def decode(self, token: str) -> dict | None:
+        try:
+            return decode_token(token)
+        except InvalidToken:
+            return None

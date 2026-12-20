@@ -2,19 +2,13 @@
 
 from __future__ import annotations
 
-import logging
-
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 from fastapi.responses import JSONResponse
 
-from presentation.http.dependencies import get_current_user
+from presentation.http import presenters
+from presentation.http.dependencies import Container, container, get_current_user
 from presentation.http.rate_limit import client_address, limiter
-from infrastructure.config import settings
-from infrastructure.security import jwt
-from infrastructure.security.jwt import create_token
-from services import access_blacklist
 from services import audit as audit_srv
-from services import refresh_tokens
 from services import app_users as app_users_srv
 from services import email_brevo
 from services import email_verification as verification_srv
@@ -44,24 +38,7 @@ REGISTER_ACCEPTED = "Te enviamos un código a tu correo. Escríbelo para activar
 RESEND_ACCEPTED = "Si tu cuenta está pendiente de confirmar, te enviamos un código nuevo."
 INVALID_CODE = "El código no es correcto o ya venció. Revísalo o pide uno nuevo."
 EMAIL_UNAVAILABLE = "Ahora no podemos enviar correos. Inténtalo de nuevo en unos minutos."
-BAD_CREDENTIALS = "Correo o contraseña incorrectos."
 RESET_ACCEPTED = "Si hay una cuenta con ese correo, te enviamos un código para cambiar tu contraseña."
-
-
-def _user_payload(user: dict) -> dict:
-    return {"id": user["id"], "username": user["username"], "rol": user["rol"],
-            "email": user.get("email"),
-            "totp_enabled": bool(user.get("totp_enabled"))}
-
-
-def _session_payload(user: dict, refresh: str) -> dict:
-    return {
-        "access_token": create_token(user),
-        "refresh_token": refresh,
-        "expires_in": settings().jwt_ttl_seconds,
-        "token_type": "bearer",
-        "user": _user_payload(user),
-    }
 
 
 async def _json_body(request: Request) -> dict:
@@ -191,7 +168,7 @@ async def reset_password(request: Request):
 @router.post("/login")
 @limiter.limit("5/minute")
 @limiter.limit("60/hour")
-async def login(request: Request):
+async def login(request: Request, c: Container = Depends(container)):
     """Inicia sesión con correo y contraseña (solo cuentas verificadas).
 
     Solo se acepta el correo, nunca el nombre de usuario. «identifier» se
@@ -199,99 +176,30 @@ async def login(request: Request):
     """
     data = await _json_body(request)
     identifier = (_text(data, "email") or _text(data, "identifier")).strip()
-    password = _text(data, "password")
-    ip = client_address(request)
-    if not identifier or not password:
-        return JSONResponse(
-            {"detail": "Escribe tu correo y tu contraseña."}, status_code=400
-        )
-    if not app_users_srv.looks_like_email(identifier):
-        return JSONResponse(
-            {"detail": "Inicia sesión con tu correo electrónico, no con tu nombre de usuario."},
-            status_code=400,
-        )
-
-    key = app_users_srv.lockout_key(identifier)
-    if app_users_srv.get_lock_seconds(key, ip) > 0:
-        audit_srv.log_action("app_login", "error", detalle="intento sobre cuenta bloqueada")
-        # Respuesta uniforme: no revela si la cuenta existe ni si está bloqueada.
-        return JSONResponse({"detail": BAD_CREDENTIALS}, status_code=401)
-
-    user = app_users_srv.authenticate(identifier, password)
-    if user is None:
-        attempts, locked_now = app_users_srv.record_failed_login(key, ip)
-        audit_srv.log_action("app_login", "error",
-                             detalle=f"credenciales incorrectas (fallo #{attempts})")
-        if locked_now:
-            logging.getLogger("security").warning(
-                "Bloqueo temporal de inicio de sesión por %s min tras varios fallos.",
-                app_users_srv.LOCKOUT_MINUTES,
-            )
-        return JSONResponse({"detail": BAD_CREDENTIALS}, status_code=401)
-
-    # La contraseña ya es correcta: indicar que falta confirmar el correo no
-    # revela nada a quien no la conoce.
-    if not user.get("email_verified"):
-        audit_srv.log_action("app_login", "error", app_user_id=user["id"],
-                             detalle="correo sin verificar")
-        return JSONResponse(
-            {"detail": "Antes de entrar, confirma tu correo con el código que te enviamos.",
-             "email_verification_required": True, "email": user.get("email")},
-            status_code=403,
-        )
-
-    # 2FA: si la cuenta tiene TOTP activo, el primer paso solo valida la contraseña.
-    code = _text(data, "code").strip()
-    if user.get("totp_enabled") and not app_users_srv.verify_totp_code(user["id"], code):
-        attempts, locked_now = app_users_srv.record_failed_login(key, ip)
-        audit_srv.log_action(
-            "app_login_2fa", "error", app_user_id=user["id"],
-            detalle=f"código 2FA inválido (fallo #{attempts})",
-        )
-        if locked_now:
-            logging.getLogger("security").warning(
-                "Bloqueo temporal de inicio de sesión por %s min tras fallos de 2FA.",
-                app_users_srv.LOCKOUT_MINUTES,
-            )
-        return JSONResponse(
-            {"detail": "El código de verificación (2FA) es incorrecto.",
-             "totp_required": True},
-            status_code=401,
-        )
-
-    app_users_srv.reset_failed_logins(key, ip)
-    payload = _session_payload(user, refresh_tokens.refresh_store.create(user))
-    audit_srv.log_action("app_login", "ok", app_user_id=user["id"])
-    return JSONResponse(payload)
+    result = c.login.execute(
+        identifier, _text(data, "password"), _text(data, "code"), client_address(request)
+    )
+    return JSONResponse(presenters.session_payload(
+        result.user, c.tokens.create_access(result.user), result.refresh_token
+    ))
 
 
 @router.get("/me")
-async def me(user: dict = Depends(get_current_user)) -> dict:
-    totp = app_users_srv.totp_enabled_for(user["id"])
-    raw = app_users_srv.get_app_user_by_id(user["id"]) or {}
-    return {"id": user["id"], "username": user["username"], "rol": user["rol"],
-            "email": raw.get("email"), "totp_enabled": totp}
+async def me(user: dict = Depends(get_current_user), c: Container = Depends(container)) -> dict:
+    return presenters.me(user, c.get_me.execute(user["id"]))
 
 
 @router.post("/refresh")
-async def refresh_token(request: Request):
+async def refresh_token(request: Request, c: Container = Depends(container)):
     """Renueva el access token usando el refresh token nativo."""
     try:
         data = await request.json()
     except Exception:  # noqa: BLE001
         data = {}
-    raw = data.get("refresh_token")
-    rotated = refresh_tokens.refresh_store.validate_and_rotate(raw) if raw else None
-    if rotated is None:
-        return JSONResponse({"detail": "Sesión expirada."}, status_code=401)
-    new_refresh, entry = rotated
-    raw_user = app_users_srv.get_app_user_by_id(entry["user_id"])
-    # Si el usuario fue eliminado o desactivado, se rechaza la renovación y se
-    # revoca la sesión: no seguimos rotando tokens de forma inútil.
-    if raw_user is None or not raw_user.get("activo"):
-        refresh_tokens.refresh_store.revoke(new_refresh)
-        return JSONResponse({"detail": "Sesión expirada."}, status_code=401)
-    return JSONResponse(_session_payload(raw_user, new_refresh))
+    result = c.refresh_session.execute(data.get("refresh_token"))
+    return JSONResponse(presenters.session_payload(
+        result.user, c.tokens.create_access(result.user), result.refresh_token
+    ))
 
 
 @router.post("/totp/setup")
@@ -349,23 +257,13 @@ async def totp_disable(request: Request, user: dict = Depends(get_current_user))
 
 
 @router.post("/logout")
-async def logout(request: Request):
+async def logout(request: Request, c: Container = Depends(container)):
     try:
         data = await request.json()
     except Exception:  # noqa: BLE001
         data = {}
-    raw = data.get("refresh_token")
-    if raw:
-        refresh_tokens.refresh_store.revoke(raw)
-    # Invalida también el access token presente (si lo hay) en el header.
     authorization = request.headers.get("Authorization", "")
     scheme, _, token = authorization.partition(" ")
-    if scheme.lower() == "bearer" and token.strip():
-        try:
-            claims = jwt.decode_token(token.strip())
-        except jwt.InvalidToken:
-            pass
-        else:
-            if claims.get("jti"):
-                access_blacklist.blacklist.revoke(claims["jti"], int(claims.get("exp", 0)))
+    access_token = token.strip() if scheme.lower() == "bearer" else ""
+    c.logout.execute(access_token or None, data.get("refresh_token"))
     return JSONResponse({"ok": True})
