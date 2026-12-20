@@ -10,4 +10,4 @@ from bootstrap.container import get_container
 
 def purge_expired() -> int:
     """Borra códigos vencidos hace más de un día."""
-    return get_container().purge_identity.execute()
+    return get_container().identity.purge_identity.execute()

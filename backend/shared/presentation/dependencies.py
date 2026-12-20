@@ -56,7 +56,7 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
             headers={"WWW-Authenticate": "Bearer"},
         )
     c = app_module()
-    claims = c.tokens.decode(token.strip())
+    claims = c.identity.tokens.decode(token.strip())
     if claims is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -66,14 +66,14 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
 
     # Token revocado en logout: se invalida de inmediato (no se espera a expirar).
     # Se comprueba antes de consultar al usuario.
-    if c.access_blacklist.is_revoked(claims.get("jti")):
+    if c.identity.access_blacklist.is_revoked(claims.get("jti")):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Sesión cerrada. Vuelve a iniciar sesión.",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    user = c.users.get_by_id(int(claims["sub"]))
+    user = c.identity.users.get_by_id(int(claims["sub"]))
     if user is None or not user.activo:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -58,7 +58,7 @@ def test_login_bloqueado_responde_igual_que_credencial_mala(db, monkeypatch):
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     monkeypatch.setattr(
-        get_container().login_lockout, "seconds_left", lambda _u, _ip=None: 60
+        get_container().identity.login_lockout, "seconds_left", lambda _u, _ip=None: 60
     )
 
     with TestClient(app) as c:

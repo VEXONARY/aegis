@@ -208,7 +208,7 @@ def test_codigo_caducado(client, db, sent_emails):
 
 
 def test_demasiados_intentos_invalidan_el_codigo(client, db, sent_emails):
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     _register(client)
     code = _code(sent_emails[0])
@@ -253,7 +253,7 @@ def test_reenvio_respeta_la_espera_entre_envios(client, sent_emails):
 
 
 def test_reenvio_tiene_limite_diario(client, db, sent_emails):
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     _register(client)
     for _ in range(codes.MAX_SENDS_PER_WINDOW + 2):
@@ -265,7 +265,7 @@ def test_reenvio_tiene_limite_diario(client, db, sent_emails):
 
 
 def test_reenvio_reinicia_los_intentos(client, db, sent_emails):
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     _register(client)
     code = _code(sent_emails[0])
@@ -358,7 +358,7 @@ def test_login_fallido_es_uniforme(client, sent_emails):
 
 def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
     """Sin este hash ficticio, la respuesta rápida revelaría qué cuentas existen."""
-    from infrastructure.security import passwords as security
+    from modules.identity.infrastructure import passwords as security
     from services import app_users
 
     calls = []
@@ -370,7 +370,7 @@ def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
 
 
 def test_login_con_contrasena_enorme_se_rechaza_sin_hash(client, sent_emails, monkeypatch):
-    from infrastructure.security import passwords as security
+    from modules.identity.infrastructure import passwords as security
 
     _verified(client, sent_emails)
     monkeypatch.setattr(security, "verify_password",
@@ -415,7 +415,7 @@ def test_auditoria_del_flujo(client, db, sent_emails):
 # --------------------------------------------------------------------------
 
 def test_migracion_mantiene_habilitadas_las_cuentas_antiguas(db):
-    from infrastructure.security import passwords as security
+    from modules.identity.infrastructure import passwords as security
 
     db.execute("DROP TABLE identity.email_verifications")
     db.execute("DROP INDEX IF EXISTS identity.app_users_email_lower_key")

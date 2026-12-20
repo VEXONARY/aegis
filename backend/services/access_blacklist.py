@@ -8,20 +8,20 @@ reexportan desde su nueva ubicación.
 from __future__ import annotations
 
 from bootstrap.container import get_container
-from infrastructure.persistence.postgres.token_revocations_repository import (
+from modules.identity.infrastructure.token_revocations_repository import (
     PostgresTokenRevocationRepository as PersistentAccessBlacklist,
 )
-from infrastructure.security.access_blacklist import AccessBlacklist
+from modules.identity.infrastructure.access_blacklist import AccessBlacklist
 
 __all__ = ["AccessBlacklist", "PersistentAccessBlacklist", "blacklist"]
 
 
 class _ContainerBlacklist:
     def revoke(self, jti: str, exp: int) -> None:
-        get_container().access_blacklist.revoke(jti, exp)
+        get_container().identity.access_blacklist.revoke(jti, exp)
 
     def is_revoked(self, jti: str | None) -> bool:
-        return get_container().access_blacklist.is_revoked(jti)
+        return get_container().identity.access_blacklist.is_revoked(jti)
 
 
 blacklist = _ContainerBlacklist()

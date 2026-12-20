@@ -8,25 +8,25 @@ import logging
 import pytest
 
 from modules.audit.application.use_cases.log_action import LogAction
-from application.identity.authenticate import Authenticate
-from application.identity.check_reset_code import CheckResetCode
-from application.identity.email_verification import EmailVerification
-from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
-from application.identity.login import Login
-from application.identity.logout import Logout
-from application.identity.refresh_session import RefreshSession
-from application.identity.register import NoticeCooldown, Register
-from application.identity.request_password_reset import RequestPasswordReset
-from application.identity.resend_code import ResendCode
-from application.identity.reset_password import ResetPassword
-from application.identity.totp_confirm import TotpConfirm
-from application.identity.totp_disable import TotpDisable
-from application.identity.totp_setup import TotpSetup
-from application.identity.verify_email import VerifyEmail
-from application.identity.verify_totp import VerifyTotpCode
+from modules.identity.application.use_cases.authenticate import Authenticate
+from modules.identity.application.use_cases.check_reset_code import CheckResetCode
+from modules.identity.application.verification_codes import EmailVerificationCodes
+from modules.identity.application.use_cases.encrypt_legacy_totp import EncryptLegacyTotp
+from modules.identity.application.use_cases.login import Login
+from modules.identity.application.use_cases.logout import Logout
+from modules.identity.application.use_cases.refresh_session import RefreshSession
+from modules.identity.application.use_cases.register import NoticeCooldown, Register
+from modules.identity.application.use_cases.request_password_reset import RequestPasswordReset
+from modules.identity.application.use_cases.resend_code import ResendCode
+from modules.identity.application.use_cases.reset_password import ResetPassword
+from modules.identity.application.use_cases.totp_confirm import TotpConfirm
+from modules.identity.application.use_cases.totp_disable import TotpDisable
+from modules.identity.application.use_cases.totp_setup import TotpSetup
+from modules.identity.application.use_cases.verify_email import VerifyEmail
+from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
 from shared.application.ports import EMAIL_UNAVAILABLE
-from domain.identity.codes import ResetRequestCounter, count_reset_request
-from domain.identity.entities import AppUser, Session
+from modules.identity.domain.codes import ResetRequestCounter, count_reset_request
+from modules.identity.domain.entities import AppUser, Session
 from shared.domain.errors import (
     Conflict,
     Forbidden,
@@ -512,7 +512,7 @@ def _registration(users, sender=None, clock=None):
     clock = clock or FakeClock()
     audit = FakeAuditRepository()
     codes = FakeEmailCodes(users)
-    verification = EmailVerification(codes, users, FakeCodeHasher(), sender, FakeTemplates(),
+    verification = EmailVerificationCodes(codes, users, FakeCodeHasher(), sender, FakeTemplates(),
                                      clock, 10)
     register = Register(users, FakeHasher(), verification, sender, FakeTemplates(),
                         NoticeCooldown(clock), LogAction(audit))

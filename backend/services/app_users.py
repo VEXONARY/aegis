@@ -6,21 +6,21 @@ delega en el contenedor (repositorio, bloqueo de login y casos de uso).
 
 from __future__ import annotations
 
-from application.identity.authenticate import lockout_key as _lockout_key
+from modules.identity.application.use_cases.authenticate import lockout_key as _lockout_key
 from bootstrap.container import get_container
-from domain.identity.rules import (  # noqa: F401  (reexportadas)
+from modules.identity.domain.rules import (  # noqa: F401  (reexportadas)
     MAX_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
     looks_like_email,
 )
 from shared.domain.errors import InvalidInput
-from infrastructure.security.login_lockout import (  # noqa: F401  (reexportadas)
+from modules.identity.infrastructure.login_lockout import (  # noqa: F401  (reexportadas)
     ACCOUNT_MAX_FAILED_ATTEMPTS,
     LOCKOUT_MINUTES,
     MAX_FAILED_ATTEMPTS,
 )
-from infrastructure.security.totp import TOTP_ISSUER  # noqa: F401  (reexportada)
-from presentation.http import presenters
+from modules.identity.infrastructure.totp import TOTP_ISSUER  # noqa: F401  (reexportada)
+from modules.identity.presentation import presenters
 
 
 class AppUserError(InvalidInput):
@@ -40,7 +40,7 @@ def create_app_user(
     phone: str | None = None,
     email_verified: bool = True,
 ) -> int:
-    c = get_container()
+    c = get_container().identity
     username = (username or "").strip()
     rol = rol.strip() if rol.strip() else "admin"
     if not username:
@@ -58,39 +58,39 @@ def create_app_user(
 
 
 def get_app_user(username: str) -> dict | None:
-    return _dict(get_container().users.get_by_username(username))
+    return _dict(get_container().identity.users.get_by_username(username))
 
 
 def get_app_user_by_id(user_id: int) -> dict | None:
-    return _dict(get_container().users.get_by_id(user_id))
+    return _dict(get_container().identity.users.get_by_id(user_id))
 
 
 def list_app_users() -> list[dict]:
-    return [_dict(u) for u in get_container().users.list_all()]
+    return [_dict(u) for u in get_container().identity.users.list_all()]
 
 
 def lockout_key(identifier: str) -> str:
     """Clave del contador de fallos: el usuario real si existe."""
-    return _lockout_key(get_container().users, identifier)
+    return _lockout_key(get_container().identity.users, identifier)
 
 
 def authenticate(identifier: str, password: str) -> dict | None:
     """Valida correo + contraseña. No comprueba si el correo está verificado."""
-    return _dict(get_container().authenticate.execute(identifier, password))
+    return _dict(get_container().identity.authenticate.execute(identifier, password))
 
 
 def get_lock_seconds(username: str, ip: str | None = None) -> int:
     """Segundos restantes de bloqueo para (usuario, IP) (0 si no está bloqueado)."""
-    return get_container().login_lockout.seconds_left(username, ip)
+    return get_container().identity.login_lockout.seconds_left(username, ip)
 
 
 def record_failed_login(username: str, ip: str | None = None) -> tuple[int, bool]:
     """Registra un intento fallido para (usuario, IP): (intentos, se_bloqueó_ahora)."""
-    return get_container().login_lockout.record_failure(username, ip)
+    return get_container().identity.login_lockout.record_failure(username, ip)
 
 
 def reset_failed_logins(username: str, ip: str | None = None) -> None:
-    get_container().login_lockout.reset(username, ip)
+    get_container().identity.login_lockout.reset(username, ip)
 
 
 def update_app_user(
@@ -100,7 +100,7 @@ def update_app_user(
     rol: str | None = None,
     activo: bool | None = None,
 ) -> None:
-    c = get_container()
+    c = get_container().identity
     current = c.users.get_by_id(user_id)
     if current is None:
         raise AppUserError("El usuario no existe.")
@@ -138,7 +138,7 @@ def update_app_user(
 
 
 def delete_app_user(user_id: int) -> None:
-    c = get_container()
+    c = get_container().identity
     total = c.users.count_active_admins()
     user = c.users.get_by_id(user_id)
     if user and user.rol == "admin" and total <= 1:
@@ -147,12 +147,12 @@ def delete_app_user(user_id: int) -> None:
 
 
 def count_app_users() -> int:
-    return get_container().users.count()
+    return get_container().identity.users.count()
 
 
 def verify_totp_code(user_id: int, code: str | None) -> bool:
     """Valida el código TOTP de un usuario (para el login de segundo paso)."""
-    return get_container().verify_totp.execute(user_id, code)
+    return get_container().identity.verify_totp.execute(user_id, code)
 
 
 # ---------------------------------------------------------------------------
@@ -161,18 +161,18 @@ def verify_totp_code(user_id: int, code: str | None) -> bool:
 
 def encrypt_legacy_totp_secrets() -> int:
     """Cifra los secretos TOTP guardados en claro. Devuelve cuántas cuentas cambió."""
-    return get_container().encrypt_legacy_totp.execute()
+    return get_container().identity.encrypt_legacy_totp.execute()
 
 
 def totp_enabled_for(user_id: int) -> bool:
-    user = get_container().users.get_by_id(user_id)
+    user = get_container().identity.users.get_by_id(user_id)
     return bool(user and user.totp_enabled)
 
 
 def generate_totp_secret(user_id: int, code: str | None = None) -> dict:
     """Genera (y guarda pendiente de confirmación) un secreto TOTP para un usuario."""
     try:
-        return get_container().totp_setup.execute(user_id, code)
+        return get_container().identity.totp_setup.execute(user_id, code)
     except InvalidInput as exc:
         raise AppUserError(exc.message) from None
 
@@ -180,7 +180,7 @@ def generate_totp_secret(user_id: int, code: str | None = None) -> dict:
 def confirm_totp(user_id: int, code: str) -> None:
     """Valida el código contra el secreto pendiente y activa el 2FA."""
     try:
-        get_container().totp_confirm.execute(user_id, code)
+        get_container().identity.totp_confirm.execute(user_id, code)
     except InvalidInput as exc:
         raise AppUserError(exc.message) from None
 
@@ -188,6 +188,6 @@ def confirm_totp(user_id: int, code: str) -> None:
 def disable_totp(user_id: int, code: str) -> None:
     """Desactiva el 2FA. Requiere el código actual como confirmación."""
     try:
-        get_container().totp_disable.execute(user_id, code)
+        get_container().identity.totp_disable.execute(user_id, code)
     except InvalidInput as exc:
         raise AppUserError(exc.message) from None

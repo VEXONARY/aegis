@@ -110,13 +110,13 @@ def test_correo_sin_distinguir_mayusculas(client, user, sent_emails):
 
 
 def test_espera_entre_envios_y_limite_diario(client, db, user, sent_emails):
-    from application.identity import request_password_reset as password_reset
+    from modules.identity.application.use_cases import request_password_reset as password_reset
     from bootstrap.container import get_container
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     def ask():
         # Directo al caso de uso: el límite por IP del endpoint cortaría antes.
-        outcome, deliver = get_container().request_password_reset.execute("ana@ejemplo.com")
+        outcome, deliver = get_container().identity.request_password_reset.execute("ana@ejemplo.com")
         if deliver:
             deliver()
         return outcome
@@ -183,7 +183,7 @@ def test_codigo_incorrecto(client, user, sent_emails):
 
 
 def test_intentos_limitados(client, user, sent_emails):
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     _forgot(client)
     code = _code(sent_emails[0])
@@ -294,7 +294,7 @@ def test_comprobar_codigo_sin_cuenta(client, user, sent_emails, email):
 
 def test_comprobar_comparte_los_intentos_con_el_cambio(client, user, sent_emails):
     """Comprobar no da intentos extra: los fallos de los dos pasos se suman."""
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     _forgot(client)
     code = _code(sent_emails[0])
@@ -332,7 +332,7 @@ BLOCKED_TEXT = "Pediste 3 códigos seguidos"
 def _ask(email="ana@ejemplo.com"):
     from bootstrap.container import get_container
 
-    outcome, deliver = get_container().request_password_reset.execute(email)
+    outcome, deliver = get_container().identity.request_password_reset.execute(email)
     if deliver:
         deliver()
     return outcome
@@ -347,7 +347,7 @@ def _age_block(db, minutes):
 
 
 def test_cuarta_peticion_queda_bloqueada(client, db, user, sent_emails):
-    from domain.identity import codes
+    from modules.identity.domain import codes
     from shared.domain.errors import RateLimited
 
     for _ in range(codes.MAX_REQUESTS_BEFORE_BLOCK):
@@ -361,7 +361,7 @@ def test_cuarta_peticion_queda_bloqueada(client, db, user, sent_emails):
 
 
 def test_el_bloqueo_dura_15_minutos(client, db, user, sent_emails):
-    from application.identity import request_password_reset as password_reset
+    from modules.identity.application.use_cases import request_password_reset as password_reset
     from shared.domain.errors import RateLimited
 
     for _ in range(3):
@@ -377,7 +377,7 @@ def test_el_bloqueo_dura_15_minutos(client, db, user, sent_emails):
 
 
 def test_peticiones_separadas_no_bloquean(client, db, user, sent_emails):
-    from application.identity import request_password_reset as password_reset
+    from modules.identity.application.use_cases import request_password_reset as password_reset
 
     for _ in range(5):
         _clear_cooldown(db)

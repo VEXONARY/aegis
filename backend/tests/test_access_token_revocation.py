@@ -50,7 +50,7 @@ def test_blacklist_no_se_vacia_al_llenarse():
 
 
 def test_jwt_lleva_jti(db):
-    from infrastructure.security import jwt
+    from modules.identity.infrastructure import jwt
     from services import app_users
 
     uid = app_users.create_app_user("u1", "LargaSegura-2026", rol="admin", email="u1@ejemplo.com")
@@ -63,7 +63,7 @@ def test_jwt_lleva_jti(db):
 def test_jwt_lleva_audiencia_y_se_valida(db):
     import pytest
 
-    from infrastructure.security import jwt
+    from modules.identity.infrastructure import jwt
     from services import app_users
 
     uid = app_users.create_app_user("u1", "LargaSegura-2026", rol="admin", email="u1@ejemplo.com")
@@ -87,7 +87,7 @@ def test_jwt_lleva_audiencia_y_se_valida(db):
 def test_token_revocado_queda_invalido_en_deps(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
-    from infrastructure.security import jwt
+    from modules.identity.infrastructure import jwt
     from services import access_blacklist, app_users
 
     app_users.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
@@ -102,7 +102,7 @@ def test_token_revocado_queda_invalido_en_deps(db):
 def test_logout_revoca_access_token(db):
     from fastapi.testclient import TestClient
     from shared.presentation.app import app
-    from infrastructure.security import jwt
+    from modules.identity.infrastructure import jwt
     from services import app_users
 
     app_users.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")

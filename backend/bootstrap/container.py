@@ -8,25 +8,8 @@ from functools import cached_property
 from modules.audit.application.use_cases.log_action import LogAction
 from modules.accounts.accounts_module import AccountsModule
 from modules.audit.audit_module import AuditModule
+from modules.identity.identity_module import IdentityModule
 from shared.shared_module import SharedModule
-from application.identity.authenticate import Authenticate
-from application.identity.check_reset_code import CheckResetCode
-from application.identity.email_verification import EmailVerification
-from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
-from application.identity.get_me import GetMe
-from application.identity.login import Login
-from application.identity.logout import Logout
-from application.identity.purge_identity import PurgeIdentity
-from application.identity.refresh_session import RefreshSession
-from application.identity.register import NoticeCooldown, Register
-from application.identity.request_password_reset import RequestPasswordReset
-from application.identity.resend_code import ResendCode
-from application.identity.reset_password import ResetPassword
-from application.identity.totp_confirm import TotpConfirm
-from application.identity.totp_disable import TotpDisable
-from application.identity.totp_setup import TotpSetup
-from application.identity.verify_email import VerifyEmail
-from application.identity.verify_totp import VerifyTotpCode
 from application.projects.account_resolver import AccountResolver
 from application.projects.connection_status import ConnectionStatus
 from application.projects.create_project import CreateProject
@@ -47,46 +30,11 @@ from application.ports.projects import (
     ScheduleSync,
     ScheduleValidator,
 )
-from application.ports.clock import Clock
-from shared.application.ports import EmailSender
-from application.ports.identity import (
-    EmailTemplates,
-    AccessBlacklist,
-    Cipher,
-    CodeHasher,
-    EmailCodeStore,
-    LoginLockout,
-    PasswordHasher,
-    PasswordResetStore,
-    RefreshSessionStore,
-    TokenService,
-    TotpService,
-    UserRepository,
-)
 from infrastructure.backup.cron import ApschedulerCronValidator
 from infrastructure.backup.schedule_sync import SchedulerJobsSync
-from infrastructure.clock import SystemClock
-from shared.infrastructure.config import settings
-from infrastructure.email.templates import AegisEmailTemplates
-from infrastructure.persistence.postgres.email_codes_repository import PostgresEmailCodeRepository
-from infrastructure.persistence.postgres.password_resets_repository import (
-    PostgresPasswordResetRepository,
-)
 from infrastructure.persistence.postgres.projects_repository import PostgresProjectRepository
-from infrastructure.persistence.postgres.refresh_sessions_repository import (
-    PostgresRefreshSessionRepository,
-)
-from infrastructure.persistence.postgres.token_revocations_repository import (
-    PostgresTokenRevocationRepository,
-)
-from infrastructure.persistence.postgres.users_repository import PostgresUserRepository
 from infrastructure.providers.connection_limits import InMemoryConnectionLimiter
 from infrastructure.providers.gateway import DefaultProviderGateway
-from infrastructure.security.code_hasher import HmacCodeHasher
-from infrastructure.security.jwt import JwtTokenService
-from infrastructure.security.login_lockout import InMemoryLoginLockout
-from infrastructure.security.passwords import Pbkdf2PasswordHasher
-from infrastructure.security.totp import FernetTotpCipher, PyotpTotpService
 
 
 class Container:
@@ -98,174 +46,11 @@ class Container:
         self.shared = SharedModule()
         self.audit = AuditModule(self.shared)
         self.accounts = AccountsModule(self.shared, self.audit)
+        self.identity = IdentityModule(self.shared, self.audit)
         self.log_action: LogAction = self.audit.log_action
         self.pat_cipher: PatCipher = self.shared.pat_cipher
-        self.email_sender: EmailSender = self.shared.email_sender
 
-        self.clock: Clock = SystemClock()
-        self.login_lockout: LoginLockout = InMemoryLoginLockout(self.clock)
-        self.access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
-        self.owner_notices = NoticeCooldown(self.clock)
         self.connection_limits: ConnectionRateLimiter = InMemoryConnectionLimiter()
-
-    # --- Identidad ---
-    @cached_property
-    def users(self) -> UserRepository:
-        return PostgresUserRepository()
-
-    @cached_property
-    def password_hasher(self) -> PasswordHasher:
-        return Pbkdf2PasswordHasher()
-
-    @cached_property
-    def tokens(self) -> TokenService:
-        return JwtTokenService()
-
-    @cached_property
-    def refresh_sessions(self) -> RefreshSessionStore:
-        return PostgresRefreshSessionRepository()
-
-    @cached_property
-    def totp(self) -> TotpService:
-        return PyotpTotpService()
-
-    @cached_property
-    def totp_cipher(self) -> Cipher:
-        return FernetTotpCipher()
-
-    @cached_property
-    def authenticate(self) -> Authenticate:
-        return Authenticate(self.users, self.password_hasher)
-
-    @cached_property
-    def verify_totp(self) -> VerifyTotpCode:
-        return VerifyTotpCode(self.users, self.totp_cipher, self.totp)
-
-    @cached_property
-    def login(self) -> Login:
-        return Login(
-            self.users,
-            self.authenticate,
-            self.login_lockout,
-            self.verify_totp,
-            self.refresh_sessions,
-            self.log_action,
-        )
-
-    @cached_property
-    def refresh_session(self) -> RefreshSession:
-        return RefreshSession(self.refresh_sessions, self.users)
-
-    @cached_property
-    def logout(self) -> Logout:
-        return Logout(self.refresh_sessions, self.tokens, self.access_blacklist)
-
-    @cached_property
-    def get_me(self) -> GetMe:
-        return GetMe(self.users)
-
-    @cached_property
-    def totp_setup(self) -> TotpSetup:
-        return TotpSetup(self.users, self.totp_cipher, self.totp, self.log_action)
-
-    @cached_property
-    def totp_confirm(self) -> TotpConfirm:
-        return TotpConfirm(self.users, self.totp_cipher, self.totp, self.refresh_sessions,
-                           self.log_action)
-
-    @cached_property
-    def totp_disable(self) -> TotpDisable:
-        return TotpDisable(self.users, self.totp_cipher, self.totp, self.log_action)
-
-    @cached_property
-    def encrypt_legacy_totp(self) -> EncryptLegacyTotp:
-        return EncryptLegacyTotp(self.users, self.totp_cipher)
-
-    # --- Identidad: registro, verificación de correo y recuperación ---
-    @cached_property
-    def email_templates(self) -> EmailTemplates:
-        return AegisEmailTemplates()
-
-    @cached_property
-    def code_hasher(self) -> CodeHasher:
-        return HmacCodeHasher()
-
-    @cached_property
-    def email_codes(self) -> EmailCodeStore:
-        return PostgresEmailCodeRepository()
-
-    @cached_property
-    def email_verification(self) -> EmailVerification:
-        return EmailVerification(
-            self.email_codes,
-            self.users,
-            self.code_hasher,
-            self.email_sender,
-            self.email_templates,
-            self.clock,
-            settings().email_code_ttl_minutes,
-        )
-
-    @cached_property
-    def register(self) -> Register:
-        return Register(
-            self.users,
-            self.password_hasher,
-            self.email_verification,
-            self.email_sender,
-            self.email_templates,
-            self.owner_notices,
-            self.log_action,
-        )
-
-    @cached_property
-    def verify_email(self) -> VerifyEmail:
-        return VerifyEmail(self.email_verification, self.log_action)
-
-    @cached_property
-    def resend_code(self) -> ResendCode:
-        return ResendCode(self.email_verification, self.log_action)
-
-    @cached_property
-    def password_resets(self) -> PasswordResetStore:
-        return PostgresPasswordResetRepository()
-
-    @cached_property
-    def request_password_reset(self) -> RequestPasswordReset:
-        return RequestPasswordReset(
-            self.users,
-            self.password_resets,
-            self.code_hasher,
-            self.email_sender,
-            self.email_templates,
-            self.clock,
-            settings().email_code_ttl_minutes,
-            self.log_action,
-        )
-
-    @cached_property
-    def check_reset_code(self) -> CheckResetCode:
-        return CheckResetCode(self.users, self.password_resets, self.code_hasher, self.clock,
-                              self.log_action)
-
-    @cached_property
-    def reset_password(self) -> ResetPassword:
-        return ResetPassword(
-            self.users,
-            self.password_resets,
-            self.code_hasher,
-            self.password_hasher,
-            self.refresh_sessions,
-            self.login_lockout,
-            self.email_sender,
-            self.email_templates,
-            self.clock,
-            self.log_action,
-        )
-
-    @cached_property
-    def purge_identity(self) -> PurgeIdentity:
-        return PurgeIdentity(self.password_resets, self.clock)
 
     # --- Proyectos ---
     @cached_property
@@ -338,10 +123,9 @@ class Container:
 
     def routers(self) -> list:
         """Routers en el orden en que se montan hoy (transitorio hasta AppModule)."""
-        from presentation.http.routes import auth as auth
         from presentation.http.routes import backups, import_projects, projects
 
-        return [auth.router, self.accounts.router, projects.router, import_projects.router,
+        return [self.identity.router, self.accounts.router, projects.router, import_projects.router,
                 backups.router, self.audit.router]
 
 

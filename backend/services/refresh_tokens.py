@@ -13,11 +13,11 @@ from bootstrap.container import get_container
 class RefreshTokenStore:
     def create(self, user: dict) -> str:
         """Crea una sesión y devuelve el token en claro (única vez que existe)."""
-        return get_container().refresh_sessions.create(user["id"], user["username"], user["rol"])
+        return get_container().identity.refresh_sessions.create(user["id"], user["username"], user["rol"])
 
     def validate_and_rotate(self, token: str) -> tuple[str, dict] | None:
         """Valida el token; si es válido lo invalida y emite uno nuevo (rotación)."""
-        rotated = get_container().refresh_sessions.validate_and_rotate(token)
+        rotated = get_container().identity.refresh_sessions.validate_and_rotate(token)
         if rotated is None:
             return None
         new_token, session = rotated
@@ -31,15 +31,15 @@ class RefreshTokenStore:
 
     def revoke_user_sessions(self, user_id: int) -> int:
         """Revoca todas las sesiones de un usuario (p. ej. tras cambiar su password)."""
-        return get_container().refresh_sessions.revoke_user(user_id)
+        return get_container().identity.refresh_sessions.revoke_user(user_id)
 
     def revoke(self, token: str) -> None:
-        get_container().refresh_sessions.revoke(token)
+        get_container().identity.refresh_sessions.revoke(token)
 
 
 def purge_expired_sessions() -> int:
     """Purga sesiones expiradas (job semanal de retención). Devuelve nº eliminado."""
-    return get_container().refresh_sessions.purge_expired()
+    return get_container().identity.refresh_sessions.purge_expired()
 
 
 refresh_store = RefreshTokenStore()
