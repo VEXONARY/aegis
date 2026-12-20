@@ -15,6 +15,8 @@ function Requirement({ met, text }: { met: boolean; text: string }) {
 
 /** Lista de requisitos de la contraseña nueva, marcados a medida que se cumplen. */
 export default function PasswordRequirements({ password, confirmation }: { password: string; confirmation: string }) {
+  if (!password && !confirmation) return null;
+
   const checks = passwordChecks(password);
   const matches = Boolean(confirmation) && password === confirmation;
   const lengthText = `Al menos ${MIN_PASSWORD_LENGTH} caracteres${password && !checks.length ? ` (llevas ${password.length})` : ''}`;
@@ -24,7 +26,7 @@ export default function PasswordRequirements({ password, confirmation }: { passw
       <Requirement met={checks.lower && checks.upper} text="Una minúscula y una mayúscula" />
       <Requirement met={checks.digit} text="Un número" />
       <Requirement met={checks.special} text="Un carácter especial, como - _ . ! @ #" />
-      <Requirement met={matches} text="Las dos contraseñas coinciden" />
+      {!!confirmation && <Requirement met={matches} text="Las contraseñas coinciden" />}
     </View>
   );
 }

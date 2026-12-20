@@ -97,7 +97,6 @@ export default function RegisterScreen() {
       backdropBack
       compact
       title="Crea tu cuenta"
-      subtitle="Solo tú verás las bases que conectes. Te enviaremos un código para activarla."
       footer={
         <Pressable accessibilityRole="link" onPress={() => router.replace('/login')} style={styles.link}>
           <Text style={styles.linkText}>Ya tengo cuenta</Text>
@@ -116,7 +115,7 @@ export default function RegisterScreen() {
         onSubmitEditing={() => emailRef.current?.focus()}
         onBlur={() => void checkUsername()}
         error={usernameTaken ? USERNAME_TAKEN : undefined}
-        hint="Entre 3 y 32 caracteres: letras, números, punto o guion."
+        hint="3–32 caracteres: letras, números, punto o guion."
         maxLength={32}
       />
       <Field
@@ -133,7 +132,6 @@ export default function RegisterScreen() {
         onSubmitEditing={() => phoneRef.current?.focus()}
         onBlur={() => void checkEmail()}
         error={email.trim() && !emailLooksValid ? 'Revisa el correo: debe parecerse a aegis@ejemplo.com.' : emailTaken ? EMAIL_TAKEN : undefined}
-        hint="Aquí te llegará el código para activar tu cuenta."
       />
       <Field
         ref={phoneRef}
