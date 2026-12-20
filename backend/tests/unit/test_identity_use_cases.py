@@ -15,7 +15,8 @@ from modules.identity.application.use_cases.encrypt_legacy_totp import EncryptLe
 from modules.identity.application.use_cases.login import Login
 from modules.identity.application.use_cases.logout import Logout
 from modules.identity.application.use_cases.refresh_session import RefreshSession
-from modules.identity.application.use_cases.register import NoticeCooldown, Register
+from modules.identity.application.use_cases.check_availability import CheckAvailability
+from modules.identity.application.use_cases.register import Register
 from modules.identity.application.use_cases.request_password_reset import RequestPasswordReset
 from modules.identity.application.use_cases.resend_code import ResendCode
 from modules.identity.application.use_cases.reset_password import ResetPassword
@@ -537,9 +538,6 @@ class FakeTemplates:
     def verification_code(self, username, code, minutes):
         return "verificación", f"<p>{code}</p>", f"{username}:{code}:{minutes}"
 
-    def account_exists(self):
-        return "ya existe", "<p>ya existe</p>", "ya existe"
-
     def password_reset_code(self, username, code, minutes):
         return "reset", f"<p>{code}</p>", f"{username}:{code}:{minutes}"
 
@@ -554,8 +552,7 @@ def _registration(users, sender=None, clock=None):
     codes = FakeEmailCodes(users)
     verification = EmailVerificationCodes(codes, users, FakeCodeHasher(), sender, FakeTemplates(),
                                      clock, 10)
-    register = Register(users, FakeHasher(), verification, sender, FakeTemplates(),
-                        NoticeCooldown(clock), LogAction(audit))
+    register = Register(users, FakeHasher(), verification, sender, LogAction(audit))
     return register, verification, codes, sender, audit
 
 
@@ -613,19 +610,56 @@ def test_registro_sin_brevo_configurado_no_crea_nada():
     assert codes.purged_before is None
 
 
-def test_registro_con_correo_verificado_avisa_al_dueno_una_vez_por_hora():
+def test_registro_con_correo_verificado_da_conflict_sin_enviar_nada():
     users = FakeUsers(_user())
-    clock = FakeClock()
-    register, _, codes, sender, audit = _registration(users, clock=clock)
+    register, _, codes, sender, audit = _registration(users)
 
-    assert register.execute("otro", "ANA@ejemplo.com", "Clave-Correcta-1", None) == "email_exists"
-    assert register.execute("otro2", "ana@ejemplo.com", "Clave-Correcta-1", None) == "email_exists"
-    clock.value += 3600
-    register.execute("otro3", "ana@ejemplo.com", "Clave-Correcta-1", None)
+    with pytest.raises(Conflict) as exc:
+        register.execute("otro", " ANA@ejemplo.com ", "Clave-Correcta-1", None)
 
-    assert [m[:3] for m in sender.outbox] == [("ana@ejemplo.com", "", "ya existe")] * 2
+    assert exc.value.message == "Ese correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña."
+    assert sender.outbox == []
     assert len(users.by_id) == 1
-    assert audit.entries == [("account_register", "email_exists", 1, None)] * 3
+    assert audit.entries == [("account_register", "email_exists", 1, None)]
+
+
+def test_registro_usuario_ocupado_gana_al_correo_ocupado():
+    users = FakeUsers(_user())
+    register, *_ = _registration(users)
+
+    with pytest.raises(Conflict) as exc:
+        register.execute("ana", "ana@ejemplo.com", "Clave-Correcta-1", None)
+
+    assert exc.value.message == "Ese nombre de usuario no está disponible. Prueba con otro."
+
+
+@pytest.mark.parametrize("password", [
+    "clave-correcta-1",   # sin mayúscula
+    "CLAVE-CORRECTA-1",   # sin minúscula
+    "Clave-Correcta-X",   # sin número
+    "ClaveCorrecta12",    # sin carácter especial
+    "Clave Correcta 12",  # el espacio no cuenta como especial
+])
+def test_registro_exige_minuscula_mayuscula_numero_y_especial(password):
+    register, *_ = _registration(FakeUsers())
+
+    with pytest.raises(InvalidInput) as exc:
+        register.execute("bea", "bea@ejemplo.com", password, None)
+
+    assert exc.value.message == ("La contraseña debe incluir al menos una minúscula, una "
+                                 "mayúscula, un número y un carácter especial.")
+
+
+def test_disponibilidad_de_usuario_y_correo():
+    users = FakeUsers(_user(), _user(id=2, username="bea", email="bea@ejemplo.com",
+                                     email_verified=False))
+    check = CheckAvailability(users)
+
+    assert check.execute(" ANA ", " Ana@Ejemplo.com ") == {"username": False, "email": False}
+    assert check.execute("nuevo", "nuevo@ejemplo.com") == {"username": True, "email": True}
+    # Un correo pendiente de confirmar no bloquea: el alta reenvía su código.
+    assert check.execute("", "bea@ejemplo.com") == {"username": None, "email": True}
+    assert check.execute("   ", "") == {"username": None, "email": None}
 
 
 def test_registro_datos_invalidos_da_invalid_input():
@@ -831,6 +865,19 @@ def test_reset_con_contrasena_corta_no_gasta_el_codigo():
     assert resets.attempts == 0
     assert sessions.revoked_users == []
     assert audit.entries[-1][0] == "password_reset_request"
+
+
+def test_reset_exige_minuscula_mayuscula_numero_y_especial_sin_gastar_el_codigo():
+    users = FakeUsers(_user())
+    request, _, reset, resets, sender, *_ = _reset_cases(users)
+    code = _requested_code(request, sender)
+
+    with pytest.raises(InvalidInput) as exc:
+        reset.execute("ana@ejemplo.com", code, "clavenueva12345")
+
+    assert exc.value.message == ("La contraseña debe incluir al menos una minúscula, una "
+                                 "mayúscula, un número y un carácter especial.")
+    assert resets.attempts == 0
 
 
 @pytest.mark.parametrize("email,code", [("ana@ejemplo.com", "000000"), ("ana", "123456"),

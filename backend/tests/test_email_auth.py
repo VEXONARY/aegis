@@ -86,6 +86,8 @@ def test_registro_normaliza_correo_y_celular_es_opcional(client, db, sent_emails
     ({"username": "ana", "email": "no-es-correo", "password": PASSWORD}, "correo"),
     ({"username": "ana", "email": "ana@ejemplo.com", "password": "corta"}, "contraseña"),
     ({"username": "ana", "email": "ana@ejemplo.com", "password": "x" * 300}, "contraseña"),
+    ({"username": "ana", "email": "ana@ejemplo.com", "password": "contrasena-segura-123"}, "mayúscula"),
+    ({"username": "ana", "email": "ana@ejemplo.com", "password": "ContrasenaSegura123"}, "especial"),
     ({"username": "ana", "email": "ana@ejemplo.com", "password": PASSWORD, "phone": "12ab"}, "celular"),
 ])
 def test_registro_valida_campos(client, sent_emails, body, field):
@@ -110,21 +112,32 @@ def test_usuario_duplicado_gana_aunque_el_correo_exista(client, sent_emails):
     assert r.status_code == 409
 
 
-def test_correo_duplicado_responde_igual_y_avisa_al_dueno(client, db, sent_emails):
-    _register(client)
-    code = _code(sent_emails[0])
-    client.post("/api/auth/verify-email", json={"email": "ana@ejemplo.com", "code": code})
+def test_correo_duplicado_da_409_sin_enviar_correo(client, db, sent_emails):
+    _verified(client, sent_emails)
     sent_emails.clear()
 
     r = _register(client, username="intruso", email="ANA@ejemplo.com")
-    # Misma respuesta que un registro nuevo: no revela que el correo existe.
-    assert r.status_code == 202
-    assert r.json()["detail"] == GENERIC_REGISTER
+
+    assert r.status_code == 409
+    assert r.json()["detail"] == (
+        "Ese correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.")
     assert _user_row(db, "intruso") is None
-    # El dueño recibe un aviso, sin código.
-    assert len(sent_emails) == 1
-    assert sent_emails[0]["to"] == "ana@ejemplo.com"
-    assert not re.search(r"\b\d{6}\b", sent_emails[0]["text"])
+    assert sent_emails == []
+
+
+def test_disponibilidad_de_usuario_y_correo(client, sent_emails):
+    _verified(client, sent_emails)
+    _register(client, username="bea", email="bea@ejemplo.com")  # pendiente
+
+    def check(**body):
+        r = client.post("/api/auth/availability", json=body)
+        assert r.status_code == 200
+        return r.json()
+
+    assert check(username="ANA", email=" Ana@Ejemplo.com ") == {"username": False, "email": False}
+    assert check(username="nuevo", email="nuevo@ejemplo.com") == {"username": True, "email": True}
+    assert check(email="bea@ejemplo.com") == {"username": None, "email": True}
+    assert check() == {"username": None, "email": None}
 
 
 def test_correo_pendiente_reenvia_codigo_sin_cambiar_la_cuenta(client, db, sent_emails):

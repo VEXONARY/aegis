@@ -54,7 +54,8 @@ async def register(request: Request, m: AppModule = Depends(app_module)):
     """Crea una cuenta pendiente y envía un código de verificación al correo.
 
     No inicia sesión: la cuenta solo puede entrar después de confirmar el
-    correo. Si el correo ya está registrado, la respuesta es la misma.
+    correo. Si el usuario o el correo ya tienen una cuenta confirmada,
+    responde 409 con el motivo.
     """
     data = await _json_body(request)
     m.identity.register.execute(
@@ -62,6 +63,20 @@ async def register(request: Request, m: AppModule = Depends(app_module)):
         _text(data, "password"), _text(data, "phone") or None,
     )
     return JSONResponse({"detail": REGISTER_ACCEPTED}, status_code=202)
+
+
+@router.post("/availability")
+@limiter.limit("20/minute")
+@limiter.limit("120/hour")
+async def availability(request: Request, m: AppModule = Depends(app_module)):
+    """Dice si un nombre de usuario y un correo están libres para registrarse.
+
+    La app lo llama al salir de cada campo del registro. Va por POST para que el
+    correo no quede en la URL ni en los registros de acceso. Cada campo vale
+    true (libre), false (en uso) o null (no se envió).
+    """
+    data = await _json_body(request)
+    return m.identity.check_availability.execute(_text(data, "username"), _text(data, "email"))
 
 
 @router.post("/verify-email")

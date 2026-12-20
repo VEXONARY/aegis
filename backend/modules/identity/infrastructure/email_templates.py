@@ -42,27 +42,6 @@ def verification_code(username: str, code: str, minutes: int) -> tuple[str, str,
     return subject, html, text
 
 
-def account_exists() -> tuple[str, str, str]:
-    """Aviso al dueño cuando alguien intenta registrarse con su correo."""
-    subject = "Alguien intentó crear una cuenta con tu correo"
-    text = (
-        "Hola:\n\n"
-        "Alguien intentó crear una cuenta nueva en Aegis con este correo, pero ya tienes una.\n"
-        "Si fuiste tú, entra con tu correo y tu contraseña. Si la olvidaste, toca\n"
-        "«¿Olvidaste tu contraseña?» en la app para cambiarla.\n"
-        "Si no fuiste tú, no tienes que hacer nada: tu cuenta sigue protegida.\n"
-    )
-    html = _wrap(
-        "Ya tienes una cuenta",
-        '<p style="font-size:15px">Alguien intentó crear una cuenta nueva en Aegis con este '
-        "correo, pero ya tienes una.</p>"
-        '<p style="font-size:15px">Si fuiste tú, entra con tu correo y tu contraseña. Si la '
-        "olvidaste, toca «¿Olvidaste tu contraseña?» en la app para cambiarla. Si no fuiste "
-        "tú, no tienes que hacer nada: tu cuenta sigue protegida.</p>",
-    )
-    return subject, html, text
-
-
 def password_reset_code(username: str, code: str, minutes: int) -> tuple[str, str, str]:
     """Devuelve (asunto, html, texto) del correo con el código para cambiar la contraseña."""
     subject = "Tu código para cambiar tu contraseña de Aegis"
@@ -111,9 +90,6 @@ class AegisEmailTemplates:
 
     def verification_code(self, username, code, minutes) -> tuple[str, str, str]:
         return verification_code(username, code, minutes)
-
-    def account_exists(self) -> tuple[str, str, str]:
-        return account_exists()
 
     def password_reset_code(self, username, code, minutes) -> tuple[str, str, str]:
         return password_reset_code(username, code, minutes)

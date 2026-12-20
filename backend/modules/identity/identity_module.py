@@ -35,6 +35,7 @@ from modules.identity.application.ports import (
     UserRepository,
 )
 from modules.identity.application.use_cases.authenticate import Authenticate
+from modules.identity.application.use_cases.check_availability import CheckAvailability
 from modules.identity.application.use_cases.check_reset_code import CheckResetCode
 from modules.identity.application.use_cases.encrypt_legacy_totp import EncryptLegacyTotp
 from modules.identity.application.use_cases.get_me import GetMe
@@ -43,7 +44,7 @@ from modules.identity.application.use_cases.logout import Logout
 from modules.identity.application.use_cases.purge_identity import PurgeIdentity
 from modules.identity.application.use_cases.purge_sessions import PurgeSessions
 from modules.identity.application.use_cases.refresh_session import RefreshSession
-from modules.identity.application.use_cases.register import NoticeCooldown, Register
+from modules.identity.application.use_cases.register import Register
 from modules.identity.application.use_cases.request_password_reset import RequestPasswordReset
 from modules.identity.application.use_cases.resend_code import ResendCode
 from modules.identity.application.use_cases.reset_password import ResetPassword
@@ -92,7 +93,6 @@ class IdentityModule:
         access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
         # Público: el bloqueo vive en memoria en esta instancia y las pruebas lo leen.
         self.login_lockout: LoginLockout = InMemoryLoginLockout(clock)
-        owner_notices = NoticeCooldown(clock)
         totp: TotpService = PyotpTotpService()
         totp_cipher: Cipher = FernetTotpCipher()
         templates: EmailTemplates = AegisEmailTemplates()
@@ -120,8 +120,8 @@ class IdentityModule:
         self.encrypt_legacy_totp = EncryptLegacyTotp(users, totp_cipher)
 
         # Registro y verificación de correo.
-        self.register = Register(users, password_hasher, verification, sender,
-                                 templates, owner_notices, log_action)
+        self.register = Register(users, password_hasher, verification, sender, log_action)
+        self.check_availability = CheckAvailability(users)
         self.verify_email = VerifyEmail(verification, log_action)
         self.resend_code = ResendCode(verification, log_action)
 

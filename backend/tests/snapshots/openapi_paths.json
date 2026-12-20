@@ -5,6 +5,7 @@
   ["GET", "/api/accounts/{account_id}"],
   ["PUT", "/api/accounts/{account_id}"],
   ["GET", "/api/audit"],
+  ["POST", "/api/auth/availability"],
   ["POST", "/api/auth/forgot-password"],
   ["POST", "/api/auth/login"],
   ["POST", "/api/auth/logout"],
