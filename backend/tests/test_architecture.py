@@ -11,6 +11,10 @@ Estructura vigilada:
         presentation/        controller (APIRouter) y presenters
     app_module.py            compone los módulos (solo lo importan main.py,
                              shared/presentation/dependencies.py y las pruebas)
+    main.py                  punto de entrada
+
+`main.py` y `app_module.py` solo usan de `modules.*` los archivos de módulo
+(`<m>_module.py`); lo demás lo piden a los módulos ya compuestos.
 
 """
 
@@ -153,6 +157,8 @@ def _permitido_en_capa(propio: str, capa: str, nombre: str) -> str | None:
             return f"de otro módulo solo se usan domain y application (no {capa_destino})"
         if capa == "infrastructure" and capa_destino == "presentation":
             return "infrastructure no depende de presentation"
+        if capa == "presentation" and capa_destino == "infrastructure":
+            return "presentation usa los casos de uso, no la infraestructura de su módulo"
         if capa_destino == "module" and capa != "module":
             return "el archivo de módulo solo lo importan app_module y otros archivos de módulo"
     if capa == "infrastructure" and _bajo(nombre, "shared.presentation"):
@@ -195,11 +201,29 @@ def _reglas_app_module(fallos: list[str]) -> None:
                 fallos.append(f"{rel}: importa app_module (solo main.py y dependencies.py)")
 
 
+def _prohibido_en_composicion(nombre: str) -> bool:
+    destino = _modulo_y_capa(nombre)
+    return destino is not None and destino[1] != "module"
+
+
+def _reglas_composicion(fallos: list[str]) -> None:
+    """`main.py` y `app_module.py` solo importan de `modules.*` los archivos
+    de módulo: nunca su infrastructure, presentation ni casos de uso sueltos."""
+    for rel in ("main.py", "app_module.py"):
+        archivo = BACKEND / rel
+        if not archivo.is_file():
+            continue
+        for nombre in sorted(_importados(archivo)):
+            if _prohibido_en_composicion(nombre):
+                fallos.append(f"{rel}: importa {nombre} (de modules.* solo los <m>_module)")
+
+
 def _violaciones() -> list[str]:
     fallos: list[str] = []
     _reglas_shared(fallos)
     _reglas_modulos(fallos)
     _reglas_app_module(fallos)
+    _reglas_composicion(fallos)
     return fallos
 
 
@@ -233,6 +257,11 @@ def test_las_reglas_detectan_una_violacion():
     assert motivo is not None
     assert _permitido_en_capa("projects", "module", "modules.accounts.accounts_module") is None
     assert _permitido_en_capa("projects", "presentation", "modules.accounts.accounts_module")
+    # presentation no usa la infraestructura de su propio módulo.
+    assert _permitido_en_capa("projects", "presentation",
+                              "modules.projects.infrastructure.projects_repository")
+    assert _permitido_en_capa("projects", "module",
+                              "modules.projects.infrastructure.projects_repository") is None
 
 
 def test_no_quedan_capas_globales():
@@ -256,3 +285,13 @@ def test_no_vuelven_los_paquetes_legados():
             if nombre.split(".")[0] in legados:
                 usos.append(f"{rel}: importa {nombre}")
     assert usos == []
+
+
+
+def test_composicion_solo_importa_archivos_de_modulo():
+    """La regla de `main.py`/`app_module.py` marca la infraestructura y la
+    presentación de un módulo, pero no su archivo de módulo ni `shared`."""
+    assert _prohibido_en_composicion("modules.backups.infrastructure.requested_jobs")
+    assert _prohibido_en_composicion("modules.projects.presentation.controller")
+    assert not _prohibido_en_composicion("modules.backups.backups_module")
+    assert not _prohibido_en_composicion("shared.infrastructure.database")

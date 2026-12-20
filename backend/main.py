@@ -17,7 +17,6 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from app_module import AppModule, get_app_module, prepare
-from modules.backups.infrastructure import requested_jobs
 from shared.infrastructure import database as db_core
 from shared.infrastructure.config import settings
 from shared.presentation.app import create_app
@@ -76,7 +75,7 @@ async def _serve(log: logging.Logger) -> None:
     scheduler = setup_scheduler(m, log)
     m.backups.scheduler.bind(scheduler)
     m.backups.scheduler.resync()
-    jobs_task = asyncio.create_task(requested_jobs.run_forever(m.backups.run_next_requested_job.execute))
+    jobs_task = asyncio.create_task(m.backups.requested_jobs_worker())
     log.info("API escuchando en %s:%s", cfg.api_host, cfg.api_port)
     try:
         await server.serve()

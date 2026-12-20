@@ -7,8 +7,9 @@ imports:     SharedModule, AuditModule (log_action, purge_audit),
 providers:   repositorios PostgreSQL de trabajos e historial, motor pg_dump,
              copia S3, archivos bajo BACKUP_DIR
 exports:     los casos de uso de /api/backups y /api/projects/{id}/...;
-             run_next_requested_job (worker), purge_retention,
-             sweep_plaintext, sync_offsite, mark_interrupted_jobs (arranque)
+             requested_jobs_worker() (worker que main.py lanza como tarea);
+             purge_retention, sweep_plaintext, sync_offsite y
+             mark_interrupted_jobs (arranque)
              y scheduler (main.py lo enlaza con APScheduler; app_module.py lo
              conecta con el ScheduleSync de projects)
 controller:  presentation/controller.py (/api/backups) y
@@ -17,6 +18,8 @@ controller:  presentation/controller.py (/api/backups) y
 """
 
 from __future__ import annotations
+
+from collections.abc import Coroutine
 
 from modules.audit.audit_module import AuditModule
 from modules.backups.application.ports import (
@@ -40,6 +43,7 @@ from modules.backups.application.use_cases.sync_offsite import SyncOffsite
 from modules.backups.infrastructure.backup_files import LocalBackupFiles
 from modules.backups.infrastructure.backup_history_repository import PostgresBackupHistoryRepository
 from modules.backups.infrastructure.backup_jobs_repository import PostgresBackupJobRepository
+from modules.backups.infrastructure import requested_jobs
 from modules.backups.infrastructure.offsite import S3OffsiteStorage
 from modules.backups.infrastructure.runner import PgDumpBackupRunner
 from modules.backups.infrastructure.scheduler import ApschedulerBackupScheduler
@@ -88,3 +92,8 @@ class BackupsModule:
 
         self.router = controller.router
         self.project_router = project_controller.router
+
+    def requested_jobs_worker(self) -> Coroutine[None, None, None]:
+        """Bucle del worker de backups pedidos desde la app: ejecuta el
+        siguiente trabajo en cola sin fin (main.py lo lanza como tarea)."""
+        return requested_jobs.run_forever(self.run_next_requested_job.execute)

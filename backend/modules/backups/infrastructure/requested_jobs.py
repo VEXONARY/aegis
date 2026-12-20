@@ -1,6 +1,6 @@
 """Worker de los backups pedidos desde la app.
 
-Recibe de la composición (`main.py`) el caso de uso que ejecuta el siguiente
+Recibe de la composición (`BackupsModule.requested_jobs_worker`) el caso de uso que ejecuta el siguiente
 trabajo en cola; aquí solo vive el bucle asíncrono.
 """
 
