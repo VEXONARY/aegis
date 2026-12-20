@@ -14,6 +14,13 @@ from shared.infrastructure.config import settings
 logger = logging.getLogger(__name__)
 
 
+class S3OffsiteStorage:
+    """Adaptador `OffsiteStorage` sobre `sync_new_backups` (las pruebas lo sustituyen)."""
+
+    def sync_new_backups(self, report_errors: bool = True) -> dict:
+        return sync_new_backups(report_errors)
+
+
 def _client():
     cfg = settings()
     return boto3.client(

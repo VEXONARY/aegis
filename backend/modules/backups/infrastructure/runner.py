@@ -25,10 +25,11 @@ import shutil
 import subprocess
 import threading
 import time
-from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from modules.backups.domain.entities import BackupResult
+from modules.projects.domain.entities import Project
 from shared.infrastructure import crypto as crypto_mod
 from shared.infrastructure import sanitize
 from shared.infrastructure.config import settings
@@ -49,19 +50,6 @@ _project_locks_guard = threading.Lock()
 def _lock_for_project(project_id: int) -> threading.Lock:
     with _project_locks_guard:
         return _project_locks.setdefault(project_id, threading.Lock())
-
-
-@dataclass
-class BackupResult:
-    ok: bool
-    detalle: str = ""
-    tamaño_archivo: float | None = None
-    ruta_archivo: str | None = None
-    tamaño_sql: float | None = None
-    ruta_sql: str | None = None
-    duracion_seg: float = 0.0
-    exit_code: int | None = None
-    archivos_eliminados: list[str] = field(default_factory=list)
 
 
 def _pg_dump_binary() -> str:
@@ -156,6 +144,18 @@ def _dump_command(connection: str, dest: Path, options) -> tuple[list[str], dict
         if active:
             logger.debug("pg_dump flags aplicados: %s", ", ".join(active))
     return args, env
+
+
+class PgDumpBackupRunner:
+    """Adaptador `BackupRunner`: delega en `run_backup` (que las pruebas sustituyen)."""
+
+    def run(self, project: Project, connection: str) -> BackupResult:
+        return run_backup({
+            "id": project.id,
+            "slug": project.slug,
+            "connection_plain": connection,
+            "backup_options": project.backup_options,
+        })
 
 
 def run_backup(project: dict) -> BackupResult:

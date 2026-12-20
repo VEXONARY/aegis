@@ -3,7 +3,7 @@
 Crea los módulos una sola vez, en orden de dependencias, y entrega sus
 routers a `create_app()`:
 
-    shared → audit → accounts → identity → projects
+    shared → audit → accounts → identity → projects → backups
 
 Solo lo importan `main.py`, `shared/presentation/dependencies.py` (para
 `Depends(app_module)`) y las pruebas.
@@ -17,8 +17,7 @@ from fastapi import APIRouter
 
 from modules.accounts.accounts_module import AccountsModule
 from modules.audit.audit_module import AuditModule
-from modules.backups.infrastructure import scheduler as backups_scheduler
-from modules.backups.presentation import controller as backups_controller
+from modules.backups.backups_module import BackupsModule
 from modules.identity.identity_module import IdentityModule
 from modules.projects.projects_module import ProjectsModule
 from shared.shared_module import SharedModule
@@ -31,8 +30,9 @@ class AppModule:
         self.accounts = AccountsModule(self.shared, self.audit)
         self.identity = IdentityModule(self.shared, self.audit)
         self.projects = ProjectsModule(self.shared, self.audit, self.accounts)
-        # Transitorio: la Task 9 lo conecta con el scheduler de BackupsModule.
-        self.projects.schedule_sync.connect(backups_scheduler)
+        self.backups = BackupsModule(self.shared, self.audit, self.identity, self.projects)
+        # Projects no conoce a backups: su ScheduleSync se conecta aquí.
+        self.projects.schedule_sync.connect(self.backups.scheduler)
 
     def routers(self) -> list[APIRouter]:
         """Controllers en el orden en que se montan (el de siempre)."""
@@ -41,8 +41,8 @@ class AppModule:
             self.accounts.router,
             self.projects.router,
             self.projects.import_router,
-            # Transitorio: la Task 9 lo pasa a BackupsModule.
-            backups_controller.router,
+            self.backups.router,
+            self.backups.project_router,
             self.audit.router,
         ]
 

@@ -31,6 +31,14 @@ class Project:
 
 
 @dataclass(frozen=True, slots=True)
+class BackupTarget:
+    """Lo que necesita un backup: el proyecto y su conexión en claro."""
+
+    project: Project
+    connection: str
+
+
+@dataclass(frozen=True, slots=True)
 class ProjectRecord:
     """Fila de `projects` tal como se guarda, para editarla.
 

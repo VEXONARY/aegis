@@ -40,6 +40,7 @@ from modules.identity.application.use_cases.get_me import GetMe
 from modules.identity.application.use_cases.login import Login
 from modules.identity.application.use_cases.logout import Logout
 from modules.identity.application.use_cases.purge_identity import PurgeIdentity
+from modules.identity.application.use_cases.purge_sessions import PurgeSessions
 from modules.identity.application.use_cases.refresh_session import RefreshSession
 from modules.identity.application.use_cases.register import NoticeCooldown, Register
 from modules.identity.application.use_cases.request_password_reset import RequestPasswordReset
@@ -131,5 +132,6 @@ class IdentityModule:
             self.refresh_sessions, self.login_lockout, sender, templates, clock, log_action,
         )
         self.purge_identity = PurgeIdentity(password_resets, clock)
+        self.purge_sessions = PurgeSessions(self.refresh_sessions)
 
         self.router = controller.router

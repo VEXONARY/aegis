@@ -7,8 +7,10 @@ providers:   PostgresProjectRepository, DefaultProviderGateway (postgres y
              supabase), validador de cron, AccountResolver y el
              límite en memoria de pruebas de conexión
 exports:     los casos de uso de /api/projects y /api/import;
-             repository y schedule_validator (solo para las fachadas
-             heredadas de services/)
+             get_backup_target y list_active_projects (para el módulo backups);
+             schedule_sync (relé que app_module.py conecta con el scheduler
+             de backups); repository y schedule_validator (solo para las
+             fachadas heredadas de services/)
 controller:  presentation/controller.py (/api/projects) y
              presentation/import_controller.py (/api/import)
 """
@@ -30,8 +32,10 @@ from modules.projects.application.use_cases.connection_status import ConnectionS
 from modules.projects.application.use_cases.create_project import CreateProject
 from modules.projects.application.use_cases.delete_project import DeleteProject
 from modules.projects.application.use_cases.fetch_importable import FetchImportable
+from modules.projects.application.use_cases.get_backup_target import GetBackupTarget
 from modules.projects.application.use_cases.get_project import GetProject
 from modules.projects.application.use_cases.import_projects import ImportProjects
+from modules.projects.application.use_cases.list_active_projects import ListActiveProjects
 from modules.projects.application.use_cases.list_projects import ListProjects
 from modules.projects.application.use_cases.resolve_connection import ResolveConnection
 from modules.projects.application.use_cases.restore_project import RestoreProject
@@ -64,6 +68,9 @@ class ProjectsModule:
         # --- exports ---
         self.list_projects = ListProjects(self.repository)
         self.get_project = GetProject(self.repository)
+        # Para el módulo backups (scheduler y worker, sin propietario).
+        self.get_backup_target = GetBackupTarget(self.repository)
+        self.list_active_projects = ListActiveProjects(self.repository)
         self.create_project = CreateProject(self.repository, project_accounts, cipher,
                                             self.schedule_validator, schedule_sync, log_action)
         self.update_project = UpdateProject(self.repository, project_accounts, cipher,

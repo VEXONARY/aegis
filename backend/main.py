@@ -11,10 +11,9 @@ import uvicorn
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from shared.presentation.app import create_app
+from app_module import get_app_module
 from modules.backups.infrastructure import cleanup as cleanup_mod
 from modules.backups.infrastructure import offsite as offsite_mod
-from modules.backups.infrastructure import scheduler as scheduler_jobs
 from modules.backups.infrastructure import requested_jobs
 from services import app_users as app_users_srv
 from services import audit as audit_srv
@@ -23,6 +22,7 @@ from services import password_reset as password_reset_srv
 from services import refresh_tokens as refresh_srv
 from shared.infrastructure import database as db_core
 from shared.infrastructure.config import settings
+from shared.presentation.app import create_app
 
 
 def _setup_logging() -> None:
@@ -106,13 +106,14 @@ async def main() -> None:
         proxy_headers=False,
     ))
     scheduler = setup_scheduler(log)
-    scheduler_jobs.bind(scheduler)
-    scheduler_jobs.resync()
+    backups = get_app_module().backups
+    backups.scheduler.bind(scheduler)
+    backups.scheduler.resync()
     db_core.execute(
         "UPDATE backup_jobs SET status = 'interrupted', finished_at = datetime('now'), "
         "detail = 'El proceso terminó durante la ejecución.' WHERE status = 'running'"
     )
-    jobs_task = asyncio.create_task(requested_jobs.run_forever())
+    jobs_task = asyncio.create_task(requested_jobs.run_forever(backups.run_next_requested_job.execute))
     log.info("API escuchando en %s:%s", cfg.api_host, cfg.api_port)
     try:
         await server.serve()

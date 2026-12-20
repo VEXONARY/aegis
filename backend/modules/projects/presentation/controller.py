@@ -3,17 +3,11 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from modules.projects.presentation import presenters
-from services import audit as audit_srv
-from services import backup_history as history_srv
-from services import backup_jobs as jobs_srv
-from services import projects as projects_srv
-from shared.infrastructure.config import settings
 from shared.presentation.dependencies import app_module, get_current_user, require_admin
 from shared.presentation.parse import as_bool
 
@@ -21,23 +15,6 @@ if TYPE_CHECKING:
     from shared.presentation.dependencies import AppModule
 
 router = APIRouter(prefix="/api/projects", tags=["projects"])
-
-
-@router.post("/{project_id}/backup-jobs", status_code=202)
-async def enqueue_backup(project_id: int, request: Request, admin: dict = Depends(require_admin)):
-    project = projects_srv.get_project(project_id, owner_user_id=admin["id"])
-    if project is None or not project["activo"]:
-        raise HTTPException(status_code=404, detail="Proyecto no encontrado.")
-    key = request.headers.get("Idempotency-Key", "").strip()
-    if not key or len(key) > 200:
-        raise HTTPException(status_code=400, detail="Envía una cabecera Idempotency-Key válida.")
-    try:
-        job = jobs_srv.create(project_id, admin["id"], key)
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from exc
-    audit_srv.log_action("app_backup_solicitado", "ok", app_user_id=admin["id"],
-                         project_id=project_id, detalle=f"job={job['id']}")
-    return job
 
 
 @router.get("")
@@ -166,25 +143,3 @@ async def restore_project(
         pass
     m.projects.restore_project.execute(project_id, slug=data.get("slug") or None, owner_user_id=admin["id"])
     return {"ok": True}
-
-
-@router.get("/{project_id}/history")
-async def project_history(
-    project_id: int, user: dict = Depends(get_current_user), m: AppModule = Depends(app_module)
-):
-    project = presenters.project(m.projects.get_project.execute(user, project_id))
-    stats = projects_srv.project_extra_status(project_id)
-    rows = history_srv.recent(project_id, limit=25)
-    backup_root = Path(settings().backup_dir)
-    for row in rows:
-        if row["ruta_archivo"]:
-            path = Path(row["ruta_archivo"])
-            try:
-                row["ruta_archivo"] = path.resolve().relative_to(backup_root.resolve()).as_posix()
-            except (OSError, ValueError):
-                row["ruta_archivo"] = path.name
-    return {
-        "project": project,
-        "rows": rows,
-        "stats": stats,
-    }
