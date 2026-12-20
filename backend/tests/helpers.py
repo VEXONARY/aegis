@@ -25,6 +25,7 @@ from modules.identity.infrastructure.passwords import Pbkdf2PasswordHasher
 from modules.identity.infrastructure.refresh_sessions_repository import (
     PostgresRefreshSessionRepository,
 )
+from modules.identity.infrastructure.users_repository import PostgresUserRepository
 from modules.identity.presentation import presenters as identity_presenters
 from modules.projects.domain import rules as project_rules
 from modules.projects.domain.rules import MAX_SLUG_LENGTH, slugify  # noqa: F401  (las usan las pruebas)
@@ -32,6 +33,7 @@ from modules.projects.infrastructure.cron import ApschedulerCronValidator
 from modules.projects.infrastructure.projects_repository import PostgresProjectRepository
 from modules.projects.presentation import presenters as projects_presenters
 from shared.domain.errors import InvalidInput, NotFound
+from shared.infrastructure import database as db
 from shared.infrastructure.secret_cipher import FernetSecretCipher
 
 AccountError = InvalidInput
@@ -50,7 +52,7 @@ def create_app_user(
     email_verified: bool = True,
 ) -> int:
     """Crea un usuario como lo haría un administrador (sin registro ni correo)."""
-    identity = get_app_module().identity
+    users = PostgresUserRepository()
     username = (username or "").strip()
     rol = rol.strip() if rol.strip() else "admin"
     if not username:
@@ -61,14 +63,14 @@ def create_app_user(
         raise InvalidInput("Rol inválido (admin | viewer).")
     if len(password) > MAX_PASSWORD_LENGTH:
         raise InvalidInput(f"La contraseña no puede superar {MAX_PASSWORD_LENGTH} caracteres.")
-    if identity.users.username_taken(username):
+    if users.username_taken(username):
         raise InvalidInput("Ese nombre de usuario ya existe.")
-    return identity.users.add(username, Pbkdf2PasswordHasher().hash(password), rol, email,
-                              phone, email_verified)
+    return users.add(username, Pbkdf2PasswordHasher().hash(password), rol, email,
+                     phone, email_verified)
 
 
 def get_app_user_by_id(user_id: int) -> dict | None:
-    user = get_app_module().identity.users.get_by_id(user_id)
+    user = PostgresUserRepository().get_by_id(user_id)
     return None if user is None else identity_presenters.app_user(user)
 
 
@@ -80,21 +82,26 @@ def update_app_user(
 ) -> None:
     """Cambia contraseña, rol o estado. Como en producción, una contraseña nueva
     o una cuenta desactivada revoca todas sus sesiones."""
-    identity = get_app_module().identity
-    current = identity.users.get_by_id(user_id)
+    current = PostgresUserRepository().get_by_id(user_id)
     new_activo = 1 if activo is None else int(activo)
-    new_hash = Pbkdf2PasswordHasher().hash(password) if password else None
-    identity.users.update(user_id, current.username, rol or current.rol, new_activo, new_hash)
+    db.execute(
+        "UPDATE app_users SET rol = ?, activo = ?, failed_attempts = 0, locked_until = NULL "
+        "WHERE id = ?",
+        (rol or current.rol, new_activo, user_id),
+    )
+    if password:
+        db.execute("UPDATE app_users SET password_hash = ? WHERE id = ?",
+                   (Pbkdf2PasswordHasher().hash(password), user_id))
     if password or not new_activo:
         PostgresRefreshSessionRepository().revoke_user(user_id)
 
 
 def delete_app_user(user_id: int) -> None:
-    get_app_module().identity.users.delete(user_id)
+    db.execute("DELETE FROM app_users WHERE id = ?", (user_id,))
 
 
 def lockout_key(identifier: str) -> str:
-    return _lockout_key(get_app_module().identity.users, identifier)
+    return _lockout_key(PostgresUserRepository(), identifier)
 
 
 def authenticate(identifier: str, password: str) -> dict | None:
@@ -131,7 +138,7 @@ def encrypt_legacy_totp_secrets() -> int:
 
 
 def totp_enabled_for(user_id: int) -> bool:
-    user = get_app_module().identity.users.get_by_id(user_id)
+    user = PostgresUserRepository().get_by_id(user_id)
     return bool(user and user.totp_enabled)
 
 

@@ -17,15 +17,9 @@ class Clock(Protocol):
 class UserRepository(Protocol):
     def get_by_id(self, user_id: int) -> AppUser | None: ...
 
-    def get_by_username(self, username: str) -> AppUser | None:
-        """Coincidencia exacta del nombre."""
-        ...
-
     def find_by_email(self, email: str) -> AppUser | None:
         """Sin distinguir mayúsculas."""
         ...
-
-    def list_all(self) -> list[AppUser]: ...
 
     def add(
         self,
@@ -39,32 +33,13 @@ class UserRepository(Protocol):
         """Lanza Conflict si el usuario o el correo ya existen."""
         ...
 
-    def update(
-        self,
-        user_id: int,
-        username: str,
-        rol: str,
-        activo: int,
-        password_hash: str | None,
-    ) -> None:
-        """Con `password_hash` None, la contraseña no cambia."""
-        ...
-
-    def delete(self, user_id: int) -> None: ...
-
     def delete_unverified(self, user_id: int) -> None:
         """Deshace un alta cuyo correo aún no se confirmó."""
         ...
 
-    def count(self) -> int: ...
-
-    def count_active_admins(self) -> int: ...
-
     def username_taken(self, username: str) -> bool:
         """Sin distinguir mayúsculas."""
         ...
-
-    def username_used_by_other(self, username: str, user_id: int) -> bool: ...
 
     def set_password_hash(self, user_id: int, password_hash: str) -> None: ...
 
