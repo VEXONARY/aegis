@@ -48,44 +48,65 @@ Elegido el 1 por ser el diseño aprobado. Además, agrupa por contexto dentro de
 
 ```
 backend/
-  main.py                        # entrada mínima (Dockerfile sin cambios)
-  app_module.py                  # como AppModule: crea los módulos en orden y monta sus routers
+  main.py                        # run(): logging, prepare(), scheduler, worker y uvicorn (Dockerfile sin cambios)
+  app_module.py                  # como AppModule: crea los módulos en orden, conecta el relé
+                                 # ScheduleSync y entrega los routers; prepare() para el arranque
   shared/                        # como un CoreModule: lo transversal, sin dominio de negocio
-    shared_module.py             # crea database, cipher, password hasher, tokens, clock, email...
-    domain/errors.py             # DomainError y subtipos
-    infrastructure/              # config, database (pool + migraciones), crypto, passwords, jwt,
-                                 # sanitize, email (Brevo + plantillas)
+    shared_module.py             # crea secret_cipher y email_sender
+    domain/                      # DomainError y subtipos, forma de un correo (email_address)
+    application/ports.py         # EmailSender, SecretCipher (secretos en reposo: PAT y conexiones)
+    infrastructure/              # config, database (pool + migraciones), crypto, secret_cipher,
+                                 # sanitize, brevo, postgres_client/
     presentation/                # create_app, traductor de errores, dependencies (auth), parse,
                                  # rate_limit, throttle
   modules/
     <dominio>/                   # audit, accounts, identity, projects, backups
-      <dominio>_module.py        # class <Dominio>Module: imports en __init__, providers, exports, router
+      <dominio>_module.py        # class <Dominio>Module: imports en __init__, providers, exports, controller
       domain/                    # entidades y reglas puras
       application/ports.py       # Protocols que necesita el módulo
       application/use_cases/     # un archivo por caso de uso
       infrastructure/            # repositorios PostgreSQL y adaptadores propios del dominio
-      presentation/controller.py # APIRouter del dominio (= controller de Nest)
+      presentation/controller.py # `router = APIRouter(...)` a nivel de módulo (= controller de Nest)
       presentation/presenters.py # entidad → dict de respuesta (= DTOs)
   db/                            # esquema y migraciones (sin cambios)
 ```
 
+Lo transversal que solo usa un dominio vive en ese módulo: el hasher de contraseñas, los JWT, el reloj, el TOTP y las plantillas de correo están en `modules/identity/infrastructure/`. `shared/` guarda configuración, base de datos, transporte de correo, cifrado de secretos, cliente PostgreSQL y lo que usa más de un módulo.
+
 Forma de un módulo (equivalente a `@Module({ imports, providers, controllers, exports })`):
 
 ```python
-class AccountsModule:
-    def __init__(self, shared: SharedModule, audit: AuditModule):   # imports
-        repo = PostgresAccountRepository()                           # providers (privados)
-        self.create_account = CreateAccount(repo, shared.secret_cipher, audit.log_action)  # exports
-        self.router = controller.build_router()                      # controller
+class AuditModule:
+    def __init__(self, shared: SharedModule) -> None:               # imports
+        # --- providers ---
+        repository: AuditRepository = PostgresAuditRepository()    # privados
+
+        # --- exports ---
+        self.log_action = LogAction(repository)
+        self.list_audit = ListAudit(repository)
+
+        # --- controller ---
+        self.router = controller.router                             # APIRouter del módulo
 ```
+
+Los providers son variables locales salvo que otro módulo o la composición los necesiten; si quedan públicos, el docstring del módulo dice por qué (`accounts.repository` para el `AccountResolver` de projects, `identity.login_lockout` porque su estado vive en memoria y las pruebas lo leen).
+
+Piezas que cruzan módulos:
+- **Autenticación.** `shared/presentation/dependencies.get_current_user` solo lee la cabecera `Authorization`; el caso de uso `identity.resolve_session` valida el token (firma, lista negra, usuario activo, siempre contra la base) y devuelve `{"id", "username", "rol"}`. Su `Unauthorized` se traduce a 401 con `WWW-Authenticate: Bearer`.
+- **Sesión.** `Login` y `RefreshSession` emiten también el access token (`LoginResult.access_token`); el controller solo presenta.
+- **Cifrado.** Un único puerto `SecretCipher` (Fernet con `ENCRYPTION_KEY`) para PAT y conexiones. Los casos de uso cifran al guardar; el repositorio de proyectos recibe el mismo cipher y es el único que descifra la conexión.
+- **Programación de backups.** Projects no conoce a backups: exporta un relé `schedule_sync` (`ScheduleSyncRelay`) que `app_module.py` conecta con `backups.scheduler`.
+- **Worker.** `BackupsModule.requested_jobs_worker()` devuelve el bucle del worker; `main.py` lo lanza como tarea sin importar la infraestructura de backups.
 
 Orden de composición en `app_module.py`: shared → audit → accounts → identity → projects → backups. `AppModule` sustituye al contenedor central (`bootstrap/container.py`): mantiene `get_app_module()` (perezoso y con candado) y `reset_app_module()` para las pruebas, y los routers obtienen los casos de uso a través de `shared/presentation/dependencies.py`.
 
 Reglas (las vigila `tests/test_architecture.py`):
 - Dentro de cada módulo: `domain` solo importa stdlib, `shared.domain` y su propio `domain`; `application` importa además su `application` y `domain`, nunca infraestructura, presentación, FastAPI ni psycopg; `infrastructure` no importa `presentation`.
 - Entre módulos: un módulo usa de otro solo sus casos de uso, puertos y entidades (`modules.<otro>.application.*`, `modules.<otro>.domain.*`) y, en su archivo de módulo, el tipo `<Otro>Module` para el constructor. Nunca su `infrastructure` ni su `presentation`. Las capas internas siguen sus reglas: el `domain` de un módulo puede usar el `domain` de otro, pero no su `application`.
+- `presentation` de un módulo usa sus casos de uso, no su propia `infrastructure`.
 - `shared/` no importa ningún `modules.*`.
 - Ningún archivo importa `app_module` salvo `main.py`, `shared/presentation/dependencies.py` y las pruebas.
+- `main.py` y `app_module.py` solo importan de `modules.*` los archivos de módulo (`<m>_module.py`), además de `shared`.
 
 ## Diseño (paso intermedio, tareas 1–7)
 
