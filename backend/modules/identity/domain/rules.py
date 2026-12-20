@@ -15,6 +15,17 @@ USERNAME_PATTERN = re.compile(r"[A-Za-z0-9._-]{3,32}")
 PHONE_PATTERN = re.compile(r"\+?[0-9]{7,15}")
 MAX_EMAIL_LENGTH = 254
 
+PASSWORD_COMPLEXITY = ("La contraseña debe incluir al menos una minúscula, una mayúscula, "
+                       "un número y un carácter especial.")
+
+
+def check_password_complexity(password: str) -> None:
+    """Exige minúscula, mayúscula, número y un carácter especial (no cuenta el espacio)."""
+    if not (any(c.islower() for c in password) and any(c.isupper() for c in password)
+            and any(c.isdigit() for c in password)
+            and any(not c.isalnum() and not c.isspace() for c in password)):
+        raise InvalidInput(PASSWORD_COMPLEXITY)
+
 
 def looks_like_email(value: str) -> bool:
     value = (value or "").strip()
@@ -59,6 +70,7 @@ def validate_registration(
             f"La contraseña debe tener entre {MIN_PASSWORD_LENGTH} y "
             f"{MAX_PASSWORD_LENGTH} caracteres."
         )
+    check_password_complexity(password)
     return username, email, normalize_phone(phone)
 
 
@@ -68,3 +80,4 @@ def validate_new_password(password: str) -> None:
         raise InvalidInput(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres.")
     if len(password) > MAX_PASSWORD_LENGTH:
         raise InvalidInput(f"La contraseña no puede superar {MAX_PASSWORD_LENGTH} caracteres.")
+    check_password_complexity(password)

@@ -222,7 +222,7 @@ def test_codigo_de_otra_cuenta_no_sirve(client, user, sent_emails):
     assert _reset(client, code, email="ana@ejemplo.com").status_code == 400
 
 
-@pytest.mark.parametrize("password", ["corta", "x" * 300])
+@pytest.mark.parametrize("password", ["corta", "x" * 300, "contrasena-nueva-456"])
 def test_contrasena_nueva_no_valida_no_gasta_el_codigo(client, user, sent_emails, password):
     _forgot(client)
     code = _code(sent_emails[0])
