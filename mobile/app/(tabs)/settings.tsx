@@ -22,6 +22,19 @@ function Row({ icon, title, text, ok }: { icon: keyof typeof Ionicons.glyphMap; 
   );
 }
 
+function SettingLink({ icon, title, text, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.settingLink}>
+      <Ionicons name={icon} size={20} color={theme.colors.secondary} />
+      <View style={styles.rowCopy}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowText}>{text}</Text>
+      </View>
+      <Ionicons name="create-outline" size={20} color={theme.colors.secondary} />
+    </Pressable>
+  );
+}
+
 export default function SettingsScreen() {
   const { user, signOut } = useSession();
   const { confirm, notify } = useFeedback();
@@ -46,13 +59,13 @@ export default function SettingsScreen() {
         <View style={styles.column}>
           <Text style={styles.title}>Mi cuenta</Text>
 
-          <Pressable accessibilityRole="button" onPress={() => router.push('/profile')} style={styles.profile}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Editar nombre de usuario" onPress={() => router.push('/profile')} style={styles.profile}>
             <View style={styles.avatar}><Text style={styles.initial}>{initial}</Text></View>
             <View style={styles.profileCopy}>
               <Text style={styles.name} numberOfLines={1}>{user?.username ?? 'Usuario'}</Text>
               <Text style={styles.caption}>{user?.rol === 'admin' ? 'Puedes agregar y administrar bases' : 'Puedes consultar las bases de tu espacio'}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={20} color={theme.colors.textMuted} />
+            <Ionicons name="create-outline" size={20} color={theme.colors.secondary} />
           </Pressable>
 
           <Text style={styles.sectionTitle}>Seguridad</Text>
@@ -66,6 +79,23 @@ export default function SettingsScreen() {
               ok={user?.totp_enabled}
               title={user?.totp_enabled ? 'Verificación en dos pasos activa' : 'Verificación en dos pasos desactivada'}
               text={user?.totp_enabled ? 'Al entrar te pedimos un código de tu app de autenticación.' : 'Pide a quien administra Aegis que la active para mayor protección.'}
+            />
+            <View style={styles.divider} />
+            <SettingLink
+              icon="lock-closed-outline"
+              title="Contraseña"
+              text="Cambiar la contraseña de tu cuenta."
+              onPress={() => router.push('/change-password')}
+            />
+          </View>
+
+          <Text style={styles.sectionTitle}>Copias automáticas</Text>
+          <View style={styles.group}>
+            <SettingLink
+              icon="cloud-download-outline"
+              title="Frecuencia por base"
+              text="Consulta y ajusta cuándo se guarda cada copia."
+              onPress={() => router.push('/backup-settings')}
             />
           </View>
 
@@ -101,6 +131,7 @@ const styles = StyleSheet.create({
   rowTitle: { color: theme.colors.text, fontSize: 15, fontWeight: '600' },
   rowText: { color: theme.colors.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 3 },
   divider: { height: 1, backgroundColor: theme.colors.border, marginLeft: 34 },
+  settingLink: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   logout: { marginTop: 28 },
   footer: { alignItems: 'center', marginTop: 40, opacity: 0.85 },
   version: { color: theme.colors.textMuted, fontSize: 12, marginTop: 10 },
