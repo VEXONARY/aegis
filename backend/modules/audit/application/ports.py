@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from domain.audit.entities import AuditEntry
+from modules.audit.domain.entities import AuditEntry
 
 
 class AuditRepository(Protocol):

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from application.ports.audit import AuditRepository
-from domain.audit.entities import AuditEntry
+from modules.audit.application.ports import AuditRepository
+from modules.audit.domain.entities import AuditEntry
 
 
 class ListAudit:

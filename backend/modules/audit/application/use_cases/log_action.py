@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from application.ports.audit import AuditRepository
+from modules.audit.application.ports import AuditRepository
 
 
 class LogAction:

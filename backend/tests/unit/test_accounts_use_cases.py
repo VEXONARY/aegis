@@ -9,7 +9,7 @@ from application.accounts.delete_account import DeleteAccount
 from application.accounts.get_account import GetAccount
 from application.accounts.list_accounts import ListAccounts
 from application.accounts.update_account import UpdateAccount
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from domain.accounts.entities import AccountRecord
 from shared.domain.errors import InvalidInput, NotFound
 

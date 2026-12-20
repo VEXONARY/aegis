@@ -6,7 +6,7 @@ audit_log se conservan intactos.
 
 from __future__ import annotations
 
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from application.ports.projects import ProjectRepository, ScheduleSync
 from application.projects.get_project import PROJECT_NOT_FOUND
 from application.projects.update_project import PROJECT_MISSING

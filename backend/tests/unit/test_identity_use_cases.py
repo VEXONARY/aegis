@@ -7,7 +7,7 @@ import logging
 
 import pytest
 
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from application.identity.authenticate import Authenticate
 from application.identity.check_reset_code import CheckResetCode
 from application.identity.email_verification import EmailVerification

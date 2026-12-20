@@ -7,20 +7,38 @@ pierde acceso de inmediato (no hay que esperar a que expire el JWT).
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fastapi import Depends, Header, HTTPException, status
 
-from bootstrap.container import Container, get_container
+if TYPE_CHECKING:
+    from bootstrap.container import Container as AppModule
 
-__all__ = ["Container", "app_module", "container", "get_current_user", "require_admin"]
+__all__ = ["AppModule", "Container", "app_module", "container", "get_current_user",
+           "require_admin"]
 
 
-def container() -> Container:
-    """Contenedor de la aplicación, para usar como `Depends(container)`."""
+def app_module() -> AppModule:
+    """La aplicación compuesta, para usar como `Depends(app_module)`.
+
+    Se importa al llamar: los controllers importan este archivo y la raíz de
+    composición importa los controllers.
+    """
+    from bootstrap.container import get_container
+
     return get_container()
 
 
 # Transitorio: AppModule sustituye al contenedor al terminar la Task 8.
-app_module = container
+container = app_module
+
+
+def __getattr__(name: str):
+    if name in ("AppModule", "Container"):
+        from bootstrap.container import Container
+
+        return Container
+    raise AttributeError(name)
 
 
 def get_current_user(authorization: str | None = Header(default=None)) -> dict:
@@ -37,7 +55,7 @@ def get_current_user(authorization: str | None = Header(default=None)) -> dict:
             detail="Token Bearer inválido o ausente.",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    c = get_container()
+    c = app_module()
     claims = c.tokens.decode(token.strip())
     if claims is None:
         raise HTTPException(

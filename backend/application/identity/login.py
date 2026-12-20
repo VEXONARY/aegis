@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from application.identity.authenticate import Authenticate, lockout_key
 from application.identity.verify_totp import VerifyTotpCode
 from application.ports.identity import LoginLockout, RefreshSessionStore, UserRepository

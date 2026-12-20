@@ -12,7 +12,7 @@ import logging
 from collections.abc import Callable
 from datetime import timedelta
 
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from application.identity.email_verification import new_code, utc_now
 from application.identity.reset_codes import reset_account, reset_hash
 from application.ports.clock import Clock

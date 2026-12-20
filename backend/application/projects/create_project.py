@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from shared.application.ports import PatCipher
 from application.ports.projects import ProjectRepository, ScheduleSync, ScheduleValidator
 from application.projects.account_resolver import AccountResolver

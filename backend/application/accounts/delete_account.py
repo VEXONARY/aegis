@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from application.ports.accounts import AccountRepository
 from shared.domain.errors import InvalidInput, NotFound
 

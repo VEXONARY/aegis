@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import threading
 
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
 from application.identity.email_verification import EmailVerification
 from application.identity.resend_code import EMAIL_FAILED_DETAIL
 from application.ports.clock import Clock

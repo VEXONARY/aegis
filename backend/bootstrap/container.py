@@ -12,8 +12,9 @@ from application.accounts.get_account import GetAccount
 from application.accounts.list_accounts import ListAccounts
 from application.accounts.reveal_pat import RevealPat
 from application.accounts.update_account import UpdateAccount
-from application.audit.list_audit import ListAudit
-from application.audit.log_action import LogAction
+from modules.audit.application.use_cases.log_action import LogAction
+from modules.audit.audit_module import AuditModule
+from shared.shared_module import SharedModule
 from application.identity.authenticate import Authenticate
 from application.identity.check_reset_code import CheckResetCode
 from application.identity.email_verification import EmailVerification
@@ -46,7 +47,6 @@ from application.projects.test_connection import TestConnection
 from application.projects.update_project import UpdateProject
 from application.ports.accounts import AccountRepository
 from shared.application.ports import PatCipher
-from application.ports.audit import AuditRepository
 from application.ports.projects import (
     ConnectionRateLimiter,
     ProjectRepository,
@@ -74,10 +74,8 @@ from infrastructure.backup.cron import ApschedulerCronValidator
 from infrastructure.backup.schedule_sync import SchedulerJobsSync
 from infrastructure.clock import SystemClock
 from shared.infrastructure.config import settings
-from shared.infrastructure.brevo import BrevoEmailSender
 from infrastructure.email.templates import AegisEmailTemplates
 from infrastructure.persistence.postgres.accounts_repository import PostgresAccountRepository
-from infrastructure.persistence.postgres.audit_repository import PostgresAuditRepository
 from infrastructure.persistence.postgres.email_codes_repository import PostgresEmailCodeRepository
 from infrastructure.persistence.postgres.password_resets_repository import (
     PostgresPasswordResetRepository,
@@ -96,7 +94,6 @@ from infrastructure.security.code_hasher import HmacCodeHasher
 from infrastructure.security.jwt import JwtTokenService
 from infrastructure.security.login_lockout import InMemoryLoginLockout
 from infrastructure.security.passwords import Pbkdf2PasswordHasher
-from shared.infrastructure.pat_cipher import FernetPatCipher
 from infrastructure.security.totp import FernetTotpCipher, PyotpTotpService
 
 
@@ -105,24 +102,18 @@ class Container:
         # Los adaptadores con estado en memoria se crean aquí y no de forma
         # perezosa: `cached_property` no tiene cerrojo y dos hilos podrían
         # crear dos instancias (dos fuentes de estado).
+        # Módulos ya migrados (transitorio: AppModule los compone al final).
+        self.shared = SharedModule()
+        self.audit = AuditModule(self.shared)
+        self.log_action: LogAction = self.audit.log_action
+        self.pat_cipher: PatCipher = self.shared.pat_cipher
+        self.email_sender: EmailSender = self.shared.email_sender
+
         self.clock: Clock = SystemClock()
         self.login_lockout: LoginLockout = InMemoryLoginLockout(self.clock)
         self.access_blacklist: AccessBlacklist = PostgresTokenRevocationRepository()
         self.owner_notices = NoticeCooldown(self.clock)
         self.connection_limits: ConnectionRateLimiter = InMemoryConnectionLimiter()
-
-    # --- Auditoría ---
-    @cached_property
-    def audit_repository(self) -> AuditRepository:
-        return PostgresAuditRepository()
-
-    @cached_property
-    def log_action(self) -> LogAction:
-        return LogAction(self.audit_repository)
-
-    @cached_property
-    def list_audit(self) -> ListAudit:
-        return ListAudit(self.audit_repository)
 
     # --- Identidad ---
     @cached_property
@@ -198,10 +189,6 @@ class Container:
         return EncryptLegacyTotp(self.users, self.totp_cipher)
 
     # --- Identidad: registro, verificación de correo y recuperación ---
-    @cached_property
-    def email_sender(self) -> EmailSender:
-        return BrevoEmailSender()
-
     @cached_property
     def email_templates(self) -> EmailTemplates:
         return AegisEmailTemplates()
@@ -291,10 +278,6 @@ class Container:
     @cached_property
     def accounts(self) -> AccountRepository:
         return PostgresAccountRepository()
-
-    @cached_property
-    def pat_cipher(self) -> PatCipher:
-        return FernetPatCipher()
 
     @cached_property
     def create_account(self) -> CreateAccount:
@@ -395,7 +378,8 @@ class Container:
 
     def routers(self) -> list:
         """Routers en el orden en que se montan hoy (transitorio hasta AppModule)."""
-        from presentation.http.routes import accounts, audit, auth, backups, import_projects
+        from presentation.http.routes import accounts, auth, backups, import_projects
+        from modules.audit.presentation import controller as audit
         from presentation.http.routes import projects
 
         return [auth.router, accounts.router, projects.router, import_projects.router,

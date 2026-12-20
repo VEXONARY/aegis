@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
-from domain.audit.entities import AuditEntry
+from modules.audit.domain.entities import AuditEntry
 from shared.infrastructure import database as db
 
 

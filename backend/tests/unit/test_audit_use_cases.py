@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from application.audit.list_audit import ListAudit
-from application.audit.log_action import LogAction
-from domain.audit.entities import AuditEntry
+from modules.audit.application.use_cases.list_audit import ListAudit
+from modules.audit.application.use_cases.log_action import LogAction
+from modules.audit.domain.entities import AuditEntry
 
 
 class FakeAuditRepository:

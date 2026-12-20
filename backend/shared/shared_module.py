@@ -1,0 +1,21 @@
+"""SharedModule: los adaptadores transversales que usan varios módulos.
+
+Equivale a un CoreModule de NestJS. No conoce ningún dominio: crea una sola
+vez lo que comparten los módulos y se lo pasa en su constructor.
+
+exports:
+    pat_cipher    cifra el PAT de las cuentas (módulos accounts y projects)
+    email_sender  envía correo transaccional con Brevo
+"""
+
+from __future__ import annotations
+
+from shared.application.ports import EmailSender, PatCipher
+from shared.infrastructure.brevo import BrevoEmailSender
+from shared.infrastructure.pat_cipher import FernetPatCipher
+
+
+class SharedModule:
+    def __init__(self) -> None:
+        self.pat_cipher: PatCipher = FernetPatCipher()
+        self.email_sender: EmailSender = BrevoEmailSender()
