@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from application.accounts.create_account import CreateAccount
-from application.ports.accounts import AccountRepository
-from domain.accounts.rules import DEFAULT_GROUP_NAME
+from modules.accounts.application.use_cases.create_account import CreateAccount
+from modules.accounts.application.ports import AccountRepository
+from modules.accounts.domain.rules import DEFAULT_GROUP_NAME
 
 
 class EnsureDefaultGroup:

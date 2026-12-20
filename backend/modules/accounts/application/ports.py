@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol
 
-from domain.accounts.entities import AccountRecord
+from modules.accounts.domain.entities import AccountRecord
 
 
 class AccountRepository(Protocol):

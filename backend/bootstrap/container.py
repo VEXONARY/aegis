@@ -5,14 +5,8 @@ from __future__ import annotations
 import threading
 from functools import cached_property
 
-from application.accounts.create_account import CreateAccount
-from application.accounts.delete_account import DeleteAccount
-from application.accounts.ensure_default_group import EnsureDefaultGroup
-from application.accounts.get_account import GetAccount
-from application.accounts.list_accounts import ListAccounts
-from application.accounts.reveal_pat import RevealPat
-from application.accounts.update_account import UpdateAccount
 from modules.audit.application.use_cases.log_action import LogAction
+from modules.accounts.accounts_module import AccountsModule
 from modules.audit.audit_module import AuditModule
 from shared.shared_module import SharedModule
 from application.identity.authenticate import Authenticate
@@ -45,7 +39,6 @@ from application.projects.resolve_connection import ResolveConnection
 from application.projects.restore_project import RestoreProject
 from application.projects.test_connection import TestConnection
 from application.projects.update_project import UpdateProject
-from application.ports.accounts import AccountRepository
 from shared.application.ports import PatCipher
 from application.ports.projects import (
     ConnectionRateLimiter,
@@ -75,7 +68,6 @@ from infrastructure.backup.schedule_sync import SchedulerJobsSync
 from infrastructure.clock import SystemClock
 from shared.infrastructure.config import settings
 from infrastructure.email.templates import AegisEmailTemplates
-from infrastructure.persistence.postgres.accounts_repository import PostgresAccountRepository
 from infrastructure.persistence.postgres.email_codes_repository import PostgresEmailCodeRepository
 from infrastructure.persistence.postgres.password_resets_repository import (
     PostgresPasswordResetRepository,
@@ -105,6 +97,7 @@ class Container:
         # Módulos ya migrados (transitorio: AppModule los compone al final).
         self.shared = SharedModule()
         self.audit = AuditModule(self.shared)
+        self.accounts = AccountsModule(self.shared, self.audit)
         self.log_action: LogAction = self.audit.log_action
         self.pat_cipher: PatCipher = self.shared.pat_cipher
         self.email_sender: EmailSender = self.shared.email_sender
@@ -274,39 +267,6 @@ class Container:
     def purge_identity(self) -> PurgeIdentity:
         return PurgeIdentity(self.password_resets, self.clock)
 
-    # --- Cuentas ---
-    @cached_property
-    def accounts(self) -> AccountRepository:
-        return PostgresAccountRepository()
-
-    @cached_property
-    def create_account(self) -> CreateAccount:
-        return CreateAccount(self.accounts, self.pat_cipher, self.log_action)
-
-    @cached_property
-    def get_account(self) -> GetAccount:
-        return GetAccount(self.accounts, self.pat_cipher)
-
-    @cached_property
-    def list_accounts(self) -> ListAccounts:
-        return ListAccounts(self.accounts, self.pat_cipher)
-
-    @cached_property
-    def update_account(self) -> UpdateAccount:
-        return UpdateAccount(self.accounts, self.pat_cipher, self.log_action)
-
-    @cached_property
-    def delete_account(self) -> DeleteAccount:
-        return DeleteAccount(self.accounts, self.log_action)
-
-    @cached_property
-    def reveal_pat(self) -> RevealPat:
-        return RevealPat(self.accounts, self.pat_cipher)
-
-    @cached_property
-    def ensure_default_group(self) -> EnsureDefaultGroup:
-        return EnsureDefaultGroup(self.accounts, self.create_account)
-
     # --- Proyectos ---
     @cached_property
     def projects(self) -> ProjectRepository:
@@ -326,7 +286,7 @@ class Container:
 
     @cached_property
     def project_accounts(self) -> AccountResolver:
-        return AccountResolver(self.accounts, self.ensure_default_group)
+        return AccountResolver(self.accounts.repository, self.accounts.ensure_default_group)
 
     @cached_property
     def resolve_connection(self) -> ResolveConnection:
@@ -373,17 +333,16 @@ class Container:
 
     @cached_property
     def import_projects(self) -> ImportProjects:
-        return ImportProjects(self.provider_gateway, self.create_account, self.create_project,
+        return ImportProjects(self.provider_gateway, self.accounts.create_account, self.create_project,
                               self.log_action)
 
     def routers(self) -> list:
         """Routers en el orden en que se montan hoy (transitorio hasta AppModule)."""
-        from presentation.http.routes import accounts, auth, backups, import_projects
-        from modules.audit.presentation import controller as audit
-        from presentation.http.routes import projects
+        from presentation.http.routes import auth as auth
+        from presentation.http.routes import backups, import_projects, projects
 
-        return [auth.router, accounts.router, projects.router, import_projects.router,
-                backups.router, audit.router]
+        return [auth.router, self.accounts.router, projects.router, import_projects.router,
+                backups.router, self.audit.router]
 
 
 _container: Container | None = None

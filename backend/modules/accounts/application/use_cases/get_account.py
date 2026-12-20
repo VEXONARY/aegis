@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from application.accounts.account_view import to_account
-from application.ports.accounts import AccountRepository
+from modules.accounts.application.account_view import to_account
+from modules.accounts.application.ports import AccountRepository
 from shared.application.ports import PatCipher
-from domain.accounts.entities import Account
+from modules.accounts.domain.entities import Account
 from shared.domain.errors import NotFound
 
 

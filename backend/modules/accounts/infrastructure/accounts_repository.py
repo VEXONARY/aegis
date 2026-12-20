@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from domain.accounts.entities import AccountRecord
+from modules.accounts.domain.entities import AccountRecord
 from shared.infrastructure import database as db
 
 

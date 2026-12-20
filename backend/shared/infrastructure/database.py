@@ -18,7 +18,6 @@ from psycopg_pool import ConnectionPool
 from shared.infrastructure.config import settings
 
 INTEGRITY_ERRORS = (psycopg.IntegrityError,)
-DEFAULT_GROUP_NAME = "Conexiones directas"
 APP_SEARCH_PATH = "identity, integrations, app, backups, audit, public"
 
 

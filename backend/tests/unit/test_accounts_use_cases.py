@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from application.accounts.create_account import CreateAccount
-from application.accounts.delete_account import DeleteAccount
-from application.accounts.get_account import GetAccount
-from application.accounts.list_accounts import ListAccounts
-from application.accounts.update_account import UpdateAccount
+from modules.accounts.application.use_cases.create_account import CreateAccount
+from modules.accounts.application.use_cases.delete_account import DeleteAccount
+from modules.accounts.application.use_cases.get_account import GetAccount
+from modules.accounts.application.use_cases.list_accounts import ListAccounts
+from modules.accounts.application.use_cases.update_account import UpdateAccount
 from modules.audit.application.use_cases.log_action import LogAction
-from domain.accounts.entities import AccountRecord
+from modules.accounts.domain.entities import AccountRecord
 from shared.domain.errors import InvalidInput, NotFound
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from application.accounts.create_account import CreateAccount
+from modules.accounts.application.use_cases.create_account import CreateAccount
 from modules.audit.application.use_cases.log_action import LogAction
 from application.ports.projects import ProviderGateway
 from application.projects.create_project import CreateProject

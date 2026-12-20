@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from domain.accounts.entities import Account
 from domain.identity.entities import AppUser
 from domain.projects.entities import ConnectionTest, Project
 from shared.infrastructure.config import settings
@@ -43,19 +42,6 @@ def me(current: dict, user: AppUser | None) -> dict:
     return {"id": current["id"], "username": current["username"], "rol": current["rol"],
             "email": user.email if user else None,
             "totp_enabled": bool(user and user.totp_enabled)}
-
-
-def account(a: Account) -> dict:
-    """Cuenta para la API: solo la máscara del PAT, nunca el PAT."""
-    return {
-        "id": a.id,
-        "nombre": a.nombre,
-        "provider": a.provider,
-        "activo": a.activo,
-        "created_at": a.created_at,
-        "pat_masked": a.pat_masked,
-        "has_pat": a.has_pat,
-    }
 
 
 def project(p: Project) -> dict:

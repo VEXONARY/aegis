@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from shared.application.ports import PatCipher
-from domain.accounts.entities import Account, AccountRecord
-from domain.accounts.rules import mask_pat
+from modules.accounts.domain.entities import Account, AccountRecord
+from modules.accounts.domain.rules import mask_pat
 
 
 def to_account(record: AccountRecord, cipher: PatCipher) -> Account:

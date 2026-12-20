@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from modules.audit.application.use_cases.log_action import LogAction
-from application.ports.accounts import AccountRepository
+from modules.accounts.application.ports import AccountRepository
 from shared.application.ports import PatCipher
-from domain.accounts.rules import PAT_REQUIRED, validate_provider
+from modules.accounts.domain.rules import PAT_REQUIRED, validate_provider
 from shared.domain.errors import InvalidInput
 
 

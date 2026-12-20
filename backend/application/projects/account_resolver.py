@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from application.accounts.ensure_default_group import EnsureDefaultGroup
-from application.ports.accounts import AccountRepository
+from modules.accounts.application.use_cases.ensure_default_group import EnsureDefaultGroup
+from modules.accounts.application.ports import AccountRepository
 from shared.domain.errors import InvalidInput
 
 

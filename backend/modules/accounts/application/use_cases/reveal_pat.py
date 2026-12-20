@@ -5,7 +5,7 @@ Solo lo usan servicios internos; ningún presenter lo expone.
 
 from __future__ import annotations
 
-from application.ports.accounts import AccountRepository
+from modules.accounts.application.ports import AccountRepository
 from shared.application.ports import PatCipher
 from shared.domain.errors import InvalidInput
 
