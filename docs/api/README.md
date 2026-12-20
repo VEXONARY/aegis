@@ -19,7 +19,8 @@ La API exige PostgreSQL configurado por `DATABASE_URL`. No expone credenciales d
 
 | Método y ruta | Cuerpo | Respuestas |
 |---|---|---|
-| `POST /api/auth/register` | `username`, `email`, `password`, `phone` (opcional) | `202` con `detail` (siempre el mismo texto, también si el correo ya existe); `400` dato no válido; `409` el usuario no está disponible; `503` no se puede enviar correo. No inicia sesión. |
+| `POST /api/auth/register` | `username`, `email`, `password`, `phone` (opcional) | `202` con `detail` (también si el correo es de una cuenta pendiente: se reenvía su código); `400` dato no válido (la contraseña necesita de 12 a 256 caracteres con minúscula, mayúscula, número y carácter especial); `409` el usuario o el correo ya tienen una cuenta, con el motivo en `detail`; `503` no se puede enviar correo. No inicia sesión. Límite: 10 por hora por IP. |
+| `POST /api/auth/availability` | `username` y/o `email` | `200` con `{"username": true\|false\|null, "email": true\|false\|null}`: `true` libre, `false` en uso, `null` no enviado. Un correo de cuenta pendiente cuenta como libre. La app lo llama al salir de cada campo del registro. Límite: 20 por minuto y 120 por hora por IP. |
 | `POST /api/auth/verify-email` | `email`, `code` | `200` correo confirmado; `400` código incorrecto, vencido, agotado o correo desconocido (mismo mensaje). |
 | `POST /api/auth/resend-code` | `email` | `202` con el mismo `detail` en todos los casos; `503` si Brevo falla. |
 | `POST /api/auth/forgot-password` | `email` | `202` con el mismo `detail` siempre (exista o no la cuenta, y aunque Brevo falle). Solo las cuentas activas con el correo confirmado reciben un código de 6 dígitos, enviado en segundo plano. Límite: 6 por minuto y 20 por hora por IP; 60 s entre envíos y 5 al día por cuenta. Tras 3 peticiones seguidas para un mismo correo (exista o no la cuenta), responde `429` con `Retry-After` durante 15 minutos. |
