@@ -76,7 +76,6 @@ class AccountsModule:
     def __init__(self, shared: SharedModule, audit: AuditModule):   # imports
         repo = PostgresAccountRepository()                           # providers (privados)
         self.create_account = CreateAccount(repo, shared.pat_cipher, audit.log_action)  # exports
-        self.reveal_pat = RevealPat(repo, shared.pat_cipher)
         self.router = controller.build_router()                      # controller
 ```
 

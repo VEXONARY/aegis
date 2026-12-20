@@ -71,10 +71,6 @@ class FakeAccountRepository:
     def delete(self, account_id, owner_user_id):
         self.rows.pop(account_id, None)
 
-    def get_sealed_pat(self, account_id):
-        row = self.rows.get(account_id)
-        return None if row is None else (row.pat_sealed or "")
-
 
 class FakeAuditRepository:
     def __init__(self):

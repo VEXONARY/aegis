@@ -91,12 +91,6 @@ class PostgresAccountRepository:
         db.execute("UPDATE accounts SET activo = 0 WHERE id = ?" + owner_clause, params)
         db.execute("DELETE FROM accounts WHERE id = ?" + owner_clause, params)
 
-    def get_sealed_pat(self, account_id) -> str | None:
-        row = db.fetch_one("SELECT pat_encrypted FROM accounts WHERE id = ?", (account_id,))
-        if row is None:
-            return None
-        return row["pat_encrypted"] or ""
-
 
 def _owner_filter(account_id, owner_user_id) -> tuple[str, tuple]:
     owner_clause = " AND owner_user_id = ?" if owner_user_id is not None else ""
