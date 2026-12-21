@@ -46,24 +46,45 @@ class DumpService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    /** Copias en curso, para cancelarlas si el sistema destruye el servicio. */
+    private val active = ConcurrentHashMap.newKeySet<PgDumpRunner>()
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ServiceCompat.startForeground(
-            this, NOTIFICATION_ID, notification(),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-        )
+        // Se saca el trabajo antes de nada: así la contraseña no se queda en el registro si algo falla.
         val job = intent?.getStringExtra(EXTRA_ID)?.let { jobs.remove(it) }
+        try {
+            ServiceCompat.startForeground(
+                this, NOTIFICATION_ID, notification(),
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+        } catch (t: Throwable) {
+            job?.let {
+                it.outFile.delete()
+                settle(it, DumpResult(false, 0, 0.0, it.outFile.absolutePath,
+                    "Android no dejó iniciar la copia en primer plano: ${t.javaClass.simpleName}"))
+            }
+            if (running.get() == 0) stopSelf()
+            return START_NOT_STICKY
+        }
         if (job == null) {
             if (running.get() == 0) stopSelf()
             return START_NOT_STICKY
         }
         running.incrementAndGet()
         thread(name = "pg_dump") {
+            var result: DumpResult? = null
             val binary = File(applicationInfo.nativeLibraryDir, "libpg_dump.so")
-            val result = PgDumpRunner(binary, job.outFile, extraEnv = mapOf("HOME" to filesDir.absolutePath))
-                .run(job.params)
+            val runner = PgDumpRunner(binary, job.outFile, extraEnv = mapOf("HOME" to filesDir.absolutePath))
+            active.add(runner)
             try {
-                job.onDone(result)
+                result = runner.run(job.params)
+            } catch (t: Throwable) {
+                job.outFile.delete()
+                result = DumpResult(false, 0, 0.0, job.outFile.absolutePath,
+                    "Error inesperado: ${t.javaClass.simpleName}")
             } finally {
+                active.remove(runner)
+                settle(job, result ?: DumpResult(false, 0, 0.0, job.outFile.absolutePath, "Copia interrumpida."))
                 if (running.decrementAndGet() == 0) {
                     ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                     stopSelf()
@@ -71,6 +92,20 @@ class DumpService : Service() {
             }
         }
         return START_NOT_STICKY
+    }
+
+    /** Llama a onDone sin dejar escapar nada: la promesa siempre se resuelve una vez. */
+    private fun settle(job: Job, result: DumpResult) {
+        try {
+            job.onDone(result)
+        } catch (_: Throwable) {
+        }
+    }
+
+    override fun onDestroy() {
+        // Si el sistema para el servicio a medias: mata pg_dump; run() borra el parcial y resuelve.
+        active.forEach { it.cancel() }
+        super.onDestroy()
     }
 
     private fun notification(): Notification {

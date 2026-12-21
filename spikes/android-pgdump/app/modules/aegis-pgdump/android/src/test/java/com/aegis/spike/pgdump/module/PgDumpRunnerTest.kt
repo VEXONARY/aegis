@@ -51,4 +51,39 @@ class PgDumpRunnerTest {
         assertEquals(null, r.error)
         assertEquals(out.absolutePath, r.path)
     }
+
+    @Test fun binarioInexistenteFallaSinFiltrarLaContrasena() {
+        val out = File(tmp.root, "c.dump")
+        out.writeText("restos de un intento anterior")
+        val bin = File(tmp.root, "no-existe-pw123")
+        val r = PgDumpRunner(bin, out).run(params)
+        assertFalse(r.ok)
+        assertFalse(out.exists())
+        assertEquals(0L, r.bytes)
+        assertFalse(r.error!!, r.error!!.contains("pw123"))
+    }
+
+    @Test fun cancelarMataElProcesoYBorraElParcial() {
+        val out = File(tmp.root, "d.dump")
+        val bin = if (isWindows) {
+            tmp.newFile("lento.bat").apply {
+                writeText("@echo off\r\necho parcial> \"${out.absolutePath}\"\r\nping -n 30 127.0.0.1 > nul\r\nexit /b 0\r\n")
+            }
+        } else {
+            tmp.newFile("lento.sh").apply {
+                writeText("#!/bin/sh\necho parcial > '${out.absolutePath}'\nexec sleep 30\n")
+                setExecutable(true)
+            }
+        }
+        val runner = PgDumpRunner(bin, out, if (isWindows) listOf("cmd", "/c") else emptyList())
+        var result: DumpResult? = null
+        val t = Thread { result = runner.run(params) }.apply { start() }
+        val deadline = System.currentTimeMillis() + 10_000
+        while (!out.exists() && System.currentTimeMillis() < deadline) Thread.sleep(50)
+        runner.cancel()
+        t.join(15_000)
+        assertFalse("run() no terminó tras cancel()", t.isAlive)
+        assertFalse(result!!.ok)
+        assertFalse(out.exists())
+    }
 }
