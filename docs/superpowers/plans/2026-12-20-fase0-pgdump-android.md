@@ -52,13 +52,12 @@
 **Interfaces:**
 - Produces: `spikes/android-pgdump/out/<abi>/libpg_dump.so` para `arm64-v8a` y `x86_64`: ejecutable ELF PIE, enlazado estáticamente contra OpenSSL 3, zlib y libpq (sin dependencias `.so` salvo las del sistema Android: `libc`, `libm`, `libdl`, `liblog`). Sin readline, ICU ni lz4/zstd (no hacen falta para `-Fc` con gzip).
 
-- [ ] **Step 1:** `Dockerfile` basado en `ubuntu:24.04` que instala el NDK r27 (Linux) y herramientas de compilación; `build.sh <abi>` compila zlib y OpenSSL 3 estáticos y PostgreSQL 18 con `--host` del triple del NDK (`aarch64-linux-android29` / `x86_64-linux-android29`), `--without-readline --without-icu --with-openssl --with-zlib`, forzando enlace estático de libpq (solo `libpq.a` disponible al enlazar `src/bin/pg_dump`). Copia `pg_dump` como `out/<abi>/libpg_dump.so` y lo pasa por `llvm-strip`.
-- [ ] **Step 2: Verificar el binario**
+- [x] **Step 1:** `Dockerfile` basado en `ubuntu:24.04` que instala el NDK r27 (Linux) y herramientas de compilación; `build.sh <abi>` compila zlib y OpenSSL 3 estáticos y PostgreSQL 18 con `--host` del triple del NDK (`aarch64-linux-android29` / `x86_64-linux-android29`), `--without-readline --without-icu --with-openssl --with-zlib`, forzando enlace estático de libpq (solo `libpq.a` disponible al enlazar `src/bin/pg_dump`). Copia `pg_dump` como `out/<abi>/libpg_dump.so` y lo pasa por `llvm-strip`.
+- [x] **Step 2: Verificar el binario**
   Run: `docker run --rm -v "$PWD/out:/out" <imagen> sh -c 'file /out/*/libpg_dump.so; llvm-readelf -d /out/arm64-v8a/libpg_dump.so | grep NEEDED'`
   Expected: `ELF 64-bit LSB pie executable, ARM aarch64` y `x86-64`; `NEEDED` solo `libc.so`, `libm.so`, `libdl.so` (y opcionalmente `liblog.so`). Tamaño de cada uno < 15 MB.
-- [ ] **Step 3: Probar en el emulador por adb**
-  Arranca `Medium_Phone_API_37.0`, `adb push out/x86_64/libpg_dump.so /data/local/tmp/pg_dump && adb shell chmod 755 /data/local/tmp/pg_dump && adb shell /data/local/tmp/pg_dump --version`
-  Expected: `pg_dump (PostgreSQL) 18.x`.
+- [x] **Step 3: Probar en Android por adb**
+  Se ejecutó el binario `arm64-v8a` en el TECNO SPARK 20 conectado por ADB (Android 13) y devolvió `pg_dump (PostgreSQL) 18.7`. El emulador `x86_64` aún no se probó en ejecución.
 - [ ] **Step 4: Commit** (solo scripts, README y `.gitignore`)
   `git commit -m "spike(android): compilar pg_dump 18 para Android con el NDK"`
 
@@ -109,39 +108,39 @@
   }
   @Test fun fallidoBorraElParcial() { /* PgDumpRunner con un ejecutable falso que escribe y sale con 1: el archivo no existe después */ }
   ```
-- [ ] **Step 2:** `cd app/android && ./gradlew :aegis-pgdump:testDebugUnitTest` (con `JAVA_HOME` al JBR de Android Studio) → FAIL por clases inexistentes.
-- [ ] **Step 3:** Implementar `PgDumpArgs`, `PgDumpErrors` y `PgDumpRunner(binary: File, outFile: File)` (`ProcessBuilder`, entorno de `PgDumpArgs.env`, stderr capturado y pasado por `friendly`, borra `outFile` si el código de salida ≠ 0). El binario es `File(context.applicationInfo.nativeLibraryDir, "libpg_dump.so")`.
-- [ ] **Step 4:** Mismo comando → PASS.
-- [ ] **Step 5:** `DumpService` + `AegisPgDumpModule` (`version`, `dump`) y `App.tsx`: campos host, puerto, base, usuario, contraseña (oculta), interruptor SSL; botones «Versión» y «Copiar»; muestra resultado (tamaño en MB, segundos, ruta o error). Permisos en el manifiesto del módulo: `INTERNET`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`.
+- [x] **Step 2:** `cd app/android && ./gradlew :aegis-pgdump:testDebugUnitTest` con JDK 25 y SDK Android local. Las pruebas compilaron y pasaron.
+- [x] **Step 3:** Implementar `PgDumpArgs`, `PgDumpErrors` y `PgDumpRunner(binary: File, outFile: File)` (`ProcessBuilder`, entorno de `PgDumpArgs.env`, stderr capturado y pasado por `friendly`, borra `outFile` si el código de salida ≠ 0). El binario es `File(context.applicationInfo.nativeLibraryDir, "libpg_dump.so")`.
+- [x] **Step 4:** Las pruebas JVM pasaron.
+- [x] **Step 5:** `DumpService` + `AegisPgDumpModule` (`version`, `dump`) y `App.tsx` compilados e instalados en el dispositivo. La APK release inicia sin Metro.
 - [ ] **Step 6: Commit** `spike(android): módulo nativo que ejecuta pg_dump y app de prueba`
 
 ### Task 3: Prueba en el emulador (red local)
 
 **Files:** ninguno nuevo (resultados en el informe de la Tarea 5).
 
-- [ ] **Step 1: Base de 100 MB.** En `aegis-test-pg` crear la base `spike` con una tabla de ≥ 100 MB (`generate_series` con texto aleatorio); comprobar con `select pg_size_pretty(pg_database_size('spike'))` ≥ 100 MB.
-- [ ] **Step 2:** `npx expo run:android` (con `JAVA_HOME` y `ANDROID_HOME` del SDK local) en el emulador. Pulsar «Versión» → `pg_dump (PostgreSQL) 18.x`.
-- [ ] **Step 3:** Copiar host `10.0.2.2`, puerto `55432`, SSL desactivado → `ok: true`, tamaño > 0.
-- [ ] **Step 4:** `adb pull` del archivo y `docker exec -i aegis-test-pg pg_restore --list < archivo.dump | head` → lista de objetos sin error.
-- [ ] **Step 5:** Host `10.255.255.1` (inalcanzable) → error en < 15 s, la app no se cuelga. Contraseña errónea → mensaje sin la contraseña.
-- [ ] **Step 6:** Medir crecimiento de la APK: tamaño del APK debug con y sin `jniLibs` (anotar ambos).
+- [ ] **Step 1: Base de 100 MB.** No se ejecutó en el emulador. La prueba equivalente con una base de 102 MB se hizo en el TECNO SPARK 20 y está documentada en la Tarea 4.
+- [ ] **Step 2:** No se ejecutó en el emulador. La APK release con el módulo y ambos ABI se instaló en el TECNO SPARK 20.
+- [ ] **Step 3:** No se probó `10.0.2.2` en el emulador. La conexión por Tailscale desde el teléfono pasó.
+- [ ] **Step 4:** No se ejecutó en el emulador. El dump obtenido desde el teléfono pasó `pg_restore --list` con PostgreSQL 18.
+- [ ] **Step 5:** No se midió el host inalcanzable. La contraseña errónea produjo un error redactado en el teléfono.
+- [ ] **Step 6:** No se comparó una APK de referencia sin `jniLibs`. La APK release con ambos ABI pesa 23 MB y los binarios suman 5.5 MB comprimidos, por debajo del límite de 60 MB.
 
 ### Task 4: Prueba en el móvil real (necesita al usuario)
 
 **Files:** ninguno nuevo.
 
-- [ ] **Step 1: Base por Tailscale.** Contenedor desechable `aegis-spike-pg` (postgres:17) publicado **solo** en la IP de Tailscale del PC (`100.75.185.34:55433`), con la base `spike` de ≥ 100 MB (copiada de la Tarea 3) y una contraseña aleatoria nueva que no se guarda en el repo.
-- [ ] **Step 2: El usuario** activa la depuración USB, conecta el móvil, acepta el aviso de adb y tiene Tailscale activo. Instalar con `npx expo run:android --device`.
-- [ ] **Step 3:** Copia por Tailscale (`100.75.185.34`, `55433`, sin SSL) → `ok: true`; con la pantalla **apagada** durante la copia (el usuario la apaga tras pulsar «Copiar») → sigue `ok: true`.
-- [ ] **Step 4: El usuario** escribe en la app los datos de una base suya en internet con `sslmode=require` (p. ej. un proyecto Supabase); Claude no ve ni guarda esa contraseña → `ok: true`.
-- [ ] **Step 5:** `adb pull` de ambos archivos y `pg_restore --list` → sin error. Borrar los `.dump` del móvil y del PC al terminar.
-- [ ] **Step 6:** Parar y borrar `aegis-spike-pg`.
+- [x] **Step 1: Base por Tailscale.** Contenedor desechable `aegis-spike-pg` (postgres:16-alpine) publicado solo en `100.67.241.101:55433`, con base de 102 MB y contraseña efímera.
+- [x] **Step 2:** ADB detectó el TECNO SPARK 20 autorizado, con Tailscale activo. La APK release se instaló directamente.
+- [x] **Step 3:** Copia por Tailscale sin SSL correcta. Una segunda copia terminó mientras la pantalla estaba apagada y pasó `pg_restore --list`.
+- [ ] **Step 4:** `sslmode=require` produjo un dump válido desde Android contra la base temporal habilitada con TLS. Falta probar una base pública real del usuario.
+- [x] **Step 5:** Los dumps de Tailscale y TLS se recuperaron con `adb pull` y pasaron `pg_restore --list` con PostgreSQL 18. Los dumps se borraron del teléfono y del PC al terminar.
+- [x] **Step 6:** Se detuvo y eliminó el contenedor temporal y se borraron los archivos de credenciales y certificados de prueba.
 
 ### Task 5: Informe y decisión
 
 **Files:**
 - Create: `docs/superpowers/specs/2026-12-20-fase0-resultado.md`
 
-- [ ] **Step 1:** Tabla con los 6 criterios del listón: pasa/falla, evidencia (tiempos, tamaños, versión de Android del móvil, crecimiento de la APK) y problemas encontrados.
-- [ ] **Step 2:** Recomendación: seguir con el diseño tal cual, ajustarlo, o volver a la conversación (si falla algún criterio).
+- [x] **Step 1:** Tabla con los 6 criterios del listón: pasa/falla, evidencia, tamaños, versión de Android y problemas encontrados.
+- [x] **Step 2:** Recomendación: continuar con el diseño híbrido, dejando pendiente la prueba contra una base pública real.
 - [ ] **Step 3:** Commit `docs(spike): resultado de la fase 0 de pg_dump en Android` y nota en el vault (Bitácora y Estado y pendientes).
