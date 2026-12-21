@@ -4,7 +4,7 @@ import { ReactNode, useEffect, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BrandLockup } from '@/components/Brand';
+import { BrandLockup, BrandMark } from '@/components/Brand';
 import { theme } from '@/theme';
 
 type Props = {
@@ -38,7 +38,6 @@ export default function AuthSheet({ title, subtitle, eyebrow, compact = false, f
   const keyboardOpen = useKeyboardOpen();
   const { width } = useWindowDimensions();
   const wide = width >= 600;
-  // El logo solo cambia de tamaño por pantalla, no al abrir el teclado.
   const small = compact;
 
   function goBack() {
@@ -70,16 +69,16 @@ export default function AuthSheet({ title, subtitle, eyebrow, compact = false, f
           <Pressable
             onPress={onBackdrop}
             accessible={false}
-            style={[styles.brand, small && styles.brandSmall]}
+            style={[styles.brand, small && styles.brandSmall, keyboardOpen && styles.brandKeyboard]}
           >
-            <BrandLockup size={small ? 100 : 172} />
+            {keyboardOpen ? <BrandMark size={34} /> : <BrandLockup size={small ? 100 : 172} />}
           </Pressable>
-          <SafeAreaView edges={['bottom']} style={[styles.sheet, wide && styles.sheetWide]}>
-            <View style={styles.handle} />
+          <SafeAreaView edges={['bottom']} style={[styles.sheet, wide && styles.sheetWide, keyboardOpen && styles.sheetKeyboard]}>
+            {!keyboardOpen && <View style={styles.handle} />}
             {!!eyebrow && <Text style={styles.eyebrow}>{eyebrow}</Text>}
             <Text style={styles.title} accessibilityRole="header">{title}</Text>
             {!!subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
-            <View style={styles.body}>{children}</View>
+            <View style={[styles.body, keyboardOpen && styles.bodyKeyboard]}>{children}</View>
             {!!footer && <View style={styles.footer}>{footer}</View>}
           </SafeAreaView>
         </ScrollView>
@@ -95,6 +94,7 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', top: 8, left: 12, zIndex: 1, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   brand: { flexGrow: 1, minHeight: 220, alignItems: 'center', justifyContent: 'center', paddingVertical: 28 },
   brandSmall: { minHeight: 140, paddingVertical: 18 },
+  brandKeyboard: { flexGrow: 0, minHeight: 48, paddingVertical: 6 },
   sheet: {
     width: '100%',
     maxWidth: 480,
@@ -109,11 +109,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 0,
     borderColor: theme.colors.border,
   },
+  sheetKeyboard: { paddingTop: 10, paddingBottom: 10, borderTopLeftRadius: 22, borderTopRightRadius: 22 },
   sheetWide: { borderRadius: 28, borderBottomWidth: 1, marginBottom: 24 },
   handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: theme.colors.borderStrong, alignSelf: 'center', marginBottom: 18 },
   eyebrow: { color: theme.colors.secondary, fontSize: 13, fontWeight: '700', marginBottom: 4 },
   title: { color: theme.colors.text, ...theme.type.title },
   subtitle: { color: theme.colors.textSecondary, ...theme.type.small, marginTop: 6 },
   body: { marginTop: 20 },
+  bodyKeyboard: { marginTop: 12 },
   footer: { marginTop: 6, alignItems: 'center' },
 });
