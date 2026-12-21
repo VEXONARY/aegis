@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from backup import runner
+from modules.backups.infrastructure import runner
 
 
 class DummyCompleted:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from cryptography.fernet import Fernet
 
-from infrastructure.config import get_settings
+from shared.infrastructure.config import get_settings
 
 KEY = "xkeysib-0123456789abcdef-PRUEBA"
 

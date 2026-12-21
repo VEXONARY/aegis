@@ -2,8 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from services.providers.base import ConnectionTest
-from services.app_users import create_app_user
+from modules.projects.infrastructure.providers.base import ConnectionTest
+from helpers import create_app_user
 
 
 def _login(c):
@@ -15,8 +15,8 @@ def _login(c):
 
 
 def test_crear_y_filtrar_proyecto_postgres_por_api(db, monkeypatch):
-    from presentation.http.app import app
-    from services import providers
+    from shared.presentation.app import app
+    from modules.projects.infrastructure.providers import registry as providers
 
     monkeypatch.setattr(
         providers.postgres,
@@ -52,8 +52,9 @@ def test_crear_y_filtrar_proyecto_postgres_por_api(db, monkeypatch):
 
 
 def test_crear_y_probar_proyecto_postgres_por_campos_estructurados(db, monkeypatch):
-    from presentation.http.app import app
-    from services import providers, projects
+    from shared.presentation.app import app
+    from modules.projects.infrastructure.providers import registry as providers
+    import helpers
 
     monkeypatch.setattr(
         providers.postgres,
@@ -114,14 +115,14 @@ def test_crear_y_probar_proyecto_postgres_por_campos_estructurados(db, monkeypat
         assert item["connection_info"]["has_password"] is True
         assert "secret" not in str(item)
 
-        stored = projects.get_project(project_id, include_secret=True, owner_user_id=1)
+        stored = helpers.get_project(project_id, include_secret=True, owner_user_id=1)
         assert stored["connection_plain"].startswith("postgresql://alice:")
         assert "sslmode=require" in stored["connection_plain"]
 
 
 def test_test_connection_endpoint(db, monkeypatch):
-    from presentation.http.app import app
-    from services import providers
+    from shared.presentation.app import app
+    from modules.projects.infrastructure.providers import registry as providers
 
     monkeypatch.setattr(
         providers.postgres,
@@ -156,8 +157,9 @@ def test_test_connection_endpoint(db, monkeypatch):
 
 
 def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypatch):
-    from presentation.http.app import app
-    from services import providers, projects
+    from shared.presentation.app import app
+    from modules.projects.infrastructure.providers import registry as providers
+    import helpers
 
     monkeypatch.setattr(
         providers.postgres,
@@ -212,7 +214,7 @@ def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypat
         )
         assert updated.status_code == 200, updated.text
 
-        stored = projects.get_project(project_id, include_secret=True, owner_user_id=1)
+        stored = helpers.get_project(project_id, include_secret=True, owner_user_id=1)
         assert stored["nombre"] == "Editable 2"
         assert "new.host:5433/newdb" in stored["connection_plain"]
         assert "sslmode=verify-full" in stored["connection_plain"]
@@ -221,8 +223,8 @@ def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypat
 
 
 def test_test_connection_con_campos_sin_password_usa_guardado(db, monkeypatch):
-    from presentation.http.app import app
-    from services import providers
+    from shared.presentation.app import app
+    from modules.projects.infrastructure.providers import registry as providers
 
     seen = {}
 

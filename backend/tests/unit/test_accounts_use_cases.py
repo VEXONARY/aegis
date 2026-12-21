@@ -4,17 +4,17 @@ from __future__ import annotations
 
 import pytest
 
-from application.accounts.create_account import CreateAccount
-from application.accounts.delete_account import DeleteAccount
-from application.accounts.get_account import GetAccount
-from application.accounts.list_accounts import ListAccounts
-from application.accounts.update_account import UpdateAccount
-from application.audit.log_action import LogAction
-from domain.accounts.entities import AccountRecord
-from domain.shared.errors import InvalidInput, NotFound
+from modules.accounts.application.use_cases.create_account import CreateAccount
+from modules.accounts.application.use_cases.delete_account import DeleteAccount
+from modules.accounts.application.use_cases.get_account import GetAccount
+from modules.accounts.application.use_cases.list_accounts import ListAccounts
+from modules.accounts.application.use_cases.update_account import UpdateAccount
+from modules.audit.application.use_cases.log_action import LogAction
+from modules.accounts.domain.entities import AccountRecord
+from shared.domain.errors import InvalidInput, NotFound
 
 
-class FakePatCipher:
+class FakeSecretCipher:
     def seal(self, pat):
         return "sealed:" + pat
 
@@ -71,10 +71,6 @@ class FakeAccountRepository:
     def delete(self, account_id, owner_user_id):
         self.rows.pop(account_id, None)
 
-    def get_sealed_pat(self, account_id):
-        row = self.rows.get(account_id)
-        return None if row is None else (row.pat_sealed or "")
-
 
 class FakeAuditRepository:
     def __init__(self):
@@ -87,7 +83,7 @@ class FakeAuditRepository:
 @pytest.fixture
 def parts():
     repo, audit = FakeAccountRepository(), FakeAuditRepository()
-    return repo, FakePatCipher(), audit, LogAction(audit)
+    return repo, FakeSecretCipher(), audit, LogAction(audit)
 
 
 def test_crear_cuenta_cifra_pat_y_audita(parts):

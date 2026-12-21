@@ -1,10 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import Constants from 'expo-constants';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { router } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
-import { BrandLockup } from '@/components/Brand';
 import { useFeedback } from '@/components/Feedback';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
@@ -18,6 +17,19 @@ function Row({ icon, title, text, ok }: { icon: keyof typeof Ionicons.glyphMap; 
         <Text style={styles.rowText}>{text}</Text>
       </View>
     </View>
+  );
+}
+
+function SettingLink({ icon, title, text, onPress }: { icon: keyof typeof Ionicons.glyphMap; title: string; text: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={styles.settingLink}>
+      <Ionicons name={icon} size={20} color={theme.colors.secondary} />
+      <View style={styles.rowCopy}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowText}>{text}</Text>
+      </View>
+      <Ionicons name="create-outline" size={20} color={theme.colors.secondary} />
+    </Pressable>
   );
 }
 
@@ -45,13 +57,14 @@ export default function SettingsScreen() {
         <View style={styles.column}>
           <Text style={styles.title}>Mi cuenta</Text>
 
-          <View style={styles.profile}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Editar nombre de usuario" onPress={() => router.push('/profile')} style={styles.profile}>
             <View style={styles.avatar}><Text style={styles.initial}>{initial}</Text></View>
             <View style={styles.profileCopy}>
               <Text style={styles.name} numberOfLines={1}>{user?.username ?? 'Usuario'}</Text>
               <Text style={styles.caption}>{user?.rol === 'admin' ? 'Puedes agregar y administrar bases' : 'Puedes consultar las bases de tu espacio'}</Text>
             </View>
-          </View>
+            <Ionicons name="create-outline" size={20} color={theme.colors.secondary} />
+          </Pressable>
 
           <Text style={styles.sectionTitle}>Seguridad</Text>
           <View style={styles.group}>
@@ -65,16 +78,29 @@ export default function SettingsScreen() {
               title={user?.totp_enabled ? 'Verificación en dos pasos activa' : 'Verificación en dos pasos desactivada'}
               text={user?.totp_enabled ? 'Al entrar te pedimos un código de tu app de autenticación.' : 'Pide a quien administra Aegis que la active para mayor protección.'}
             />
+            <View style={styles.divider} />
+            <SettingLink
+              icon="lock-closed-outline"
+              title="Contraseña"
+              text="Cambiar la contraseña de tu cuenta."
+              onPress={() => router.push('/change-password')}
+            />
+          </View>
+
+          <Text style={styles.sectionTitle}>Copias automáticas</Text>
+          <View style={styles.group}>
+            <SettingLink
+              icon="cloud-download-outline"
+              title="Frecuencia por base"
+              text="Consulta y ajusta cuándo se guarda cada copia."
+              onPress={() => router.push('/backup-settings')}
+            />
           </View>
 
           <View style={styles.logout}>
             <AppButton title="Cerrar sesión" icon="log-out-outline" variant="secondary" onPress={() => void handleLogout()} />
           </View>
 
-          <View style={styles.footer}>
-            <BrandLockup size={44} />
-            <Text style={styles.version}>Versión {Constants.expoConfig?.version ?? '1.0.0'}</Text>
-          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -99,7 +125,6 @@ const styles = StyleSheet.create({
   rowTitle: { color: theme.colors.text, fontSize: 15, fontWeight: '600' },
   rowText: { color: theme.colors.textSecondary, fontSize: 13, lineHeight: 19, marginTop: 3 },
   divider: { height: 1, backgroundColor: theme.colors.border, marginLeft: 34 },
+  settingLink: { minHeight: 70, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 12 },
   logout: { marginTop: 28 },
-  footer: { alignItems: 'center', marginTop: 40, opacity: 0.85 },
-  version: { color: theme.colors.textMuted, fontSize: 12, marginTop: 10 },
 });

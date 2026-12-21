@@ -1,6 +1,6 @@
 """Tests de BD PostgreSQL genérica (project_ref vacío = sin Management API)."""
 
-from services.projects import (
+from helpers import (
     create_project,
     get_project,
     is_supabase_project,

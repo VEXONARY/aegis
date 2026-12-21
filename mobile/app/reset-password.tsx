@@ -8,24 +8,16 @@ import AuthSheet from '@/components/AuthSheet';
 import CodeBoxes, { CodeBoxesHandle } from '@/components/CodeBoxes';
 import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
+import PasswordRequirements from '@/components/PasswordRequirements';
 import { ApiError, api } from '@/services/api';
 import { friendlyError } from '@/services/messages';
 import { getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
+import { passwordIsStrong } from '@/services/passwordRules';
 import { theme } from '@/theme';
 
 const CODE_LENGTH = 6;
-const MIN_LENGTH = 12;
 const RESEND_WAIT_SECONDS = 60;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function Requirement({ met, text }: { met: boolean; text: string }) {
-  return (
-    <View style={styles.requirement} accessibilityLabel={`${text}: ${met ? 'cumplido' : 'pendiente'}`}>
-      <Ionicons name={met ? 'checkmark-circle' : 'ellipse-outline'} size={16} color={met ? theme.colors.success : theme.colors.textMuted} />
-      <Text style={[styles.requirementText, met && styles.requirementMet]}>{text}</Text>
-    </View>
-  );
-}
 
 type Step = 'code' | 'password';
 
@@ -56,10 +48,10 @@ export default function ResetPasswordScreen() {
   }, [wait]);
 
   const emailLooksValid = EMAIL_SHAPE.test(email.trim());
-  const longEnough = password.length >= MIN_LENGTH;
+  const strong = passwordIsStrong(password);
   const matches = Boolean(confirmation) && password === confirmation;
   const codeReady = emailLooksValid && code.length === CODE_LENGTH;
-  const ready = codeReady && longEnough && matches;
+  const ready = codeReady && strong && matches;
 
   async function checkCode(value = code) {
     if (!emailLooksValid || value.length !== CODE_LENGTH || checking) return;
@@ -209,10 +201,7 @@ export default function ResetPasswordScreen() {
             returnKeyType="go"
             onSubmitEditing={() => void submit()}
           />
-          <View style={styles.requirements}>
-            <Requirement met={longEnough} text={`Al menos ${MIN_LENGTH} caracteres${password && !longEnough ? ` (llevas ${password.length})` : ''}`} />
-            <Requirement met={matches} text="Las dos contraseñas coinciden" />
-          </View>
+          <PasswordRequirements password={password} confirmation={confirmation} />
           {!!error && <View style={styles.notice}><Notice tone="danger" title="No pudimos cambiar tu contraseña" message={error} /></View>}
           <AppButton title="Cambiar contraseña" loadingTitle="Cambiando…" icon="key-outline" loading={loading} disabled={!ready} onPress={() => void submit()} />
         </View>
@@ -226,10 +215,6 @@ const styles = StyleSheet.create({
   ok: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 14 },
   okText: { color: theme.colors.success, fontSize: 14, fontWeight: '700' },
   info: { color: theme.colors.textSecondary, fontSize: 13, lineHeight: 18, marginTop: -8, marginBottom: 16 },
-  requirements: { gap: 8, marginTop: -2, marginBottom: 20 },
-  requirement: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  requirementText: { color: theme.colors.textMuted, fontSize: 13 },
-  requirementMet: { color: theme.colors.success },
   notice: { marginBottom: 16 },
   link: { minHeight: 44, justifyContent: 'center', marginTop: 6 },
   linkText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },

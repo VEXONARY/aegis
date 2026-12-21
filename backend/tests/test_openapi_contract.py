@@ -17,7 +17,7 @@ DOCS = {"/api/docs", "/api/redoc", "/api/openapi.json", "/api/docs/oauth2-redire
 
 
 def _rutas_actuales() -> list[list[str]]:
-    from presentation.http.app import create_app
+    from shared.presentation.app import create_app
 
     # Se lee el esquema OpenAPI y no `app.routes`: FastAPI incluye los
     # routers de forma diferida y `routes` no los expande.

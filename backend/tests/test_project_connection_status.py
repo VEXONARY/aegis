@@ -2,8 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from services.app_users import create_app_user
-from services.providers.base import ConnectionTest
+from helpers import create_app_user
+from modules.projects.infrastructure.providers.base import ConnectionTest
 
 FIELDS = {
     "host": "db.example.test",
@@ -31,7 +31,7 @@ def _create(c, headers, nombre="Ventas"):
 
 
 def _fake(monkeypatch, result, seen=None):
-    from services import providers
+    from modules.projects.infrastructure.providers import registry as providers
 
     def fake_test(connection, timeout=15):
         if seen is not None:
@@ -43,7 +43,7 @@ def _fake(monkeypatch, result, seen=None):
 
 
 def test_base_alcanzable_aparece_conectada(db, monkeypatch):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     seen = {}
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="ok", server_version="18.1", latency_ms=12.5), seen)
@@ -66,7 +66,7 @@ def test_base_alcanzable_aparece_conectada(db, monkeypatch):
 
 
 def test_base_inalcanzable_aparece_desconectada(db, monkeypatch):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=False, detalle="no se pudo resolver el servidor"))
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
@@ -81,7 +81,7 @@ def test_base_inalcanzable_aparece_desconectada(db, monkeypatch):
 
 
 def test_sin_psql_no_se_marca_como_conectada(db, monkeypatch):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="verificación omitida", checked=False))
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
@@ -95,7 +95,7 @@ def test_sin_psql_no_se_marca_como_conectada(db, monkeypatch):
 
 
 def test_no_se_puede_consultar_la_base_de_otra_cuenta(db, monkeypatch):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="ok"))
     create_app_user("cuenta-a", "Password-A-12345", rol="admin", email="cuenta-a@ejemplo.com")
@@ -112,7 +112,7 @@ def test_no_se_puede_consultar_la_base_de_otra_cuenta(db, monkeypatch):
 
 
 def test_postgres_sin_psql_indica_que_no_comprobo(monkeypatch):
-    from services.providers import postgres
+    from modules.projects.infrastructure.providers import postgres
 
     monkeypatch.setattr(postgres.shutil, "which", lambda name: None)
     result = postgres.test_connection("postgresql://u:p@db.example.test:5432/ventas")

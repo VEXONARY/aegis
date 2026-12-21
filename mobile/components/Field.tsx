@@ -16,6 +16,8 @@ type Props = {
   hintTone?: 'neutral' | 'success' | 'danger';
   error?: string;
   accessibilityLabel?: string;
+  /** Se llama al salir del campo (el foco visual lo gestiona Field). */
+  onBlur?: () => void;
 } & Pick<TextInputProps,
   'keyboardType' | 'textContentType' | 'autoCapitalize' | 'maxLength' | 'returnKeyType' | 'onSubmitEditing' | 'autoFocus' | 'autoComplete' | 'editable'>;
 
@@ -23,7 +25,7 @@ export type FieldHandle = ComponentRef<typeof TextInput>;
 
 const Field = forwardRef<FieldHandle, Props>(function Field({
   label, value, onChangeText, placeholder, icon, secure = false, optional = false, hint, hintTone = 'neutral', error,
-  accessibilityLabel, autoCapitalize = 'none', ...inputProps
+  accessibilityLabel, autoCapitalize = 'none', onBlur, ...inputProps
 }, ref) {
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -49,7 +51,7 @@ const Field = forwardRef<FieldHandle, Props>(function Field({
           autoCapitalize={autoCapitalize}
           autoCorrect={false}
           onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
+          onBlur={() => { setFocused(false); onBlur?.(); }}
           accessibilityLabel={accessibilityLabel || label}
           accessibilityHint={message}
           {...inputProps}

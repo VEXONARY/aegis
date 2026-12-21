@@ -32,7 +32,9 @@
 
 ---
 
-## Mapa de archivos (estado final)
+## Mapa de archivos (paso intermedio, tareas 1–7)
+
+> El estado final es la **estructura modular estilo Nest** del spec («Estructura modular final»). Las tareas 8 y 9 la implementan; este mapa describe solo el paso intermedio.
 
 ```
 backend/
@@ -279,7 +281,42 @@ Mover sin tocar el contenido, salvo imports. Un commit por bloque.
 - [ ] **Step 3:** Implementa dominio, puertos, repositorio y casos de uso; adelgaza las rutas de proyectos e importación.
 - [ ] **Step 4:** Suite en verde. Commits: `refactor(backend): casos de uso de proyectos` y `refactor(backend): importación de proyectos con casos de uso`.
 
-### Task 8: Backups, arranque y limpieza final
+### Task 8: Reorganizar en módulos por dominio (estilo NestJS)
+
+Movimiento estructural sin cambiar el comportamiento: lleva auditoría, cuentas, identidad y proyectos a `modules/<dominio>/` y lo transversal a `shared/`, y reparte el contenedor central entre archivos de módulo. Backups sigue en `backup/` y `services/` hasta la Task 9.
+
+**Files:**
+- git mv: `domain/shared/errors.py` → `shared/domain/errors.py`; `infrastructure/{config.py,persistence/postgres/database.py,security/*,email/*}` → `shared/infrastructure/` (lo que no es de un dominio concreto); `presentation/http/{app,errors,dependencies,parse,rate_limit,throttle}.py` → `shared/presentation/`
+- git mv por dominio (`audit`, `accounts`, `identity`, `projects`):
+  - `domain/<d>/*` → `modules/<d>/domain/`
+  - `application/ports/<d>.py` → `modules/<d>/application/ports.py`
+  - `application/<d>/*.py` → `modules/<d>/application/use_cases/`
+  - repositorios y adaptadores propios → `modules/<d>/infrastructure/`: repositorios de `infrastructure/persistence/postgres/`, más `infrastructure/providers/*` → `modules/projects/infrastructure/providers/`, y `login_lockout`, `access_blacklist`, `totp`, `code_hasher` → `modules/identity/infrastructure/`
+  - `presentation/http/routes/<d>.py` → `modules/<d>/presentation/controller.py` (las rutas de importación van a `modules/projects/presentation/import_controller.py`)
+  - la parte de `presentation/http/presenters.py` de cada dominio → `modules/<d>/presentation/presenters.py`
+- Create: `shared/shared_module.py`, `modules/<d>/<d>_module.py` (4) y `app_module.py`
+- Delete: `bootstrap/container.py` (sustituido por `app_module.py`) y los directorios globales `domain/`, `application/`, `infrastructure/` y `presentation/` cuando queden vacíos. Los puertos genéricos (`Clock`, `Cipher`, `EmailSender`…) pasan a `shared/application/ports.py`.
+- Modify: `services/*` (fachadas) para que deleguen en `get_app_module().<d>.<caso>`; `main.py`; `tests/conftest.py` (`reset_app_module()`; parches de `_getaddrinfo` y `brevo.deliver` en sus rutas nuevas); todos los imports de las pruebas
+- Rewrite: `tests/test_architecture.py` con las reglas del spec («Reglas»). Además recoge los menores de la Task 1: exige que cada capa vigilada contenga algún `.py` y que `application` solo importe stdlib, `shared.domain`, `shared.application` y su propio módulo o las exportaciones permitidas de otros.
+
+**Interfaces:**
+- Produces:
+  - `shared.shared_module.SharedModule`, con atributos para los adaptadores transversales que hoy crea el contenedor.
+  - `modules.<d>.<d>_module.<D>Module(shared, ...imports)`. Expone como atributos los mismos casos de uso que hoy expone `Container` (mismos nombres) y `router: APIRouter`.
+  - `app_module.AppModule`, con atributos `shared`, `audit`, `accounts`, `identity` y `projects` y el método `routers() -> list[APIRouter]`.
+  - `app_module.get_app_module() -> AppModule` (perezoso, con `threading.Lock` doble comprobación) y `reset_app_module() -> None`.
+  - `shared.presentation.dependencies.app_module() -> AppModule`, para `Depends`, más `get_current_user` y `require_admin` con el mismo comportamiento.
+  - `shared.presentation.app.create_app()` monta los routers de `get_app_module().routers()` sin cambiar el orden actual de `include_router`.
+
+- [ ] **Step 1:** Reescribe `test_architecture.py` con las reglas modulares. Ejecútalo: FALLA (la estructura aún no existe o viola las reglas).
+- [ ] **Step 2:** Mueve `shared/` con `git mv` y actualiza los imports. Suite en verde. Commit: `refactor(backend): mover lo transversal a shared`.
+- [ ] **Step 3:** Por dominio, en este orden: audit, accounts, identity y projects. Mueve sus archivos con `git mv`, crea `<d>_module.py` con los providers y exports que hoy cablea `Container` y haz que el controller use `Depends(app_module)`. Tras cada dominio, la suite en verde y un commit `refactor(backend): módulo <d>`. Mientras no estén todos, `Container` puede delegar en los módulos ya creados.
+- [ ] **Step 4:** Crea `app_module.py` y borra `bootstrap/container.py` y los directorios globales vacíos. Suite en verde, incluidas `test_architecture`, `test_openapi_contract` y `test_error_contract`. Commit: `refactor(backend): AppModule compone los módulos`.
+
+### Task 9: Módulo de backups, arranque y limpieza final
+
+> Estructura modular: donde abajo dice `domain/backups/`, `application/backups/`, `infrastructure/backup/` o `infrastructure/persistence/postgres/backup_*`, léase `modules/backups/{domain,application/use_cases,infrastructure}/`, con `modules/backups/backups_module.py` y `modules/backups/presentation/controller.py`. `bootstrap/startup.py` y `bootstrap/main.py` pasan a `app_module.py` (función `prepare()`) y `main.py` (función `run()`). `ScheduleSync` (`infrastructure/backup/schedule_sync.py` de la Task 7) se reapunta al scheduler movido. Las reglas de arquitectura son las del spec. Los menores diferidos al final de la Task 8 de antes también aplican aquí (ver el ledger).
+
 
 **Files:**
 - Create: `domain/backups/entities.py` (`BackupJob`, `BackupRecord`), `application/ports/backups.py`

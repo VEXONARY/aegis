@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from services import accounts as accounts_srv
-from services.projects import (
+import helpers
+from helpers import (
     ProjectError,
     create_project,
     get_by_slug,
@@ -27,7 +27,7 @@ def test_proyecto_generico_usa_el_grupo_por_defecto(db):
     row = db.fetch_one("SELECT * FROM projects WHERE id = ?", (pid,))
     assert row["provider"] == "postgres"
     assert row["project_ref"] == ""
-    assert row["account_id"] == accounts_srv.ensure_default_group()
+    assert row["account_id"] == helpers.ensure_default_group()
     assert json.loads(row["backup_options"]) == {
         "no_owner": True,
         "no_privileges": True,
@@ -47,7 +47,7 @@ def test_proyecto_supabase_exige_cuenta(db):
 
 
 def test_proveedor_inferido_por_la_referencia(db):
-    account_id = accounts_srv.create_account("Cuenta SB", "sbp_token", provider="supabase")
+    account_id = helpers.create_account("Cuenta SB", "sbp_token", provider="supabase")
     pid = create_project(
         slug="sb-inferido",
         nombre="Supabase",
@@ -60,7 +60,7 @@ def test_proveedor_inferido_por_la_referencia(db):
 
 
 def test_cuenta_de_otro_proveedor_se_rechaza(db):
-    account_id = accounts_srv.create_account("Cuenta SB", "sbp_token", provider="supabase")
+    account_id = helpers.create_account("Cuenta SB", "sbp_token", provider="supabase")
     with pytest.raises(ProjectError):
         create_project(
             slug="pg-mismatch",
@@ -82,7 +82,7 @@ def test_conexion_debe_ser_uri_de_postgresql(db):
 
 
 def test_list_projects_filtra_por_proveedor(db):
-    account_id = accounts_srv.create_account("Cuenta SB", "sbp_token", provider="supabase")
+    account_id = helpers.create_account("Cuenta SB", "sbp_token", provider="supabase")
     create_project(
         slug="pg-uno", nombre="PG", account_id=None, connection=PG_DSN,
     )
@@ -99,7 +99,7 @@ def test_list_projects_filtra_por_proveedor(db):
 
 
 def test_cambiar_a_postgres_reasigna_grupo_y_limpia_ref(db):
-    account_id = accounts_srv.create_account("Cuenta SB", "sbp_token", provider="supabase")
+    account_id = helpers.create_account("Cuenta SB", "sbp_token", provider="supabase")
     pid = create_project(
         slug="convertido", nombre="SB", account_id=account_id,
         connection=PG_DSN, project_ref="ref12345678",
@@ -109,7 +109,7 @@ def test_cambiar_a_postgres_reasigna_grupo_y_limpia_ref(db):
 
     row = db.fetch_one("SELECT provider, account_id, project_ref FROM projects WHERE id = ?", (pid,))
     assert row["provider"] == "postgres"
-    assert row["account_id"] == accounts_srv.ensure_default_group()
+    assert row["account_id"] == helpers.ensure_default_group()
     assert row["project_ref"] == ""
     assert update_project(pid, provider="postgres") is None
 
@@ -146,29 +146,29 @@ def test_opcion_de_backup_desconocida_se_rechaza(db):
 
 
 def test_grupos_postgres_se_deduplican_por_nombre(db):
-    primero = accounts_srv.create_account("Equipo", "", provider="postgres")
-    segundo = accounts_srv.create_account("Equipo", "", provider="postgres")
+    primero = helpers.create_account("Equipo", "", provider="postgres")
+    segundo = helpers.create_account("Equipo", "", provider="postgres")
     assert primero == segundo
 
-    cuenta = accounts_srv.get_account(primero)
+    cuenta = helpers.get_account(primero)
     assert cuenta["provider"] == "postgres"
     assert cuenta["has_pat"] is False
     assert cuenta["pat_masked"] == "(sin PAT)"
 
 
 def test_cuenta_supabase_sin_pat_se_rechaza(db):
-    with pytest.raises(accounts_srv.AccountError):
-        accounts_srv.create_account("Sin token", "", provider="supabase")
+    with pytest.raises(helpers.AccountError):
+        helpers.create_account("Sin token", "", provider="supabase")
 
 
 def test_proveedor_de_cuenta_invalido(db):
-    with pytest.raises(accounts_srv.AccountError):
-        accounts_srv.create_account("Rara", "x", provider="mysql")
+    with pytest.raises(helpers.AccountError):
+        helpers.create_account("Rara", "x", provider="mysql")
 
 
 def test_list_accounts_incluye_el_proveedor(db):
-    accounts_srv.create_account("Cuenta SB", "sbp_token", provider="supabase")
-    accounts_srv.ensure_default_group()
+    helpers.create_account("Cuenta SB", "sbp_token", provider="supabase")
+    helpers.ensure_default_group()
 
-    providers = {a["provider"] for a in accounts_srv.list_accounts()}
+    providers = {a["provider"] for a in helpers.list_accounts()}
     assert providers == {"supabase", "postgres"}

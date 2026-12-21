@@ -1,0 +1,5 @@
+out/
+app/android/
+app/node_modules/
+*.apk
+**/jniLibs/**/*.so

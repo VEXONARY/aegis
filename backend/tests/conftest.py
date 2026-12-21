@@ -41,8 +41,8 @@ def pytest_collection_modifyitems(items):
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limit():
-    from presentation.http.rate_limit import limiter
-    from presentation.http.throttle import throttle
+    from shared.presentation.rate_limit import limiter
+    from shared.presentation.throttle import throttle
 
     yield
     try:
@@ -52,10 +52,9 @@ def _reset_rate_limit():
     # El mini-WAF por IP guarda estado en memoria: todas las pruebas usan la misma IP.
     throttle._hits.clear()
     throttle._blocked_until.clear()
-    from services import connection_limits
-    connection_limits.reset()
-    from bootstrap.container import reset_container
-    reset_container()
+    # El límite de pruebas de conexión vive en AppModule: se descarta con él.
+    from app_module import reset_app_module
+    reset_app_module()
 
 
 @pytest.fixture()
@@ -91,22 +90,22 @@ def db(monkeypatch):
     monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
-    import infrastructure.config as cfg
-    from bootstrap.container import reset_container
-    from infrastructure.persistence.postgres import database as db_mod
+    import shared.infrastructure.config as cfg
+    from app_module import reset_app_module
+    from shared.infrastructure import database as db_mod
 
     cfg._settings = None
-    reset_container()
+    reset_app_module()
     db_mod.init_db()
     yield db_mod
     cfg._settings = None
-    reset_container()
+    reset_app_module()
 
 
 @pytest.fixture()
 def sent_emails(monkeypatch):
     """Simula Brevo: guarda cada correo en una lista en lugar de enviarlo."""
-    from infrastructure.email import brevo
+    from shared.infrastructure import brevo
 
     outbox: list[dict] = []
 
@@ -124,7 +123,7 @@ def _dns_de_prueba(monkeypatch):
     ficticia y las IP literales a sí mismas (las internas siguen bloqueadas)."""
     import socket
 
-    from services.providers import postgres
+    from shared.infrastructure.postgres_client import connection as pg_client
 
     def resolve(host, port, *args, **kwargs):
         try:
@@ -135,4 +134,4 @@ def _dns_de_prueba(monkeypatch):
         family = socket.AF_INET6 if ":" in ip else socket.AF_INET
         return [(family, socket.SOCK_STREAM, 6, "", (ip, port))]
 
-    monkeypatch.setattr(postgres, "_getaddrinfo", resolve)
+    monkeypatch.setattr(pg_client, "_getaddrinfo", resolve)

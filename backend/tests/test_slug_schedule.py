@@ -2,16 +2,16 @@
 
 import pytest
 
-from services.projects import (
+from helpers import (
     ProjectError,
-    _validate_schedule,
+    validate_schedule as _validate_schedule,
     create_project,
     delete_project,
     list_projects,
     restore_project,
     slugify,
 )
-from services.backup_history import record
+from helpers import record_backup as record
 
 
 def test_slugify_ascii_minusculas_y_guiones():

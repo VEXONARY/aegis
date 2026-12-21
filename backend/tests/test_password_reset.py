@@ -15,7 +15,7 @@ GENERIC = "Si hay una cuenta con ese correo, te enviamos un código para cambiar
 
 @pytest.fixture()
 def client(db, sent_emails):
-    from presentation.http.app import app
+    from shared.presentation.app import app
 
     with TestClient(app) as c:
         yield c
@@ -23,7 +23,7 @@ def client(db, sent_emails):
 
 @pytest.fixture()
 def user(db):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     return create_app_user("ana", OLD_PASSWORD, rol="admin", email="ana@ejemplo.com")
 
@@ -93,7 +93,7 @@ def test_respuesta_uniforme_sin_cuenta(client, user, sent_emails, email):
 
 
 def test_cuenta_sin_verificar_o_desactivada_no_recibe_codigo(client, db, sent_emails):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     create_app_user("pendiente", OLD_PASSWORD, rol="admin", email="p@ejemplo.com",
                     email_verified=False)
@@ -110,13 +110,13 @@ def test_correo_sin_distinguir_mayusculas(client, user, sent_emails):
 
 
 def test_espera_entre_envios_y_limite_diario(client, db, user, sent_emails):
-    from application.identity import request_password_reset as password_reset
-    from bootstrap.container import get_container
-    from domain.identity import codes
+    from modules.identity.application.use_cases import request_password_reset as password_reset
+    from app_module import get_app_module
+    from modules.identity.domain import codes
 
     def ask():
         # Directo al caso de uso: el límite por IP del endpoint cortaría antes.
-        outcome, deliver = get_container().request_password_reset.execute("ana@ejemplo.com")
+        outcome, deliver = get_app_module().identity.request_password_reset.execute("ana@ejemplo.com")
         if deliver:
             deliver()
         return outcome
@@ -132,7 +132,7 @@ def test_espera_entre_envios_y_limite_diario(client, db, user, sent_emails):
 
 
 def test_fallo_de_brevo_no_revela_nada(client, user, monkeypatch):
-    from infrastructure.email import brevo as email_brevo
+    from shared.infrastructure import brevo as email_brevo
 
     def broken(*args, **kwargs):
         raise email_brevo.EmailDeliveryError("caído")
@@ -183,7 +183,7 @@ def test_codigo_incorrecto(client, user, sent_emails):
 
 
 def test_intentos_limitados(client, user, sent_emails):
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     _forgot(client)
     code = _code(sent_emails[0])
@@ -214,7 +214,7 @@ def test_pedir_otro_codigo_invalida_el_anterior(client, db, user, sent_emails):
 
 
 def test_codigo_de_otra_cuenta_no_sirve(client, user, sent_emails):
-    from services.app_users import create_app_user
+    from helpers import create_app_user
 
     create_app_user("luis", OLD_PASSWORD, rol="admin", email="luis@ejemplo.com")
     _forgot(client, "luis@ejemplo.com")
@@ -222,7 +222,7 @@ def test_codigo_de_otra_cuenta_no_sirve(client, user, sent_emails):
     assert _reset(client, code, email="ana@ejemplo.com").status_code == 400
 
 
-@pytest.mark.parametrize("password", ["corta", "x" * 300])
+@pytest.mark.parametrize("password", ["corta", "x" * 300, "contrasena-nueva-456"])
 def test_contrasena_nueva_no_valida_no_gasta_el_codigo(client, user, sent_emails, password):
     _forgot(client)
     code = _code(sent_emails[0])
@@ -241,10 +241,10 @@ def test_restablecer_cierra_todas_las_sesiones(client, user, sent_emails):
 
 
 def test_restablecer_quita_el_bloqueo_por_intentos(client, user, sent_emails):
-    from services import app_users
+    import helpers
 
-    for i in range(app_users.ACCOUNT_MAX_FAILED_ATTEMPTS):
-        app_users.record_failed_login("ana", f"10.0.0.{i}")
+    for i in range(helpers.ACCOUNT_MAX_FAILED_ATTEMPTS):
+        helpers.record_failed_login("ana", f"10.0.0.{i}")
     assert _login(client, OLD_PASSWORD).status_code == 401
     _forgot(client)
     _reset(client, _code(sent_emails[0]))
@@ -294,7 +294,7 @@ def test_comprobar_codigo_sin_cuenta(client, user, sent_emails, email):
 
 def test_comprobar_comparte_los_intentos_con_el_cambio(client, user, sent_emails):
     """Comprobar no da intentos extra: los fallos de los dos pasos se suman."""
-    from domain.identity import codes
+    from modules.identity.domain import codes
 
     _forgot(client)
     code = _code(sent_emails[0])
@@ -330,9 +330,9 @@ BLOCKED_TEXT = "Pediste 3 códigos seguidos"
 
 
 def _ask(email="ana@ejemplo.com"):
-    from bootstrap.container import get_container
+    from app_module import get_app_module
 
-    outcome, deliver = get_container().request_password_reset.execute(email)
+    outcome, deliver = get_app_module().identity.request_password_reset.execute(email)
     if deliver:
         deliver()
     return outcome
@@ -347,8 +347,8 @@ def _age_block(db, minutes):
 
 
 def test_cuarta_peticion_queda_bloqueada(client, db, user, sent_emails):
-    from domain.identity import codes
-    from domain.shared.errors import RateLimited
+    from modules.identity.domain import codes
+    from shared.domain.errors import RateLimited
 
     for _ in range(codes.MAX_REQUESTS_BEFORE_BLOCK):
         _clear_cooldown(db)
@@ -361,8 +361,8 @@ def test_cuarta_peticion_queda_bloqueada(client, db, user, sent_emails):
 
 
 def test_el_bloqueo_dura_15_minutos(client, db, user, sent_emails):
-    from application.identity import request_password_reset as password_reset
-    from domain.shared.errors import RateLimited
+    from modules.identity.application.use_cases import request_password_reset as password_reset
+    from shared.domain.errors import RateLimited
 
     for _ in range(3):
         _clear_cooldown(db)
@@ -377,7 +377,7 @@ def test_el_bloqueo_dura_15_minutos(client, db, user, sent_emails):
 
 
 def test_peticiones_separadas_no_bloquean(client, db, user, sent_emails):
-    from application.identity import request_password_reset as password_reset
+    from modules.identity.application.use_cases import request_password_reset as password_reset
 
     for _ in range(5):
         _clear_cooldown(db)
@@ -386,7 +386,7 @@ def test_peticiones_separadas_no_bloquean(client, db, user, sent_emails):
 
 
 def test_el_bloqueo_no_revela_si_la_cuenta_existe(client, db, user):
-    from domain.shared.errors import RateLimited
+    from shared.domain.errors import RateLimited
 
     for email in ("ana@ejemplo.com", "nadie@ejemplo.com"):
         for _ in range(3):
@@ -404,7 +404,7 @@ def test_el_bloqueo_guarda_el_correo_como_hash(client, db, user):
 
 
 def test_bloqueo_por_endpoint_responde_429(client, db, user, monkeypatch):
-    from presentation.http.rate_limit import limiter
+    from shared.presentation.rate_limit import limiter
 
     monkeypatch.setattr(limiter, "enabled", False)
     for _ in range(3):

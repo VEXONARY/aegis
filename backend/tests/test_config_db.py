@@ -6,7 +6,7 @@ import pytest
 from cryptography.fernet import Fernet
 from psycopg.conninfo import conninfo_to_dict
 
-from infrastructure.config import get_settings
+from shared.infrastructure.config import get_settings
 
 DB_VARS = ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_SSLMODE", "DATABASE_URL")
 
@@ -100,3 +100,14 @@ def test_las_pruebas_nunca_usan_las_variables_db_de_un_env_real(tmp_path):
     )
     params = conninfo_to_dict(get_settings(env_file).database_url)
     assert params.get("host") != "base-real.example.com"
+
+
+def test_el_env_y_los_datos_se_buscan_en_backend():
+    """`.env` y `data/` cuelgan de backend/, aunque config.py viva en shared/."""
+    from pathlib import Path
+
+    from shared.infrastructure import config
+
+    backend = Path(__file__).resolve().parent.parent
+    assert config.PROJECT_ROOT == backend
+    assert config.DEFAULT_ENV_FILE == backend / ".env"

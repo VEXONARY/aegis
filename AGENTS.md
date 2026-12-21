@@ -2,7 +2,7 @@
 
 ## Estructura
 
-- `backend/` contiene FastAPI, servicios de dominio, persistencia PostgreSQL, backups, seguridad y migraciones.
+- `backend/` contiene la API FastAPI organizada en módulos por dominio (`modules/`), lo transversal (`shared/`), la composición (`app_module.py`), el arranque (`main.py`) y las migraciones (`db/`).
 - `backend/tests/` contiene pruebas pytest; las pruebas con datos requieren `TEST_DATABASE_URL` y crean esquemas temporales.
 - `mobile/` contiene la app Expo/React Native para iOS, Android y navegador. Llama a la API mediante `EXPO_PUBLIC_API_URL`.
 - `docs/` contiene arquitectura, API, persistencia, seguridad, despliegue y guías de uso.
@@ -19,7 +19,7 @@
 ## Convenciones
 
 - Python: 4 espacios y `snake_case`; componentes React Native en `PascalCase`, funciones en `camelCase`.
-- Mantén los handlers HTTP delgados y coloca la lógica reutilizable en `backend/services/`.
+- Backend con clean architecture modular por dominio (estilo NestJS): mantén los handlers HTTP delgados; los casos de uso van en `backend/modules/<dominio>/application/use_cases/`, los adaptadores (repositorios, clientes externos) en `backend/modules/<dominio>/infrastructure/`, el cableado en `<dominio>_module.py` y lo transversal en `backend/shared/`. Ver `docs/arquitectura/README.md`.
 - Mantén el acceso del cliente a la API en `mobile/services/`.
 - Sigue el formato cercano; no hay un formateador global configurado.
 

@@ -7,27 +7,30 @@ import logging
 
 import pytest
 
-from application.audit.log_action import LogAction
-from application.identity.authenticate import Authenticate
-from application.identity.check_reset_code import CheckResetCode
-from application.identity.email_verification import EmailVerification
-from application.identity.encrypt_legacy_totp import EncryptLegacyTotp
-from application.identity.login import Login
-from application.identity.logout import Logout
-from application.identity.refresh_session import RefreshSession
-from application.identity.register import NoticeCooldown, Register
-from application.identity.request_password_reset import RequestPasswordReset
-from application.identity.resend_code import ResendCode
-from application.identity.reset_password import ResetPassword
-from application.identity.totp_confirm import TotpConfirm
-from application.identity.totp_disable import TotpDisable
-from application.identity.totp_setup import TotpSetup
-from application.identity.verify_email import VerifyEmail
-from application.identity.verify_totp import VerifyTotpCode
-from application.ports.email import EMAIL_UNAVAILABLE
-from domain.identity.codes import ResetRequestCounter, count_reset_request
-from domain.identity.entities import AppUser, Session
-from domain.shared.errors import (
+from modules.audit.application.use_cases.log_action import LogAction
+from modules.identity.application.use_cases.authenticate import Authenticate
+from modules.identity.application.use_cases.check_reset_code import CheckResetCode
+from modules.identity.application.verification_codes import EmailVerificationCodes
+from modules.identity.application.use_cases.encrypt_legacy_totp import EncryptLegacyTotp
+from modules.identity.application.use_cases.login import Login
+from modules.identity.application.use_cases.logout import Logout
+from modules.identity.application.use_cases.refresh_session import RefreshSession
+from modules.identity.application.use_cases.check_availability import CheckAvailability
+from modules.identity.application.use_cases.register import Register
+from modules.identity.application.use_cases.request_password_reset import RequestPasswordReset
+from modules.identity.application.use_cases.resend_code import ResendCode
+from modules.identity.application.use_cases.reset_password import ResetPassword
+from modules.identity.application.use_cases.resolve_session import ResolveSession
+from modules.identity.application.use_cases.totp_confirm import TotpConfirm
+from modules.identity.application.use_cases.totp_disable import TotpDisable
+from modules.identity.application.use_cases.totp_setup import TotpSetup
+from modules.identity.application.use_cases.verify_email import VerifyEmail
+from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
+from modules.identity.application.use_cases.update_username import UpdateUsername
+from shared.application.ports import EMAIL_UNAVAILABLE
+from modules.identity.domain.codes import ResetRequestCounter, count_reset_request
+from modules.identity.domain.entities import AppUser, Session
+from shared.domain.errors import (
     Conflict,
     Forbidden,
     InvalidInput,
@@ -79,6 +82,9 @@ class FakeUsers:
 
     def username_taken(self, username):
         return any(u.username.lower() == username.strip().lower() for u in self.by_id.values())
+
+    def update_username(self, user_id, username):
+        self.by_id[user_id] = dataclasses.replace(self.by_id[user_id], username=username)
 
     def add(self, username, password_hash, rol, email, phone, email_verified):
         user_id = max(self.by_id, default=0) + 1
@@ -200,6 +206,7 @@ def _login(users, lockout=None, sessions=None, audit=None):
         lockout,
         VerifyTotpCode(users, cipher, totp),
         sessions,
+        FakeTokens({}),
         LogAction(audit),
     )
     return case, lockout, sessions, audit
@@ -259,6 +266,7 @@ def test_login_ok_resetea_fallos_y_crea_sesion():
 
     assert result.user.id == 1
     assert result.refresh_token == "refresh-1"
+    assert result.access_token == "access"
     assert sessions.created == [(1, "ana", "admin")]
     assert lockout.resets == [("ana", "1.1.1.1")]
     assert lockout.failures == {}
@@ -403,7 +411,7 @@ def test_refresh_con_usuario_inactivo_o_borrado_revoca_el_token_nuevo(users):
     sessions = RotatingSessions(Session(1, "ana", "admin"))
 
     with pytest.raises(Unauthorized) as exc:
-        RefreshSession(sessions, users).execute("refresh-viejo")
+        RefreshSession(sessions, users, FakeTokens({})).execute("refresh-viejo")
 
     assert exc.value.message == "Sesión expirada."
     assert sessions.revoked == ["refresh-nuevo"]
@@ -412,9 +420,9 @@ def test_refresh_con_usuario_inactivo_o_borrado_revoca_el_token_nuevo(users):
 def test_refresh_con_usuario_activo_entrega_el_token_rotado():
     sessions = RotatingSessions(Session(1, "ana", "admin"))
 
-    result = RefreshSession(sessions, FakeUsers(_user())).execute("refresh-viejo")
+    result = RefreshSession(sessions, FakeUsers(_user()), FakeTokens({})).execute("refresh-viejo")
 
-    assert (result.user.id, result.refresh_token) == (1, "refresh-nuevo")
+    assert (result.user.id, result.access_token, result.refresh_token) == (1, "access", "refresh-nuevo")
     assert sessions.revoked == []
 
 
@@ -430,6 +438,43 @@ def test_logout_solo_bloquea_el_jti_si_el_access_token_decodifica():
 
     case.execute("access-valido", None)
     assert blacklist.revoked == [("J1", 99)]
+
+
+# --- Resolución de la sesión (Bearer) ---
+
+def test_resolve_session_devuelve_el_usuario_con_datos_de_la_base():
+    users = FakeUsers(_user(username="ana-nueva", rol="viewer"))
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), FakeBlacklist(), users)
+
+    assert case.execute("access-valido") == {"id": 1, "username": "ana-nueva", "rol": "viewer"}
+
+
+def test_resolve_session_rechaza_token_que_no_decodifica():
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), FakeBlacklist(), FakeUsers(_user()))
+
+    with pytest.raises(Unauthorized) as exc:
+        case.execute("access-roto")
+    assert exc.value.message == "Tu sesión no es válida. Vuelve a iniciar sesión."
+
+
+def test_resolve_session_rechaza_token_revocado_antes_de_mirar_al_usuario():
+    blacklist = FakeBlacklist()
+    blacklist.revoke("J1", 99)
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), blacklist, FakeUsers())
+
+    with pytest.raises(Unauthorized) as exc:
+        case.execute("access-valido")
+    assert exc.value.message == "Sesión cerrada. Vuelve a iniciar sesión."
+
+
+@pytest.mark.parametrize("users", [FakeUsers(_user(activo=False)), FakeUsers()],
+                         ids=["inactivo", "borrado"])
+def test_resolve_session_rechaza_usuario_inactivo_o_borrado(users):
+    case = ResolveSession(FakeTokens({"sub": "1", "jti": "J1"}), FakeBlacklist(), users)
+
+    with pytest.raises(Unauthorized) as exc:
+        case.execute("access-valido")
+    assert exc.value.message == "Sesión no válida: el usuario fue eliminado o desactivado."
 
 
 # --- Registro y verificación de correo ---
@@ -497,9 +542,6 @@ class FakeTemplates:
     def verification_code(self, username, code, minutes):
         return "verificación", f"<p>{code}</p>", f"{username}:{code}:{minutes}"
 
-    def account_exists(self):
-        return "ya existe", "<p>ya existe</p>", "ya existe"
-
     def password_reset_code(self, username, code, minutes):
         return "reset", f"<p>{code}</p>", f"{username}:{code}:{minutes}"
 
@@ -512,10 +554,9 @@ def _registration(users, sender=None, clock=None):
     clock = clock or FakeClock()
     audit = FakeAuditRepository()
     codes = FakeEmailCodes(users)
-    verification = EmailVerification(codes, users, FakeCodeHasher(), sender, FakeTemplates(),
+    verification = EmailVerificationCodes(codes, users, FakeCodeHasher(), sender, FakeTemplates(),
                                      clock, 10)
-    register = Register(users, FakeHasher(), verification, sender, FakeTemplates(),
-                        NoticeCooldown(clock), LogAction(audit))
+    register = Register(users, FakeHasher(), verification, sender, LogAction(audit))
     return register, verification, codes, sender, audit
 
 
@@ -573,19 +614,79 @@ def test_registro_sin_brevo_configurado_no_crea_nada():
     assert codes.purged_before is None
 
 
-def test_registro_con_correo_verificado_avisa_al_dueno_una_vez_por_hora():
+def test_registro_con_correo_verificado_da_conflict_sin_enviar_nada():
     users = FakeUsers(_user())
-    clock = FakeClock()
-    register, _, codes, sender, audit = _registration(users, clock=clock)
+    register, _, codes, sender, audit = _registration(users)
 
-    assert register.execute("otro", "ANA@ejemplo.com", "Clave-Correcta-1", None) == "email_exists"
-    assert register.execute("otro2", "ana@ejemplo.com", "Clave-Correcta-1", None) == "email_exists"
-    clock.value += 3600
-    register.execute("otro3", "ana@ejemplo.com", "Clave-Correcta-1", None)
+    with pytest.raises(Conflict) as exc:
+        register.execute("otro", " ANA@ejemplo.com ", "Clave-Correcta-1", None)
 
-    assert [m[:3] for m in sender.outbox] == [("ana@ejemplo.com", "", "ya existe")] * 2
+    assert exc.value.message == "Ese correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña."
+    assert sender.outbox == []
     assert len(users.by_id) == 1
-    assert audit.entries == [("account_register", "email_exists", 1, None)] * 3
+    assert audit.entries == [("account_register", "email_exists", 1, None)]
+
+
+def test_registro_usuario_ocupado_gana_al_correo_ocupado():
+    users = FakeUsers(_user())
+    register, *_ = _registration(users)
+
+    with pytest.raises(Conflict) as exc:
+        register.execute("ana", "ana@ejemplo.com", "Clave-Correcta-1", None)
+
+    assert exc.value.message == "Ese nombre de usuario no está disponible. Prueba con otro."
+
+
+def test_cambiar_nombre_rechaza_un_nombre_que_ya_existe_sin_distinguir_mayusculas():
+    users = FakeUsers(_user(), _user(id=2, username="bea", email="bea@ejemplo.com"))
+    audit = FakeAuditRepository()
+    update = UpdateUsername(users, LogAction(audit))
+
+    with pytest.raises(Conflict) as exc:
+        update.execute(1, "BEA")
+
+    assert exc.value.message == "Ese nombre de usuario ya está en uso. Prueba con otro."
+    assert users.by_id[1].username == "ana"
+    assert audit.entries == []
+
+
+def test_cambiar_nombre_guarda_un_nombre_disponible_y_audita():
+    users = FakeUsers(_user())
+    audit = FakeAuditRepository()
+    update = UpdateUsername(users, LogAction(audit))
+
+    assert update.execute(1, "ana-nueva") == "ana-nueva"
+    assert users.by_id[1].username == "ana-nueva"
+    assert audit.entries == [("profile_username_update", "ok", 1, None)]
+
+
+@pytest.mark.parametrize("password", [
+    "clave-correcta-1",   # sin mayúscula
+    "CLAVE-CORRECTA-1",   # sin minúscula
+    "Clave-Correcta-X",   # sin número
+    "ClaveCorrecta12",    # sin carácter especial
+    "Clave Correcta 12",  # el espacio no cuenta como especial
+])
+def test_registro_exige_minuscula_mayuscula_numero_y_especial(password):
+    register, *_ = _registration(FakeUsers())
+
+    with pytest.raises(InvalidInput) as exc:
+        register.execute("bea", "bea@ejemplo.com", password, None)
+
+    assert exc.value.message == ("La contraseña debe incluir al menos una minúscula, una "
+                                 "mayúscula, un número y un carácter especial.")
+
+
+def test_disponibilidad_de_usuario_y_correo():
+    users = FakeUsers(_user(), _user(id=2, username="bea", email="bea@ejemplo.com",
+                                     email_verified=False))
+    check = CheckAvailability(users)
+
+    assert check.execute(" ANA ", " Ana@Ejemplo.com ") == {"username": False, "email": False}
+    assert check.execute("nuevo", "nuevo@ejemplo.com") == {"username": True, "email": True}
+    # Un correo pendiente de confirmar no bloquea: el alta reenvía su código.
+    assert check.execute("", "bea@ejemplo.com") == {"username": None, "email": True}
+    assert check.execute("   ", "") == {"username": None, "email": None}
 
 
 def test_registro_datos_invalidos_da_invalid_input():
@@ -791,6 +892,19 @@ def test_reset_con_contrasena_corta_no_gasta_el_codigo():
     assert resets.attempts == 0
     assert sessions.revoked_users == []
     assert audit.entries[-1][0] == "password_reset_request"
+
+
+def test_reset_exige_minuscula_mayuscula_numero_y_especial_sin_gastar_el_codigo():
+    users = FakeUsers(_user())
+    request, _, reset, resets, sender, *_ = _reset_cases(users)
+    code = _requested_code(request, sender)
+
+    with pytest.raises(InvalidInput) as exc:
+        reset.execute("ana@ejemplo.com", code, "clavenueva12345")
+
+    assert exc.value.message == ("La contraseña debe incluir al menos una minúscula, una "
+                                 "mayúscula, un número y un carácter especial.")
+    assert resets.attempts == 0
 
 
 @pytest.mark.parametrize("email,code", [("ana@ejemplo.com", "000000"), ("ana", "123456"),

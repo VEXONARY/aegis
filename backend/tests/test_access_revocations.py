@@ -19,7 +19,9 @@ def _count_deletes(monkeypatch):
 
 
 def test_revocado_sigue_bloqueado_y_vigente_no(db):
-    from services.access_blacklist import PersistentAccessBlacklist
+    from modules.identity.infrastructure.token_revocations_repository import (
+        PostgresTokenRevocationRepository as PersistentAccessBlacklist,
+    )
 
     blacklist = PersistentAccessBlacklist()
     blacklist.revoke("revocado", int(time.time()) + 600)
@@ -29,7 +31,9 @@ def test_revocado_sigue_bloqueado_y_vigente_no(db):
 
 
 def test_revocado_expirado_no_cuenta_aunque_no_se_haya_limpiado(db):
-    from services.access_blacklist import PersistentAccessBlacklist
+    from modules.identity.infrastructure.token_revocations_repository import (
+        PostgresTokenRevocationRepository as PersistentAccessBlacklist,
+    )
 
     blacklist = PersistentAccessBlacklist()
     blacklist.revoke("viejo", int(time.time()) - 5)
@@ -38,7 +42,9 @@ def test_revocado_expirado_no_cuenta_aunque_no_se_haya_limpiado(db):
 
 
 def test_limpia_expirados_como_mucho_una_vez_por_minuto(db, monkeypatch):
-    from services.access_blacklist import PersistentAccessBlacklist
+    from modules.identity.infrastructure.token_revocations_repository import (
+        PostgresTokenRevocationRepository as PersistentAccessBlacklist,
+    )
 
     blacklist = PersistentAccessBlacklist()
     seen = _count_deletes(monkeypatch)
