@@ -42,3 +42,28 @@ adb shell /data/local/tmp/pg_dump --version   # pg_dump (PostgreSQL) 18.7
 ```
 
 Los binarios y las APK no se versionan (ver `.gitignore`).
+
+## 3. App de prueba (`app/`)
+
+App Expo SDK 58 mínima (paquete `com.aegis.spike.pgdump`) con el módulo local
+`modules/aegis-pgdump` (Kotlin), que lanza `libpg_dump.so` desde `nativeLibraryDir` con
+`ProcessBuilder` dentro de un servicio en primer plano. La contraseña solo viaja en
+`PGPASSWORD` del proceso hijo. `useLegacyPackaging: true` (vía `expo-build-properties`)
+es imprescindible: sin él Android no extrae el binario y no se puede ejecutar.
+
+```sh
+cd spikes/android-pgdump/app
+npm install
+./scripts/copy-binaries.sh        # out/<abi>/libpg_dump.so -> jniLibs del módulo (ignorado por Git)
+npx expo prebuild -p android      # genera app/android (ignorado por Git)
+npx expo run:android
+```
+
+Pruebas unitarias del módulo (JVM; en Windows el ejecutable falso es un `.bat` con `cmd /c`):
+
+```sh
+cd app/android && ./gradlew :aegis-pgdump:testDebugUnitTest
+```
+
+Las copias se guardan en `/sdcard/Android/data/com.aegis.spike.pgdump/files/`:
+`adb pull /sdcard/Android/data/com.aegis.spike.pgdump/files/<archivo>.dump`.
