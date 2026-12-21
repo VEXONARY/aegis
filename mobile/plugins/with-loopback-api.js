@@ -2,15 +2,29 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { withAndroidManifest, withDangerousMod } = require('@expo/config-plugins');
 
-const networkSecurityConfig = `<?xml version="1.0" encoding="utf-8"?>
+function makeNetworkSecurityConfig() {
+  const hosts = new Set(['localhost', '127.0.0.1']);
+  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+  if (apiUrl) {
+    try {
+      const parsed = new URL(apiUrl);
+      if (parsed.protocol === 'http:') hosts.add(parsed.hostname);
+    } catch {
+      // La validación de URL corresponde al cliente de API en tiempo de ejecución.
+    }
+  }
+  const domains = [...hosts]
+    .map((host) => `    <domain includeSubdomains="false">${host}</domain>`)
+    .join('\n');
+  return `<?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
   <base-config cleartextTrafficPermitted="false" />
   <domain-config cleartextTrafficPermitted="true">
-    <domain includeSubdomains="false">localhost</domain>
-    <domain includeSubdomains="false">127.0.0.1</domain>
+${domains}
   </domain-config>
 </network-security-config>
 `;
+}
 
 module.exports = function withLoopbackApi(config) {
   config = withAndroidManifest(config, (modConfig) => {
@@ -25,7 +39,7 @@ module.exports = function withLoopbackApi(config) {
     async (modConfig) => {
       const xmlDir = path.join(modConfig.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'xml');
       await fs.mkdir(xmlDir, { recursive: true });
-      await fs.writeFile(path.join(xmlDir, 'network_security_config.xml'), networkSecurityConfig, 'utf8');
+      await fs.writeFile(path.join(xmlDir, 'network_security_config.xml'), makeNetworkSecurityConfig(), 'utf8');
       return modConfig;
     },
   ]);
