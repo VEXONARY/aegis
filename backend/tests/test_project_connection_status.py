@@ -43,7 +43,7 @@ def _fake(monkeypatch, result, seen=None):
 
 
 def test_base_alcanzable_aparece_conectada(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
 
     seen = {}
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="ok", server_version="18.1", latency_ms=12.5), seen)
@@ -66,7 +66,7 @@ def test_base_alcanzable_aparece_conectada(db, monkeypatch):
 
 
 def test_base_inalcanzable_aparece_desconectada(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=False, detalle="no se pudo resolver el servidor"))
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
@@ -81,7 +81,7 @@ def test_base_inalcanzable_aparece_desconectada(db, monkeypatch):
 
 
 def test_sin_psql_no_se_marca_como_conectada(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="verificación omitida", checked=False))
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
@@ -95,7 +95,7 @@ def test_sin_psql_no_se_marca_como_conectada(db, monkeypatch):
 
 
 def test_no_se_puede_consultar_la_base_de_otra_cuenta(db, monkeypatch):
-    from api.app import app
+    from presentation.http.app import app
 
     _fake(monkeypatch, ConnectionTest(ok=True, detalle="ok"))
     create_app_user("cuenta-a", "Password-A-12345", rol="admin", email="cuenta-a@ejemplo.com")

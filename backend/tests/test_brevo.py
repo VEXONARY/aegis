@@ -7,12 +7,12 @@ import json
 import httpx
 import pytest
 
-from services import email_brevo
+from infrastructure.email import brevo as email_brevo
 
 
 @pytest.fixture()
 def brevo_env(monkeypatch):
-    import core.config as cfg
+    import infrastructure.config as cfg
 
     monkeypatch.setenv("BREVO_API_KEY", "xkeysib-clave-de-prueba")
     monkeypatch.setenv("BREVO_API_URL", "https://api.brevo.com/v3")
@@ -64,7 +64,7 @@ def test_fallo_de_red_es_error_de_envio(monkeypatch, brevo_env):
 
 
 def test_sin_configurar_no_envia(monkeypatch, brevo_env):
-    import core.config as cfg
+    import infrastructure.config as cfg
 
     monkeypatch.setenv("BREVO_API_KEY", "")
     cfg._settings = None

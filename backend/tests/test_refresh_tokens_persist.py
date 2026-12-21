@@ -110,7 +110,7 @@ def test_purga_semanal_de_sesiones_expirables(db):
 def test_cambio_de_password_revoca_sesiones(db):
     """Regresión: resetear la contraseña invalida las sesiones móviles."""
     from fastapi.testclient import TestClient
-    from api.app import app
+    from presentation.http.app import app
 
     uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
@@ -127,7 +127,7 @@ def test_cambio_de_password_revoca_sesiones(db):
 def test_sesion_vieja_sigue_valida_sin_cambio_de_password(db):
     """Sanity: NO cambia de password, las sesiones existentes siguen vivas."""
     from fastapi.testclient import TestClient
-    from api.app import app
+    from presentation.http.app import app
 
     uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
@@ -141,7 +141,7 @@ def test_sesion_vieja_sigue_valida_sin_cambio_de_password(db):
 
 def test_refresh_rechazado_si_usuario_desactivado(db):
     from fastapi.testclient import TestClient
-    from api.app import app
+    from presentation.http.app import app
 
     uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
@@ -158,7 +158,7 @@ def test_refresh_rechazado_si_usuario_desactivado(db):
 
 def test_refresh_rechazado_si_usuario_eliminado(db):
     from fastapi.testclient import TestClient
-    from api.app import app
+    from presentation.http.app import app
 
     uid = app_users.create_app_user("user1", "LargaSegura-2026", rol="viewer", email="user1@ejemplo.com")
     with TestClient(app) as c:
@@ -172,7 +172,7 @@ def test_refresh_rechazado_si_usuario_eliminado(db):
 def test_sesion_movil_usa_json_sin_cookie(db):
     """La app recibe refresh token en JSON sin crear cookies de navegador."""
     from fastapi.testclient import TestClient
-    from api.app import app
+    from presentation.http.app import app
     from services import app_users
 
     app_users.create_app_user("user1", "LargaSegura-2026", rol="admin", email="user1@ejemplo.com")

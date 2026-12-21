@@ -14,7 +14,8 @@ from urllib.parse import parse_qsl, urlparse
 
 from apscheduler.triggers.cron import CronTrigger
 
-from core import crypto, db
+from infrastructure.security import crypto
+from infrastructure.persistence.postgres import database as db
 from services.providers import postgres as postgres_provider
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")

@@ -13,7 +13,7 @@ GENERIC_REGISTER = "Te enviamos un código a tu correo. Escríbelo para activar 
 
 @pytest.fixture()
 def client(db, sent_emails):
-    from api.app import app
+    from presentation.http.app import app
 
     with TestClient(app) as c:
         yield c
@@ -141,7 +141,7 @@ def test_correo_pendiente_reenvia_codigo_sin_cambiar_la_cuenta(client, db, sent_
 
 
 def test_fallo_de_brevo_no_deja_la_cuenta_a_medias(client, db, monkeypatch):
-    from services import email_brevo
+    from infrastructure.email import brevo as email_brevo
 
     def fail(*_args, **_kwargs):
         raise email_brevo.EmailDeliveryError("Brevo rechazó el envío (HTTP 500).")
@@ -153,7 +153,7 @@ def test_fallo_de_brevo_no_deja_la_cuenta_a_medias(client, db, monkeypatch):
 
 
 def test_sin_brevo_configurado_el_registro_no_esta_disponible(client, db, monkeypatch):
-    import core.config as cfg
+    import infrastructure.config as cfg
 
     monkeypatch.setenv("BREVO_API_KEY", "")
     cfg._settings = None
@@ -208,11 +208,11 @@ def test_codigo_caducado(client, db, sent_emails):
 
 
 def test_demasiados_intentos_invalidan_el_codigo(client, db, sent_emails):
-    from services import email_verification
+    from domain.identity import codes
 
     _register(client)
     code = _code(sent_emails[0])
-    for _ in range(email_verification.MAX_CODE_ATTEMPTS):
+    for _ in range(codes.MAX_CODE_ATTEMPTS):
         client.post("/api/auth/verify-email", json={"email": "ana@ejemplo.com", "code": _wrong(code)})
     r = client.post("/api/auth/verify-email", json={"email": "ana@ejemplo.com", "code": code})
     assert r.status_code == 400
@@ -253,23 +253,23 @@ def test_reenvio_respeta_la_espera_entre_envios(client, sent_emails):
 
 
 def test_reenvio_tiene_limite_diario(client, db, sent_emails):
-    from services import email_verification
+    from domain.identity import codes
 
     _register(client)
-    for _ in range(email_verification.MAX_SENDS_PER_WINDOW + 2):
+    for _ in range(codes.MAX_SENDS_PER_WINDOW + 2):
         db.execute("UPDATE email_verifications SET last_sent_at = now() - interval '2 minutes'")
-        from api.rate_limit import limiter
+        from presentation.http.rate_limit import limiter
         limiter._storage.reset()
         client.post("/api/auth/resend-code", json={"email": "ana@ejemplo.com"})
-    assert len(sent_emails) == email_verification.MAX_SENDS_PER_WINDOW
+    assert len(sent_emails) == codes.MAX_SENDS_PER_WINDOW
 
 
 def test_reenvio_reinicia_los_intentos(client, db, sent_emails):
-    from services import email_verification
+    from domain.identity import codes
 
     _register(client)
     code = _code(sent_emails[0])
-    for _ in range(email_verification.MAX_CODE_ATTEMPTS):
+    for _ in range(codes.MAX_CODE_ATTEMPTS):
         client.post("/api/auth/verify-email", json={"email": "ana@ejemplo.com", "code": _wrong(code)})
     db.execute("UPDATE email_verifications SET last_sent_at = now() - interval '2 minutes'")
     client.post("/api/auth/resend-code", json={"email": "ana@ejemplo.com"})
@@ -358,7 +358,7 @@ def test_login_fallido_es_uniforme(client, sent_emails):
 
 def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
     """Sin este hash ficticio, la respuesta rápida revelaría qué cuentas existen."""
-    from core import security
+    from infrastructure.security import passwords as security
     from services import app_users
 
     calls = []
@@ -370,7 +370,7 @@ def test_login_de_usuario_inexistente_tambien_calcula_un_hash(db, monkeypatch):
 
 
 def test_login_con_contrasena_enorme_se_rechaza_sin_hash(client, sent_emails, monkeypatch):
-    from core import security
+    from infrastructure.security import passwords as security
 
     _verified(client, sent_emails)
     monkeypatch.setattr(security, "verify_password",
@@ -389,7 +389,6 @@ def test_bloqueo_por_cuenta_desde_muchas_ip(db):
     assert app_users.get_lock_seconds(user, "10.9.9.9") > 0
     # …pero no otras cuentas.
     assert app_users.get_lock_seconds("otra", "10.9.9.9") == 0
-    app_users._login_failures.clear()
 
 
 def test_contador_de_fallos_por_cuenta(client, sent_emails):
@@ -416,7 +415,7 @@ def test_auditoria_del_flujo(client, db, sent_emails):
 # --------------------------------------------------------------------------
 
 def test_migracion_mantiene_habilitadas_las_cuentas_antiguas(db):
-    from core import security
+    from infrastructure.security import passwords as security
 
     db.execute("DROP TABLE identity.email_verifications")
     db.execute("DROP INDEX IF EXISTS identity.app_users_email_lower_key")

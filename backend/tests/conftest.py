@@ -41,8 +41,8 @@ def pytest_collection_modifyitems(items):
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limit():
-    from api.rate_limit import limiter
-    from api.throttle import throttle
+    from presentation.http.rate_limit import limiter
+    from presentation.http.throttle import throttle
 
     yield
     try:
@@ -54,6 +54,8 @@ def _reset_rate_limit():
     throttle._blocked_until.clear()
     from services import connection_limits
     connection_limits.reset()
+    from bootstrap.container import reset_container
+    reset_container()
 
 
 @pytest.fixture()
@@ -89,19 +91,22 @@ def db(monkeypatch):
     monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
     monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
 
-    import core.config as cfg
-    from core import db as db_mod
+    import infrastructure.config as cfg
+    from bootstrap.container import reset_container
+    from infrastructure.persistence.postgres import database as db_mod
 
     cfg._settings = None
+    reset_container()
     db_mod.init_db()
     yield db_mod
     cfg._settings = None
+    reset_container()
 
 
 @pytest.fixture()
 def sent_emails(monkeypatch):
     """Simula Brevo: guarda cada correo en una lista en lugar de enviarlo."""
-    from services import email_brevo
+    from infrastructure.email import brevo
 
     outbox: list[dict] = []
 
@@ -109,7 +114,7 @@ def sent_emails(monkeypatch):
         outbox.append({"to": to_email, "name": to_name, "subject": subject,
                        "html": html, "text": text})
 
-    monkeypatch.setattr(email_brevo, "deliver", fake_deliver)
+    monkeypatch.setattr(brevo, "deliver", fake_deliver)
     return outbox
 
 

@@ -13,7 +13,7 @@ def _admin_client(c):
 def test_json_invalido_responde_400_no_500(db):
     from fastapi.testclient import TestClient
 
-    from api.app import app
+    from presentation.http.app import app
 
     with TestClient(app) as c:
         r = c.post(
@@ -30,7 +30,7 @@ def test_activo_false_como_cadena_desactiva_proyecto(db):
     lo dejaba activo."""
     from fastapi.testclient import TestClient
 
-    from api.app import app
+    from presentation.http.app import app
     from services import accounts as accounts_srv
     from services import projects as projects_srv
     from services.app_users import create_app_user
@@ -58,7 +58,7 @@ def test_delete_inexistente_devuelve_404(db):
     """Regresión B4: borrar un recurso que no existe no debe responder 200."""
     from fastapi.testclient import TestClient
 
-    from api.app import app
+    from presentation.http.app import app
 
     with TestClient(app) as c:
         admin = _admin_client(c)
@@ -70,7 +70,7 @@ def test_delete_inexistente_devuelve_404(db):
 def test_cabeceras_de_seguridad_presentes(db):
     from fastapi.testclient import TestClient
 
-    from api.app import app
+    from presentation.http.app import app
 
     with TestClient(app) as c:
         r = c.get("/api/health")
@@ -82,7 +82,7 @@ def test_cabeceras_de_seguridad_presentes(db):
 
 def test_throttle_poda_bloqueos_expirados(db):
     """Regresión B6: los bloqueos por IP vencidos se purgan (no crecen sin fin)."""
-    from api.throttle import throttle
+    from presentation.http.throttle import throttle
 
     old_blocked = throttle._blocked_until
     old_hits = throttle._hits
@@ -102,8 +102,8 @@ def test_backups_api_no_expone_ruta_absoluta(db):
     """Regresión B2: el historial no filtra rutas absolutas del servidor."""
     from fastapi.testclient import TestClient
 
-    from api.app import app
-    from core import db as db_mod
+    from presentation.http.app import app
+    from infrastructure.persistence.postgres import database as db_mod
     from services import accounts as accounts_srv
     from services import projects as projects_srv
     from services.app_users import create_app_user

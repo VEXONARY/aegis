@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from core import db
+from infrastructure.persistence.postgres import database as db
 
 
 def create(project_id: int, requested_by: int, idempotency_key: str) -> dict:
