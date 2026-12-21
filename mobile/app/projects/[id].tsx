@@ -195,6 +195,7 @@ export default function ProjectScreen() {
 
               <View style={styles.infoCard}>
                 {!!location && <InfoRow icon="server-outline" label="Ubicación" value={location} />}
+                {project.runner === 'device' && <InfoRow icon="phone-portrait-outline" label="Copias desde" value="Este Android" />}
                 <InfoRow icon="calendar-outline" label="Copias automáticas" value={project.activo ? describeSchedule(project.schedule) : 'En pausa'} />
                 <InfoRow icon="albums-outline" label="Copias guardadas" value={String(successful.length)} />
               </View>

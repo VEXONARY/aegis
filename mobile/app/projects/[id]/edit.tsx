@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
 import BackupSchedulePicker from '@/components/BackupSchedulePicker';
+import BackupRunnerPicker from '@/components/BackupRunnerPicker';
 import ConnectionCheck, { ConnectionCheckResult } from '@/components/ConnectionCheck';
 import { useFeedback } from '@/components/Feedback';
 import Field from '@/components/Field';
@@ -13,6 +14,7 @@ import Notice from '@/components/Notice';
 import PostgresConnectionForm, { ConnectionErrors, defaultPostgresConnectionFields, validateConnection } from '@/components/PostgresConnectionForm';
 import SwitchRow, { RestoreOptions } from '@/components/SwitchRow';
 import { friendlyError } from '@/services/messages';
+import { loadDeviceCredentials, removeDeviceCredentials, saveDeviceCredentials } from '@/services/deviceCredentials';
 import { getProject, Project, testPostgresConnection, updateProject } from '@/services/projects';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
@@ -31,6 +33,7 @@ export default function EditProjectScreen() {
   const [noOwner, setNoOwner] = useState(false);
   const [noPrivileges, setNoPrivileges] = useState(false);
   const [result, setResult] = useState<ConnectionCheckResult | null>(null);
+  const [runner, setRunner] = useState<'server' | 'device'>('server');
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -40,6 +43,8 @@ export default function EditProjectScreen() {
     try {
       const value = await getProject(request, Number(id));
       setProject(value);
+      const storedCredentials = value.runner === 'device' ? await loadDeviceCredentials(value.id) : null;
+      setRunner(value.runner || 'server');
       setName(value.nombre);
       setSchedule(value.schedule || '');
       setActive(value.activo);
@@ -50,7 +55,7 @@ export default function EditProjectScreen() {
         port: String(value.connection_info?.port || 5432),
         maintenance_db: value.connection_info?.maintenance_db || '',
         username: value.connection_info?.username || '',
-        password: '',
+        password: storedCredentials?.password || '',
         sslmode: value.connection_info?.sslmode || 'prefer',
       });
     } catch (error) {
@@ -75,7 +80,7 @@ export default function EditProjectScreen() {
   }
 
   async function testConnection() {
-    if (!project || !checkConnectionFields()) return;
+    if (!project || runner === 'device' || !checkConnectionFields()) return;
     setTesting(true);
     setResult(null);
     try {
@@ -97,10 +102,15 @@ export default function EditProjectScreen() {
       notify('warning', 'Faltan algunos datos', 'Revisa los campos marcados en rojo.');
       return;
     }
+    if (runner === 'device' && !connection.password.trim()) {
+      notify('warning', 'Falta la contraseña', 'Vuelve a escribirla para guardarla en el almacenamiento seguro de este Android.');
+      return;
+    }
     setSaving(true);
     try {
       await updateProject(request, Number(id), {
         nombre: name.trim(),
+        runner,
         provider: project.provider,
         account_id: project.account_id,
         project_ref: project.project_ref || '',
@@ -109,6 +119,8 @@ export default function EditProjectScreen() {
         activo: active,
         ...(isPostgres ? { backup_options: { no_owner: noOwner, no_privileges: noPrivileges } } : {}),
       });
+      if (runner === 'device') await saveDeviceCredentials(Number(id), connection);
+      else if (project.runner === 'device') await removeDeviceCredentials(Number(id));
       notify('success', 'Cambios guardados');
       router.back();
     } catch (error) {
@@ -134,6 +146,7 @@ export default function EditProjectScreen() {
             <FormSection title="Conexión" subtitle={isPostgres ? 'Cambia solo lo que sea necesario.' : undefined}>
               {isPostgres ? (
                 <>
+                  <BackupRunnerPicker value={runner} onChange={setRunner} />
                   <PostgresConnectionForm
                     value={connection}
                     errors={errors}
@@ -141,7 +154,9 @@ export default function EditProjectScreen() {
                     passwordPlaceholder={project.connection_info?.has_password ? 'Sin cambios' : 'Contraseña de la base'}
                     passwordHint={project.connection_info?.has_password ? 'Déjala vacía para mantener la contraseña actual.' : undefined}
                   />
-                  <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />
+                  {runner === 'device' ? (
+                    <View style={styles.notice}><Notice tone="info" icon="phone-portrait-outline" title="Copia desde este Android" message="Este teléfono ejecutará pg_dump y la contraseña se queda en su almacenamiento seguro. Para 127.0.0.1, usa la IP LAN o Tailscale del equipo donde está PostgreSQL." /></View>
+                  ) : <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />}
                 </>
               ) : (
                 <View style={styles.notice}>

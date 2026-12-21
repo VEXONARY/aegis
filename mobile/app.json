@@ -39,8 +39,19 @@
       ],
       "expo-secure-store",
       "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "useLegacyPackaging": true
+          }
+        }
+      ],
       "./plugins/with-loopback-api"
     ],
+    "autolinking": {
+      "nativeModulesDir": "./modules"
+    },
     "experiments": {
       "typedRoutes": true
     },

@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import { formatBytes, formatRelative } from '@/services/format';
 import { friendlyBackupProblem, friendlyConnectionProblem, friendlyError } from '@/services/messages';
+import { createAndUploadDeviceBackup } from '@/services/deviceBackup';
+import { loadDeviceCredentials } from '@/services/deviceCredentials';
 import { BackupJob, ConnectionState, getBackupJob, getProjectConnection, Project, restoreProject, startBackup } from '@/services/projects';
 import type { SessionRequest } from '@/services/session';
 import { deleteItem, getItem, setItem } from '@/services/storage';
@@ -16,6 +18,7 @@ type Props = {
   project: Project;
   canStartBackup: boolean;
   request: SessionRequest;
+  renewAccessToken: () => Promise<string>;
   onCompleted: () => void;
   archived?: boolean;
   /** Cambia cada vez que la lista se recarga, para volver a comprobar la conexión. */
@@ -44,7 +47,7 @@ function statusFor(archived: boolean, busy: boolean, hasBackup: boolean): Status
   return { label: 'Sin copias todavía', color: theme.colors.secondary, soft: theme.colors.accentSoft, icon: 'time-outline' };
 }
 
-export default function ProjectCard({ project, canStartBackup, request, onCompleted, archived = false, checkKey = 0 }: Props) {
+export default function ProjectCard({ project, canStartBackup, request, renewAccessToken, onCompleted, archived = false, checkKey = 0 }: Props) {
   const { notify } = useFeedback();
   const [job, setJob] = useState<BackupJob | null>(null);
   const [starting, setStarting] = useState(false);
@@ -105,11 +108,21 @@ export default function ProjectCard({ project, canStartBackup, request, onComple
       }
     }, 2500);
     return () => { active = false; clearInterval(timer); };
-  }, [job, notify, onCompleted, project.id, project.nombre, request]);
+  }, [job, notify, onCompleted, project.id, project.nombre, project.runner, request]);
 
   async function runBackup() {
     setStarting(true);
     try {
+      if (project.runner === 'device') {
+        if (Platform.OS !== 'android') throw new Error('Esta copia solo se puede ejecutar desde Android.');
+        const credentials = await loadDeviceCredentials(project.id);
+        if (!credentials) throw new Error('Faltan las credenciales seguras de este teléfono. Abre Ajustes y vuelve a escribir la contraseña.');
+        const token = await renewAccessToken();
+        await createAndUploadDeviceBackup(project, credentials, token);
+        notify('success', 'Copia guardada', `${project.nombre} ya tiene una copia nueva en Aegis.`);
+        onCompleted();
+        return;
+      }
       let key = await getItem(REQUEST_KEY(project.id));
       if (!key) {
         key = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);

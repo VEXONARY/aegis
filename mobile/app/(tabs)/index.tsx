@@ -60,7 +60,7 @@ function StatusPanel({ projects, canAdd }: { projects: Project[]; canAdd: boolea
 }
 
 export default function HomeScreen() {
-  const { user, request } = useSession();
+  const { user, request, renewAccessToken } = useSession();
   const isAdmin = user?.rol === 'admin';
   const [projects, setProjects] = useState<Project[]>([]);
   const [showArchived, setShowArchived] = useState(false);
@@ -138,6 +138,7 @@ export default function HomeScreen() {
                   archived={showArchived}
                   canStartBackup={isAdmin && !showArchived}
                   request={request}
+                  renewAccessToken={renewAccessToken}
                   onCompleted={() => void load(true)}
                   checkKey={checkKey}
                 />
