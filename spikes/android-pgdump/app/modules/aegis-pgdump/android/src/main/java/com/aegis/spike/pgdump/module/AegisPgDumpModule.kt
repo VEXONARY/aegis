@@ -44,17 +44,21 @@ class AegisPgDumpModule : Module() {
                 sslmode = if (params["sslmode"] == "require") "require" else "disable",
             )
             val dir = context.getExternalFilesDir(null) ?: context.filesDir
-            DumpService.start(context, DumpService.Job(p, File(dir, fileName)) { r ->
-                promise.resolve(
-                    mapOf(
-                        "ok" to r.ok,
-                        "bytes" to r.bytes.toDouble(),
-                        "seconds" to r.seconds,
-                        "path" to r.path,
-                        "error" to r.error,
+            try {
+                DumpService.start(context, DumpService.Job(p, File(dir, fileName)) { r ->
+                    promise.resolve(
+                        mapOf(
+                            "ok" to r.ok,
+                            "bytes" to r.bytes.toDouble(),
+                            "seconds" to r.seconds,
+                            "path" to r.path,
+                            "error" to r.error,
+                        )
                     )
-                )
-            })
+                })
+            } catch (e: Exception) {
+                promise.reject("ERR_SERVICE", "No se pudo iniciar el servicio de copia: $e", e)
+            }
         }
     }
 }

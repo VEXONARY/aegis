@@ -33,9 +33,14 @@ class DumpService : Service() {
         fun start(context: Context, job: Job) {
             val id = "dump-${nextId.incrementAndGet()}"
             jobs[id] = job
-            context.startForegroundService(
-                Intent(context, DumpService::class.java).putExtra(EXTRA_ID, id)
-            )
+            try {
+                context.startForegroundService(
+                    Intent(context, DumpService::class.java).putExtra(EXTRA_ID, id)
+                )
+            } catch (e: Exception) {
+                jobs.remove(id)
+                throw e
+            }
         }
     }
 
