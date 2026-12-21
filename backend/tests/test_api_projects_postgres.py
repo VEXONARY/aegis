@@ -274,3 +274,114 @@ def test_test_connection_con_campos_sin_password_usa_guardado(db, monkeypatch):
         assert resp.status_code == 200, resp.text
         assert "persisted-secret" in seen["connection"]
         assert "new.host" in seen["connection"]
+
+
+def test_proyecto_device_no_guarda_password_y_servidor_no_lo_ejecuta(db, monkeypatch):
+    from shared.presentation.app import app
+    from modules.projects.infrastructure.providers import registry as providers
+    import helpers
+
+    def server_must_not_connect(*args, **kwargs):
+        raise AssertionError("el servidor no debe comprobar conexiones device")
+
+    monkeypatch.setattr(providers.postgres, "test_connection", server_must_not_connect)
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+
+    with TestClient(app) as c:
+        headers = _login(c)
+        created = c.post(
+            "/api/projects",
+            json={
+                "slug": "pg-device",
+                "nombre": "Base del dispositivo",
+                "provider": "postgres",
+                "runner": "device",
+                "connection_fields": {
+                    "host": "192.168.1.20",
+                    "port": 5432,
+                    "maintenance_db": "app",
+                    "username": "alice",
+                    "password": "solo-en-android",
+                    "sslmode": "disable",
+                },
+            },
+            headers=headers,
+        )
+        assert created.status_code == 200, created.text
+        project_id = created.json()["id"]
+
+        project = c.get(f"/api/projects/{project_id}", headers=headers).json()
+        stored = helpers.get_project(project_id, include_secret=True, owner_user_id=1)
+        assert project["runner"] == "device"
+        assert project["connection_info"]["has_password"] is False
+        assert "solo-en-android" not in str(project)
+        assert "solo-en-android" not in stored["connection_plain"]
+
+        status = c.get(f"/api/projects/{project_id}/connection", headers=headers)
+        assert status.status_code == 200
+        assert status.json()["estado"] == "sin_comprobar"
+
+        tested = c.post(
+            "/api/projects/test-connection",
+            json={
+                "runner": "device",
+                "connection_fields": {
+                    "host": "192.168.1.20",
+                    "port": 5432,
+                    "maintenance_db": "app",
+                    "username": "alice",
+                    "password": "solo-en-android",
+                },
+            },
+            headers=headers,
+        )
+        assert tested.status_code == 400
+        assert "Android" in tested.json()["detail"]
+
+        queued = c.post(
+            f"/api/projects/{project_id}/backup-jobs",
+            headers={**headers, "Idempotency-Key": "device-project"},
+        )
+        assert queued.status_code == 400
+        assert "Android" in queued.json()["detail"]
+
+
+def test_subida_de_backup_device_se_registra_en_historial(db, monkeypatch):
+    from shared.presentation.app import app
+    from modules.backups.domain.entities import BackupResult
+    from modules.backups.infrastructure import runner as backup_runner
+
+    monkeypatch.setattr(
+        backup_runner,
+        "store_device_dump",
+        lambda source, project_id, slug: BackupResult(
+            ok=True, tamaño_archivo=1234, ruta_archivo="/tmp/test.dump.enc"
+        ),
+    )
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+    with TestClient(app) as c:
+        headers = _login(c)
+        created = c.post(
+            "/api/projects",
+            json={
+                "slug": "pg-device-upload",
+                "nombre": "Base del teléfono",
+                "provider": "postgres",
+                "runner": "device",
+                "connection_fields": {
+                    "host": "100.64.0.1", "port": 5432, "maintenance_db": "app",
+                    "username": "alice", "password": "solo-en-android", "sslmode": "disable",
+                },
+            },
+            headers=headers,
+        )
+        project_id = created.json()["id"]
+        response = c.post(
+            f"/api/projects/{project_id}/device-backups",
+            content=b"fake custom dump",
+            headers={**headers, "Content-Type": "application/octet-stream", "X-Pg-Dump-Version": "pg_dump 18.7"},
+        )
+        assert response.status_code == 201, response.text
+        history = c.get(f"/api/projects/{project_id}/history", headers=headers).json()
+        assert history["rows"][0]["origen"] == "device"
+        assert history["rows"][0]["resultado"] == "ok"

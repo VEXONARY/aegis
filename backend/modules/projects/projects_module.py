@@ -77,7 +77,7 @@ class ProjectsModule:
         self.delete_project = DeleteProject(repository, schedule_sync, log_action)
         self.restore_project = RestoreProject(repository, schedule_sync, log_action)
         self.resolve_connection = ResolveConnection(repository, gateway)
-        self.test_connection = TestConnection(connection_limits, self.resolve_connection, gateway)
+        self.test_connection = TestConnection(connection_limits, self.resolve_connection, gateway, repository)
         self.connection_status = ConnectionStatus(repository, self.get_project, gateway)
         self.fetch_importable = FetchImportable(repository, gateway)
         self.import_projects = ImportProjects(gateway, accounts.create_account,

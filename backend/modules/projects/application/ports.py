@@ -22,6 +22,7 @@ class ProjectRepository(Protocol):
         backup_options: str | None,
         schedule: str | None,
         owner_user_id: int | None,
+        runner: str = "server",
     ) -> int: ...
 
     def get(self, project_id: int, owner_user_id: int | None = None) -> Project | None: ...
@@ -58,6 +59,7 @@ class ProjectRepository(Protocol):
         backup_options: str | None,
         activo: int,
         schedule: str | None,
+        runner: str = "server",
     ) -> None: ...
 
     def soft_delete(self, project_id: int, archived_slug: str, owner_user_id: int | None) -> None: ...

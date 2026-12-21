@@ -38,6 +38,7 @@ def listed_backup(r: BackupRecord) -> dict:
         "ruta_archivo": _relative_ruta(r.ruta_archivo),
         "detalle": r.detalle,
         "slug": r.slug,
+        "origen": r.origen,
     }
 
 
@@ -50,6 +51,7 @@ def history_row(r: BackupRecord) -> dict:
         "resultado": r.resultado,
         "ruta_archivo": _history_ruta(r.ruta_archivo),
         "detalle": r.detalle,
+        "origen": r.origen,
     }
 
 

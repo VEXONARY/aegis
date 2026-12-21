@@ -40,6 +40,7 @@ class CreateProject:
         provider: str | None = None,
         backup_options=None,
         owner_user_id: int | None = None,
+        runner: str = "server",
         *,
         audit: bool = True,
         sync: bool = True,
@@ -54,6 +55,7 @@ class CreateProject:
         provider = rules.validate_provider(
             explicit_provider or ("supabase" if project_ref else "postgres")
         )
+        runner = _validate_runner(runner, provider)
         schedule = rules.validate_schedule(schedule, self._schedule_validator.check)
         if not slug:
             slug = rules.slugify(nombre)
@@ -67,6 +69,8 @@ class CreateProject:
         if not nombre or not connection:
             raise InvalidInput("Nombre y cadena de conexión son obligatorios.")
         rules.validate_connection(connection)
+        if runner == "device":
+            connection = rules.without_connection_password(connection)
         if provider == "supabase" and not project_ref:
             raise InvalidInput(rules.SUPABASE_REF_REQUIRED)
         existing = self._repo.slug_owner(slug)
@@ -91,6 +95,7 @@ class CreateProject:
             backup_options=json.dumps(options) if options else None,
             schedule=schedule,
             owner_user_id=owner_user_id,
+            runner=runner,
         )
         if sync:
             self._schedule_sync.resync()
@@ -100,3 +105,12 @@ class CreateProject:
                 project_id=project_id, detalle=f"slug '{raw_slug.strip()}'",
             )
         return project_id
+
+
+def _validate_runner(runner: str | None, provider: str) -> str:
+    value = (runner or "server").strip().lower()
+    if value not in {"server", "device"}:
+        raise InvalidInput("Ejecutor inválido. Usa 'server' o 'device'.")
+    if value == "device" and provider != "postgres":
+        raise InvalidInput("Las conexiones desde el dispositivo requieren PostgreSQL directo.")
+    return value

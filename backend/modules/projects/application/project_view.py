@@ -23,6 +23,7 @@ def project_view(p: Project) -> dict:
         "created_at": p.created_at,
         "schedule": p.schedule,
         "backup_options": p.backup_options,
+        "runner": p.runner,
         "connection_masked": p.connection_masked,
         "connection_info": p.connection_info,
         "ultimo_backup": p.ultimo_backup,

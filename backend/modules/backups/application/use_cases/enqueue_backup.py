@@ -24,6 +24,8 @@ class EnqueueBackup:
         project = self._get_project.execute(user, project_id)
         if not project.activo:
             raise NotFound(PROJECT_NOT_FOUND)
+        if project.runner == "device":
+            raise InvalidInput("Esta conexión se respalda desde el dispositivo Android.")
         key = (idempotency_key or "").strip()
         if not key or len(key) > MAX_KEY_LENGTH:
             raise InvalidInput("Envía una cabecera Idempotency-Key válida.")

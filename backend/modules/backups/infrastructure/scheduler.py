@@ -45,6 +45,8 @@ class ApschedulerBackupScheduler:
 
         added = 0
         for project in self._active_projects.execute():
+            if project.runner == "device":
+                continue
             expr = (project.schedule or "").strip()
             if not expr:
                 continue

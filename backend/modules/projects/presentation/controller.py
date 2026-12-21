@@ -67,6 +67,7 @@ async def create_project(
         provider=data.get("provider") or None,
         backup_options=data.get("backup_options"),
         owner_user_id=admin["id"],
+        runner=data.get("runner") or "server",
     )
     return {"id": project_id}
 
@@ -117,6 +118,7 @@ async def update_project(
         provider=data.get("provider") or None,
         backup_options=data.get("backup_options") if "backup_options" in data else None,
         owner_user_id=admin["id"],
+        runner=data.get("runner") if "runner" in data else None,
     )
     return {"ok": True}
 

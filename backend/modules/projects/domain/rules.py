@@ -6,7 +6,7 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable
-from urllib.parse import parse_qsl, urlparse
+from urllib.parse import parse_qsl, quote, unquote, urlparse, urlunparse
 
 from shared.domain.errors import InvalidInput
 
@@ -77,6 +77,27 @@ def validate_connection(connection: str) -> None:
             "'postgresql://' o 'postgres://'."
         )
     require_real_connection(connection)
+
+
+def without_connection_password(connection: str) -> str:
+    """Conserva los datos de conexión y parámetros SSL, sin contraseña."""
+    parsed = urlparse((connection or "").strip())
+    if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname:
+        raise InvalidInput("La conexión debe ser una URI PostgreSQL válida.")
+    username = unquote(parsed.username) if parsed.username else ""
+    auth = f"{quote(username, safe='')}@" if username else ""
+    host = parsed.hostname
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    try:
+        port = f":{parsed.port}" if parsed.port else ""
+    except ValueError as exc:
+        raise InvalidInput("El puerto de la conexión no es válido.") from exc
+    return urlunparse((parsed.scheme, f"{auth}{host}{port}", parsed.path, "", parsed.query, ""))
+
+
+def connection_has_password(connection: str) -> bool:
+    return bool(urlparse((connection or "").strip()).password)
 
 
 def slugify(text: str) -> str:

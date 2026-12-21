@@ -158,6 +158,11 @@ class PgDumpBackupRunner:
         })
 
 
+class DeviceBackupFileStore:
+    def store(self, source: Path, project_id: int, slug: str) -> BackupResult:
+        return store_device_dump(source, project_id, slug)
+
+
 def run_backup(project: dict) -> BackupResult:
     """Ejecuta un pg_dump -Fc de un proyecto, serializado por proyecto.
 
@@ -331,6 +336,37 @@ def verify_dump(dump_path: Path) -> tuple[bool, str]:
     n_entries = len([l for l in proc.stdout.splitlines() if l.strip()])
     logger.info("Dump '%s' verificado: %d entradas legibles por pg_restore", dump_path.name, n_entries)
     return True, f"verificado por pg_restore ({n_entries} entradas)"
+
+
+def store_device_dump(source: Path, project_id: int, slug: str) -> BackupResult:
+    """Valida, convierte y cifra en disco un dump entregado por Android."""
+    with _lock_for_project(project_id):
+        dest_dir, dest = backup_path_for(slug)
+        try:
+            shutil.copyfile(source, dest)
+            size = dest.stat().st_size
+            valid, detail = verify_dump(dest)
+            if not valid:
+                dest.unlink(missing_ok=True)
+                return BackupResult(False, f"El backup no pasó la verificación: {detail}")
+            sql_path = _to_sql(dest, slug)
+            sql_size = sql_path.stat().st_size if sql_path is not None else None
+            encrypted_dump = _encrypt_and_remove(dest)
+            encrypted_sql = _encrypt_and_remove(sql_path) if sql_path is not None else None
+            removed = _apply_rotation(dest_dir, slug)
+            return BackupResult(
+                True,
+                "Copia Android verificada y cifrada.",
+                tamaño_archivo=size,
+                ruta_archivo=str(encrypted_dump),
+                tamaño_sql=sql_size,
+                ruta_sql=str(encrypted_sql) if encrypted_sql else None,
+                archivos_eliminados=removed,
+            )
+        except Exception as exc:
+            dest.unlink(missing_ok=True)
+            dest.with_suffix(".sql").unlink(missing_ok=True)
+            raise RuntimeError("No se pudo almacenar de forma segura el backup Android.") from exc
 
 
 def _to_sql(dump_path: Path, slug: str) -> Path | None:

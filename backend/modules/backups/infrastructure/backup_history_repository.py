@@ -16,13 +16,14 @@ class PostgresBackupHistoryRepository:
         tamaño_archivo: float | None = None,
         ruta_archivo: str | None = None,
         detalle: str | None = None,
+        origen: str = "server",
     ) -> int:
         return db.execute(
             """
-            INSERT INTO backup_history (project_id, tamaño_archivo, resultado, ruta_archivo, detalle)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO backup_history (project_id, tamaño_archivo, resultado, ruta_archivo, detalle, origen)
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
-            (project_id, tamaño_archivo, resultado, ruta_archivo, detalle),
+            (project_id, tamaño_archivo, resultado, ruta_archivo, detalle, origen),
         )
 
     def recent(self, project_id: int, limit: int = 10) -> list[BackupRecord]:
@@ -95,4 +96,5 @@ def _to_record(row) -> BackupRecord:
         ruta_archivo=row["ruta_archivo"],
         detalle=row["detalle"],
         slug=row.get("slug"),
+        origen=row.get("origen", "server"),
     )

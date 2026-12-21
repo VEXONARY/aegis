@@ -40,6 +40,7 @@ class BackupRecord:
     ruta_archivo: str | None
     detalle: str | None
     slug: str | None = None
+    origen: str = "server"
 
 
 @dataclass(frozen=True, slots=True)

@@ -41,6 +41,7 @@ class BackupHistoryRepository(Protocol):
         tamaño_archivo: float | None = None,
         ruta_archivo: str | None = None,
         detalle: str | None = None,
+        origen: str = "server",
     ) -> int: ...
 
     def recent(self, project_id: int, limit: int = 10) -> list[BackupRecord]: ...
@@ -62,6 +63,10 @@ class BackupRunner(Protocol):
     def run(self, project: Project, connection: str) -> BackupResult:
         """Ejecuta el backup completo. Nunca lanza: los fallos van en el resultado."""
         ...
+
+
+class DeviceBackupStore(Protocol):
+    def store(self, source: Path, project_id: int, slug: str) -> BackupResult: ...
 
 
 class OffsiteStorage(Protocol):

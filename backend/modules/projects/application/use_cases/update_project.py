@@ -43,6 +43,7 @@ class UpdateProject:
         provider: str | None = None,
         backup_options=None,
         owner_user_id: int | None = None,
+        runner: str | None = None,
     ) -> None:
         """`None` conserva el valor actual, salvo `activo`, que reactiva el proyecto."""
         current = self._repo.get_record(project_id, owner_user_id)
@@ -58,6 +59,8 @@ class UpdateProject:
         else:
             requested_provider = current.provider
         new_provider = rules.validate_provider(requested_provider)
+        new_runner = current.runner if runner is None else runner
+        new_runner = _validate_runner(new_runner, new_provider)
         new_slug = (slug or "").strip() or current.slug
         if new_slug != current.slug:
             if not rules.SLUG_RE.match(new_slug):
@@ -80,6 +83,21 @@ class UpdateProject:
         if new_provider == "postgres":
             # Los proyectos genéricos no tienen referencia de Supabase.
             new_project_ref = ""
+
+        if new_runner == "device":
+            stored_connection = (
+                connection.strip() if connection and connection.strip()
+                else self._cipher.unseal(current.connection_sealed)
+            )
+            rules.validate_connection(stored_connection)
+            new_connection_sealed = self._cipher.seal(rules.without_connection_password(stored_connection))
+        elif current.runner == "device":
+            server_connection = (
+                connection.strip() if connection and connection.strip()
+                else self._cipher.unseal(current.connection_sealed)
+            )
+            if not rules.connection_has_password(server_connection):
+                raise InvalidInput("Vuelve a indicar la contraseña para ejecutar las copias en el servidor.")
 
         new_account_id = current.account_id
         if account_id is not None:
@@ -111,8 +129,18 @@ class UpdateProject:
             backup_options=new_backup_options,
             activo=1 if activo is None else int(activo),
             schedule=new_schedule,
+            runner=new_runner,
         )
         self._schedule_sync.resync()
         self._log_action.execute(
             "app_proyecto_editar", "ok", app_user_id=owner_user_id, project_id=project_id,
         )
+
+
+def _validate_runner(runner: str, provider: str) -> str:
+    value = (runner or "server").strip().lower()
+    if value not in {"server", "device"}:
+        raise InvalidInput("Ejecutor inválido. Usa 'server' o 'device'.")
+    if value == "device" and provider != "postgres":
+        raise InvalidInput("Las conexiones desde el dispositivo requieren PostgreSQL directo.")
+    return value
