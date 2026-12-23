@@ -1,5 +1,7 @@
 # Despliegue
 
+Consulta el [plan de migración a instancias propias](plan-autohospedado.md) para conocer los cambios propuestos y las pruebas del piloto.
+
 El contenedor ejecuta FastAPI y el planificador. PostgreSQL debe estar disponible y la conexión (`DB_*` o `DATABASE_URL`) configurada antes del arranque. El ejemplo de Compose publica la API solo en loopback; para acceso remoto se recomienda una red privada.
 
 ## Variables necesarias
