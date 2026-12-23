@@ -18,6 +18,7 @@
     },
     "android": {
       "package": "com.aegis.mobile",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "backgroundColor": "#0B0614",
         "foregroundImage": "./assets/images/aegis-adaptive-foreground.png",
@@ -37,8 +38,20 @@
         }
       ],
       "expo-secure-store",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "useLegacyPackaging": true
+          }
+        }
+      ],
+      "./plugins/with-loopback-api"
     ],
+    "autolinking": {
+      "nativeModulesDir": "./modules"
+    },
     "experiments": {
       "typedRoutes": true
     },
@@ -46,6 +59,17 @@
     "web": {
       "favicon": "./assets/images/aegis-favicon.png",
       "backgroundColor": "#0B0614"
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "72abc08c-e115-453e-ae8a-b9069413ad86"
+      }
+    },
+    "owner": "walthergl23"
   }
 }

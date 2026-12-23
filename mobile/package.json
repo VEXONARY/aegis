@@ -3,9 +3,11 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "aegis-pgdump": "file:./modules/aegis-pgdump",
     "@expo/metro-runtime": "~58.0.17",
     "@expo/vector-icons": "^15.1.1",
     "expo": "~58.1.0",
+    "expo-build-properties": "~58.0.8",
     "expo-constants": "~58.0.16",
     "expo-file-system": "~58.0.14",
     "expo-linking": "~58.0.17",

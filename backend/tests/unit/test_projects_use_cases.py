@@ -14,13 +14,14 @@ from modules.projects.domain.entities import ConnectionTest, Project
 from shared.domain.errors import Forbidden, InvalidInput, RateLimited
 
 
-def _project(project_id, activo=True, provider="postgres", owner_user_id=1):
+def _project(project_id, activo=True, provider="postgres", owner_user_id=1, runner="server"):
     return Project(
         id=project_id, slug=f"p{project_id}", nombre=f"P{project_id}", provider=provider,
         account_id=1, account_nombre="A", project_ref="", schedule=None, backup_options={},
         activo=activo, owner_user_id=owner_user_id, created_at="2026-12-20",
         connection_masked="postgresql://u:••••@h/db", connection_info={},
         ultimo_backup=None, ultimo_tamano=None,
+        runner=runner,
     )
 
 
@@ -101,6 +102,11 @@ def test_slug_y_parametros_libpq_prohibidos():
     with pytest.raises(InvalidInput, match=r"host, port"):
         rules.require_real_connection("postgresql://u:p@h/db?port=1&host=10.0.0.5")
     rules.require_real_connection("postgresql://u:p@h/db?sslmode=require&connect_timeout=5")
+    stripped = rules.without_connection_password(
+        "postgresql://alice:secret@db.example.com:5432/app?sslmode=verify-full"
+    )
+    assert stripped == "postgresql://alice@db.example.com:5432/app?sslmode=verify-full"
+    assert not rules.connection_has_password(stripped)
     assert rules.LIBPQ_ALLOWED_PARAMS == frozenset({
         "sslmode", "sslrootcert", "sslcert", "sslkey",
         "connect_timeout", "application_name", "target_session_attrs",
@@ -183,6 +189,20 @@ def test_probar_conexion_sin_password_usa_la_guardada_del_propio_proyecto():
     assert gateway.tested[0][1] == "postgresql://alice:guardada@new:5432/db"
     # El proyecto de otro propietario no aporta su contraseña.
     assert gateway.tested[1][1] == "postgresql://alice@new:5432/db"
+
+
+def test_probar_conexion_device_no_llama_al_gateway():
+    repo = FakeProjectRepository([_project(7, runner="device")])
+    gateway = FakeGateway()
+    probar = probar_conexion.TestConnection(
+        FakeLimiter(True), ResolveConnection(repo, gateway), gateway, repo
+    )
+
+    with pytest.raises(InvalidInput, match="dispositivo Android"):
+        probar.execute(ADMIN, {"project_id": 7, "connection": "postgresql://u:p@192.168.1.5/db"})
+    with pytest.raises(InvalidInput, match="dispositivo Android"):
+        probar.execute(ADMIN, {"runner": "device", "connection": "postgresql://u:p@192.168.1.5/db"})
+    assert gateway.tested == []
 
 
 def test_importar_sin_respuesta_de_supabase_da_bad_gateway():

@@ -27,6 +27,13 @@ class ConnectionStatus:
 
     def execute(self, user: dict, project_id: int) -> ConnectionStatusResult:
         project = self._get_project.execute(user, project_id)
+        if project.runner == "device":
+            return ConnectionStatusResult(
+                "sin_comprobar",
+                "Esta conexión se comprueba desde el dispositivo que ejecuta las copias.",
+                None,
+                None,
+            )
         connection = self._repo.get_connection(project_id, user["id"]) or ""
         result = self._gateway.test_connection(
             project.provider, connection, CONNECTION_STATUS_TIMEOUT

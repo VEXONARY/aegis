@@ -22,13 +22,13 @@ class PostgresProjectRepository:
 
     def add(
         self, *, slug, nombre, provider, account_id, connection_sealed, project_ref,
-        backup_options, schedule, owner_user_id,
+        backup_options, schedule, owner_user_id, runner="server",
     ) -> int:
         return db.execute(
             """
             INSERT INTO projects (slug, nombre, provider, account_id, connection_encrypted,
-                                  project_ref, backup_options, schedule, owner_user_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                  project_ref, backup_options, schedule, owner_user_id, runner)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 slug,
@@ -40,6 +40,7 @@ class PostgresProjectRepository:
                 backup_options,
                 schedule,
                 owner_user_id,
+                runner,
             ),
         )
 
@@ -105,13 +106,13 @@ class PostgresProjectRepository:
 
     def update(
         self, project_id, *, slug, nombre, provider, account_id, connection_sealed,
-        project_ref, backup_options, activo, schedule,
+        project_ref, backup_options, activo, schedule, runner="server",
     ) -> None:
         db.execute(
             """
             UPDATE projects
             SET slug = ?, nombre = ?, provider = ?, account_id = ?, connection_encrypted = ?,
-                project_ref = ?, backup_options = ?, activo = ?, schedule = ?
+                project_ref = ?, backup_options = ?, activo = ?, schedule = ?, runner = ?
             WHERE id = ?
             """,
             (
@@ -124,6 +125,7 @@ class PostgresProjectRepository:
                 backup_options,
                 activo,
                 schedule,
+                runner,
                 project_id,
             ),
         )
@@ -196,6 +198,7 @@ def _to_project(row, cipher: SecretCipher) -> Project:
         connection_info=pg_client.connection_info(connection_plain),
         ultimo_backup=row["ultimo_backup"] if "ultimo_backup" in keys else None,
         ultimo_tamano=row["ultimo_tamano"] if "ultimo_tamano" in keys else None,
+        runner=row["runner"] if "runner" in keys else "server",
     )
 
 
@@ -213,4 +216,5 @@ def _to_record(row) -> ProjectRecord:
         owner_user_id=row["owner_user_id"],
         connection_sealed=row["connection_encrypted"],
         backup_options_raw=row["backup_options"] if "backup_options" in keys else None,
+        runner=row["runner"] if "runner" in keys else "server",
     )

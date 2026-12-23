@@ -5,14 +5,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
 import BackupSchedulePicker from '@/components/BackupSchedulePicker';
+import BackupRunnerPicker from '@/components/BackupRunnerPicker';
 import ConnectionCheck, { ConnectionCheckResult } from '@/components/ConnectionCheck';
 import { useFeedback } from '@/components/Feedback';
 import Field from '@/components/Field';
 import FormSection from '@/components/FormSection';
+import Notice from '@/components/Notice';
 import { RestoreOptions } from '@/components/SwitchRow';
 import PostgresConnectionForm, { ConnectionErrors, defaultPostgresConnectionFields, validateConnection } from '@/components/PostgresConnectionForm';
 import { friendlyError } from '@/services/messages';
 import { createPostgresProject, testPostgresConnection } from '@/services/projects';
+import { saveDeviceCredentials } from '@/services/deviceCredentials';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
@@ -29,6 +32,7 @@ export default function NewProjectScreen() {
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<ConnectionCheckResult | null>(null);
+  const [runner, setRunner] = useState<'server' | 'device'>('server');
 
   if (!ready) return <View style={styles.loader}><ActivityIndicator color={theme.colors.secondary} /></View>;
   if (user?.rol !== 'admin') return <Redirect href="/(tabs)" />;
@@ -40,6 +44,7 @@ export default function NewProjectScreen() {
   }
 
   async function testConnection() {
+    if (runner === 'device') return;
     if (!checkConnectionFields()) return;
     setTesting(true);
     setResult(null);
@@ -57,18 +62,24 @@ export default function NewProjectScreen() {
     const missingName = !name.trim();
     setNameError(missingName ? 'Ponle un nombre para reconocerla.' : '');
     const validConnection = checkConnectionFields();
+    if (runner === 'device' && !connection.password.trim()) {
+      notify('warning', 'Falta la contraseña', 'La contraseña se guardará solo en este Android.');
+      return;
+    }
     if (missingName || !validConnection) {
       notify('warning', 'Faltan algunos datos', 'Revisa los campos marcados en rojo.');
       return;
     }
     setSaving(true);
     try {
-      await createPostgresProject(request, {
+      const created = await createPostgresProject(request, {
         nombre: name.trim(),
         connection_fields: connection,
         schedule: schedule.trim(),
         backup_options: { no_owner: noOwner, no_privileges: noPrivileges },
+        runner,
       });
+      if (runner === 'device') await saveDeviceCredentials(created.id, connection);
       notify('success', `${name.trim()} está conectada`, schedule ? 'Las copias automáticas ya están programadas.' : 'Haz tu primera copia desde la tarjeta de la base.');
       router.replace('/(tabs)');
     } catch (error) {
@@ -90,8 +101,11 @@ export default function NewProjectScreen() {
             </FormSection>
 
             <FormSection step={2} title="¿Dónde está tu base?" subtitle="Datos para que Aegis pueda entrar. Se guardan cifrados.">
+              <BackupRunnerPicker value={runner} onChange={(next) => { setRunner(next); setResult(null); }} />
               <PostgresConnectionForm value={connection} errors={errors} onChange={(next) => { setConnection(next); setResult(null); setErrors({}); }} />
-              <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />
+              {runner === 'device' ? (
+                <View style={styles.runnerNotice}><Notice tone="info" icon="phone-portrait-outline" title="La copia se hará en este teléfono" message="Usa una IP accesible desde el teléfono, por ejemplo la IP de tu PC en Tailscale. 127.0.0.1 apunta al propio teléfono." /></View>
+              ) : <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />}
             </FormSection>
 
             <FormSection step={3} title="¿Cada cuánto copiar?">
@@ -116,4 +130,5 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   intro: { color: theme.colors.textSecondary, ...theme.type.body, marginBottom: 18 },
   cancel: { marginTop: 6 },
+  runnerNotice: { marginTop: 10 },
 });

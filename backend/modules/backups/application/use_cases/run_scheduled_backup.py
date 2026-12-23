@@ -42,6 +42,9 @@ class RunScheduledBackup:
             return
 
         project = target.project
+        if project.runner == "device":
+            logger.info("Backup programado de '%s' omitido: lo ejecuta Android.", project.slug)
+            return
         log = logger.getChild(project.slug)
         log.info("Backup programado iniciando para '%s'...", project.slug)
         try:

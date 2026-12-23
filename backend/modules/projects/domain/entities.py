@@ -28,6 +28,7 @@ class Project:
     connection_info: dict
     ultimo_backup: str | None
     ultimo_tamano: float | None
+    runner: str = "server"
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +58,7 @@ class ProjectRecord:
     owner_user_id: int | None
     connection_sealed: str
     backup_options_raw: str | None
+    runner: str = "server"
 
 
 @dataclass(frozen=True, slots=True)

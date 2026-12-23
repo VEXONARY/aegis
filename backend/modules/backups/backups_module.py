@@ -35,6 +35,7 @@ from modules.backups.application.use_cases.get_job import GetBackupJob
 from modules.backups.application.use_cases.list_backups import ListBackups
 from modules.backups.application.use_cases.mark_interrupted_jobs import MarkInterruptedJobs
 from modules.backups.application.use_cases.project_history import ProjectHistory
+from modules.backups.application.use_cases.receive_device_backup import ReceiveDeviceBackup
 from modules.backups.application.use_cases.purge_retention import PurgeRetention
 from modules.backups.application.use_cases.run_requested_jobs import RunNextRequestedJob
 from modules.backups.application.use_cases.run_scheduled_backup import RunScheduledBackup
@@ -45,7 +46,7 @@ from modules.backups.infrastructure.backup_history_repository import PostgresBac
 from modules.backups.infrastructure.backup_jobs_repository import PostgresBackupJobRepository
 from modules.backups.infrastructure import requested_jobs
 from modules.backups.infrastructure.offsite import S3OffsiteStorage
-from modules.backups.infrastructure.runner import PgDumpBackupRunner
+from modules.backups.infrastructure.runner import DeviceBackupFileStore, PgDumpBackupRunner
 from modules.backups.infrastructure.scheduler import ApschedulerBackupScheduler
 from modules.backups.presentation import controller, project_controller
 from modules.identity.identity_module import IdentityModule
@@ -72,6 +73,9 @@ class BackupsModule:
         self.get_job = GetBackupJob(jobs)
         self.list_backups = ListBackups(history)
         self.download_backup = DownloadBackup(history, files, log_action)
+        self.receive_device_backup = ReceiveDeviceBackup(
+            projects.get_project, history, log_action, offsite, DeviceBackupFileStore()
+        )
         self.project_history = ProjectHistory(projects.get_project, history)
         self.run_next_requested_job = RunNextRequestedJob(
             jobs, projects.get_backup_target, runner, history, log_action, offsite

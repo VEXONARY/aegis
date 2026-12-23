@@ -98,3 +98,34 @@ Comprobaciones pendientes al empezar la Fase 1:
 - Build: checksum fijo del NDK, una sola lista de ABIs, caché de descargas real
   (o quitarla) y revisar una vez las suposiciones de cross-compile de
   `configure`.
+
+## Retest en dispositivo real — 2026-12-21
+
+Se completaron las verificaciones pendientes principales con un TECNO SPARK 20
+(Android 13, `arm64-v8a`) conectado por ADB y Tailscale. Este resultado actualiza
+la recomendación anterior, que solo tenía evidencia de emulador.
+
+| Prueba | Estado | Evidencia |
+|---|---|---|
+| Binario arm64 en Android real | Pasa | `pg_dump (PostgreSQL) 18.7`. |
+| Build arm64 y x86_64 | Pasa | ELF PIE para Android API 29. Dependencias dinámicas limitadas a `libc`, `libm` y `libdl`. |
+| Base privada por Tailscale, sin SSL | Pasa | Base de 102 MB. Dump custom de 30.58 MB en 27.4 s. |
+| Servicio durante pantalla apagada | Pasa en una copia de 27.4 s | Se apagó la pantalla al iniciar una segunda copia. El archivo se generó completo y pasó la inspección. Esto no comprueba Doze prolongado ni ahorro agresivo del fabricante. |
+| TLS requerido | Pasa en entorno privado | Con `PGSSLMODE=require` se obtuvo un segundo dump válido contra el contenedor de prueba con TLS. Falta un proveedor PostgreSQL público real. |
+| Validación del archivo | Pasa | Los dumps pasan `pg_restore --list` de PostgreSQL 18.7. PostgreSQL 16 rechazó el formato 1.16 por antigüedad de su cliente, no por corrupción del dump. |
+| APK universal | Pasa | Release universal de 23 MB. Los dos `libpg_dump.so` ocupan 5.5 MB comprimidos. |
+| Errores y secreto | Pasa parcialmente | La contraseña errónea mostró un mensaje redactado. Aún falta medir el host inalcanzable y probar redacción de contraseñas cortas/codificadas. |
+
+Los archivos de prueba, la contraseña aleatoria, los certificados y el contenedor
+temporal se eliminaron al terminar. La APK de prueba permanece en
+`/tmp/aegis-pgdump-spike.apk` y el prototipo Android sigue separado de la app
+principal.
+
+### Recomendación actualizada
+
+Continuar con la integración híbrida. La ejecución de `pg_dump` desde Android,
+la ruta privada por Tailscale, el formato del archivo y TLS están demostrados.
+Antes de dar por cerrado el soporte a bases públicas con TLS, probar el endpoint
+propio del usuario desde la APK de prueba, introduciendo la contraseña solo en
+el teléfono. Las limitaciones de Doze, trabajos programados y servicio en
+primer plano deben resolverse en el diseño de la fase siguiente.

@@ -3,3 +3,5 @@ app/android/
 app/node_modules/
 *.apk
 **/jniLibs/**/*.so
+app/modules/**/android/.gradle/
+app/modules/**/android/build/

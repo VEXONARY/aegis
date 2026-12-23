@@ -61,6 +61,11 @@ class RunNextRequestedJob:
             return
 
         project = target.project
+        if project.runner == "device":
+            detail = "Esta conexión se respalda desde el dispositivo Android."
+            history_id = self._history.record(project.id, "error", detalle=detail)
+            self._jobs.finish(job.id, "failed", detail, history_id)
+            return
         try:
             result = self._runner.run(project, target.connection)
             history_id = self._history.record(

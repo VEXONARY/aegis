@@ -5,6 +5,7 @@ export type Project = {
   slug: string;
   nombre: string;
   provider: string;
+  runner?: 'server' | 'device';
   account_nombre?: string | null;
   connection_masked?: string | null;
   connection_info?: {
@@ -38,6 +39,8 @@ export type BackupHistoryItem = {
   tamaño_archivo?: number | null;
   resultado: string;
   detalle?: string | null;
+  origen?: 'server' | 'device';
+  dispositivo?: string | null;
 };
 
 export type ProjectHistory = {
@@ -99,6 +102,7 @@ export async function updateProject(request: SessionRequest, projectId: number, 
   schedule: string;
   activo: boolean;
   backup_options?: { no_owner: boolean; no_privileges: boolean };
+  runner?: 'server' | 'device';
 }) {
   return request<{ ok: boolean }>('/projects/' + projectId, { method: 'PUT', body: JSON.stringify(data) });
 }
@@ -142,6 +146,7 @@ export async function createPostgresProject(request: SessionRequest, data: {
   connection_fields?: PostgresConnectionFields;
   schedule?: string;
   backup_options: { no_owner: boolean; no_privileges: boolean };
+  runner?: 'server' | 'device';
 }) {
   return request<{ id: number }>('/projects', { method: 'POST', body: JSON.stringify({ ...data, provider: 'postgres' }) });
 }

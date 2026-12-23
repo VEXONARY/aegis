@@ -49,7 +49,8 @@ CREATE TABLE IF NOT EXISTS app.projects (
     created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP::text),
     activo SMALLINT NOT NULL DEFAULT 1,
     schedule TEXT,
-    archived SMALLINT NOT NULL DEFAULT 0
+    archived SMALLINT NOT NULL DEFAULT 0,
+    runner TEXT NOT NULL DEFAULT 'server' CHECK (runner IN ('server', 'device'))
 );
 
 CREATE TABLE IF NOT EXISTS backups.backup_history (
@@ -59,7 +60,8 @@ CREATE TABLE IF NOT EXISTS backups.backup_history (
     tamaño_archivo DOUBLE PRECISION,
     resultado TEXT NOT NULL,
     ruta_archivo TEXT,
-    detalle TEXT
+    detalle TEXT,
+    origen TEXT NOT NULL DEFAULT 'server' CHECK (origen IN ('server', 'device'))
 );
 
 CREATE TABLE IF NOT EXISTS audit.audit_log (
