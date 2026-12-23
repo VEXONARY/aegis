@@ -36,6 +36,7 @@
   ["PUT", "/api/projects/{project_id}"],
   ["POST", "/api/projects/{project_id}/backup-jobs"],
   ["GET", "/api/projects/{project_id}/connection"],
+  ["POST", "/api/projects/{project_id}/device-backups"],
   ["GET", "/api/projects/{project_id}/history"],
   ["POST", "/api/projects/{project_id}/restore"]
 ]
