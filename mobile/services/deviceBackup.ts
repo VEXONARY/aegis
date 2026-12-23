@@ -17,7 +17,7 @@ export async function createAndUploadDeviceBackup(
     database: credentials.database,
     user: credentials.user,
     password: credentials.password,
-    sslmode: credentials.sslmode === 'disable' ? 'disable' : 'require',
+    sslmode: credentials.sslmode,
   }, fileName);
   if (!result.ok || !result.path || result.bytes <= 0) {
     throw new Error(result.error || 'pg_dump no pudo crear la copia.');

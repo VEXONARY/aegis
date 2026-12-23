@@ -6,7 +6,7 @@ export type DumpParams = {
   database: string;
   user: string;
   password: string;
-  sslmode: 'disable' | 'require';
+  sslmode: 'disable' | 'allow' | 'prefer' | 'require' | 'verify-ca' | 'verify-full';
 };
 
 export type DumpResult = {
