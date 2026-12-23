@@ -26,12 +26,27 @@ export type SessionTokens = {
   user: MobileUser;
 };
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+function validateApiBaseUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    if (!parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+    if (!__DEV__ && parsed.protocol !== 'https:') return null;
+    return value.replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+const API_URL = validateApiBaseUrl(configuredApiUrl);
 /** Error de configuración: sin dirección del servidor no se puede ni intentar la conexión. */
 export const MISSING_SERVER = 'Esta versión de la app no sabe a qué servidor de Aegis conectarse. Falta configurar EXPO_PUBLIC_API_URL y volver a abrir la app.';
+export const INVALID_SERVER = 'La dirección de la API no es válida. Las versiones instaladas de Aegis requieren una URL HTTPS con certificado válido.';
 
 export function apiUrl(path: string) {
-  if (!API_URL) throw new ApiError(MISSING_SERVER, 0);
+  if (!API_URL) throw new ApiError(configuredApiUrl ? INVALID_SERVER : MISSING_SERVER, 0);
   return API_URL + path;
 }
 
@@ -56,6 +71,7 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
   try {
     response = await fetch(url, {
       ...init,
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),

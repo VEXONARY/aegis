@@ -30,6 +30,7 @@ class FakeProjectRepository:
         self.projects = list(projects)
         self.connections = connections or {}
         self.list_calls = []
+        self.connection_calls = []
 
     def get(self, project_id, owner_user_id=None):
         return next((p for p in self.projects if p.id == project_id
@@ -43,6 +44,7 @@ class FakeProjectRepository:
                 and (owner_user_id is None or p.owner_user_id == owner_user_id)]
 
     def get_connection(self, project_id, owner_user_id=None):
+        self.connection_calls.append((project_id, owner_user_id))
         project = self.get(project_id, owner_user_id)
         return None if project is None else self.connections.get(project_id)
 
@@ -189,6 +191,33 @@ def test_probar_conexion_sin_password_usa_la_guardada_del_propio_proyecto():
     assert gateway.tested[0][1] == "postgresql://alice:guardada@new:5432/db"
     # El proyecto de otro propietario no aporta su contraseña.
     assert gateway.tested[1][1] == "postgresql://alice@new:5432/db"
+
+
+def test_actualizar_a_device_no_lee_password_guardada_en_el_servidor():
+    repo = FakeProjectRepository(
+        [_project(7, owner_user_id=1)],
+        connections={7: "postgresql://alice:guardada@old:5432/db"},
+    )
+    resolver = ResolveConnection(repo, FakeGateway())
+
+    connection = resolver.execute(
+        {
+            "runner": "device",
+            "connection_fields": {
+                "host": "new",
+                "port": 5432,
+                "maintenance_db": "db",
+                "username": "alice",
+                "password": "",
+            },
+        },
+        owner_user_id=1,
+        project_id=7,
+        allow_empty=True,
+    )
+
+    assert connection == "postgresql://alice@new:5432/db"
+    assert repo.connection_calls == []
 
 
 def test_probar_conexion_device_no_llama_al_gateway():

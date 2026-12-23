@@ -19,12 +19,17 @@ class ResolveConnection:
         project_id: int | None = None,
         allow_empty: bool = False,
     ) -> str | None:
-        """Con `project_id`, unos campos sin contraseña reutilizan la guardada
-        en ese proyecto PostgreSQL (solo si es del propietario).
+        """Con `project_id`, unas credenciales de servidor vacías reutilizan
+        la contraseña guardada solo si el proyecto pertenece al propietario.
+
+        Un cambio explícito al ejecutor `device` no recupera la contraseña del
+        servidor. La credencial que se guarda en Android no forma parte de esta
+        petición.
 
         Sin `allow_empty`, una conexión vacía es un error.
         """
-        if project_id:
+        requested_runner = str(payload.get("runner") or "").strip().lower()
+        if project_id and requested_runner != "device":
             payload = self._with_stored_password(payload, project_id, owner_user_id)
         connection = self._from_payload(payload, allow_empty=allow_empty)
         if not allow_empty and not connection:

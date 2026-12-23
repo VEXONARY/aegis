@@ -1,6 +1,6 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
@@ -15,6 +15,7 @@ import PostgresConnectionForm, { ConnectionErrors, defaultPostgresConnectionFiel
 import SwitchRow, { RestoreOptions } from '@/components/SwitchRow';
 import { friendlyError } from '@/services/messages';
 import { loadDeviceCredentials, removeDeviceCredentials, saveDeviceCredentials } from '@/services/deviceCredentials';
+import type { DeviceCredentials } from '@/services/deviceCredentials';
 import { getProject, Project, testPostgresConnection, updateProject } from '@/services/projects';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
@@ -74,7 +75,7 @@ export default function EditProjectScreen() {
   const isPostgres = project?.provider === 'postgres';
 
   function checkConnectionFields() {
-    const found = validateConnection(connection);
+    const found = validateConnection(connection, runner);
     setErrors(found);
     return Object.keys(found).length === 0;
   }
@@ -93,8 +94,30 @@ export default function EditProjectScreen() {
     }
   }
 
-  async function save() {
+  async function save(deviceScheduleClearConfirmed = false, deviceCredentialRemovalConfirmed = false) {
     if (!project) return;
+    if (runner === 'device' && schedule.trim() && !deviceScheduleClearConfirmed) {
+      Alert.alert(
+        'Quitar copias automáticas',
+        'Este Android solo inicia copias manuales. Al continuar, el horario automático quedará vacío.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Continuar', style: 'destructive', onPress: () => { void save(true, deviceCredentialRemovalConfirmed); } },
+        ],
+      );
+      return;
+    }
+    if (project.runner === 'device' && runner !== 'device' && !deviceCredentialRemovalConfirmed) {
+      Alert.alert(
+        'Quitar la contraseña de este teléfono',
+        'Al cambiar al servidor, Aegis borrará la credencial guardada en Android después de guardar los cambios. El servidor necesita una contraseña propia para hacer las copias.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Continuar', style: 'destructive', onPress: () => { void save(deviceScheduleClearConfirmed, true); } },
+        ],
+      );
+      return;
+    }
     const missingName = !name.trim();
     setNameError(missingName ? 'Ponle un nombre para reconocerla.' : '');
     const validConnection = !isPostgres || checkConnectionFields();
@@ -107,7 +130,15 @@ export default function EditProjectScreen() {
       return;
     }
     setSaving(true);
+    let previousDeviceCredentials: DeviceCredentials | null = null;
+    let deviceCredentialsSaved = false;
+    let projectUpdateSucceeded = false;
     try {
+      if (runner === 'device') {
+        previousDeviceCredentials = await loadDeviceCredentials(Number(id));
+        await saveDeviceCredentials(Number(id), connection);
+        deviceCredentialsSaved = true;
+      }
       await updateProject(request, Number(id), {
         nombre: name.trim(),
         runner,
@@ -115,16 +146,48 @@ export default function EditProjectScreen() {
         account_id: project.account_id,
         project_ref: project.project_ref || '',
         ...(isPostgres ? { connection_fields: { ...connection, password: connection.password.trim() } } : {}),
-        schedule: schedule.trim(),
+        schedule: runner === 'device' ? '' : schedule.trim(),
         activo: active,
         ...(isPostgres ? { backup_options: { no_owner: noOwner, no_privileges: noPrivileges } } : {}),
       });
-      if (runner === 'device') await saveDeviceCredentials(Number(id), connection);
-      else if (project.runner === 'device') await removeDeviceCredentials(Number(id));
+      projectUpdateSucceeded = true;
+      if (runner !== 'device' && project.runner === 'device') {
+        try {
+          await removeDeviceCredentials(Number(id));
+        } catch {
+          notify('warning', 'Cambios guardados', 'La credencial anterior todavía permanece en el almacenamiento seguro de este teléfono.');
+          router.back();
+          return;
+        }
+      }
       notify('success', 'Cambios guardados');
       router.back();
     } catch (error) {
-      notify('danger', 'No pudimos guardar los cambios', friendlyError(error));
+      if (projectUpdateSucceeded) {
+        notify('warning', 'Cambios guardados', 'No se pudo terminar una limpieza local. Revisa el almacenamiento seguro de este teléfono.');
+        router.back();
+        return;
+      }
+      let detail = friendlyError(error);
+      if (deviceCredentialsSaved) {
+        try {
+          if (previousDeviceCredentials) {
+            await saveDeviceCredentials(Number(id), {
+              host: previousDeviceCredentials.host,
+              port: String(previousDeviceCredentials.port),
+              maintenance_db: previousDeviceCredentials.database,
+              username: previousDeviceCredentials.user,
+              password: previousDeviceCredentials.password,
+              sslmode: previousDeviceCredentials.sslmode,
+            });
+          } else {
+            await removeDeviceCredentials(Number(id));
+          }
+        } catch {
+          detail += ' No se pudo restaurar el valor anterior guardado en este teléfono.';
+        }
+      }
+      notify('danger', 'No pudimos guardar los cambios', detail);
     } finally {
       setSaving(false);
     }
@@ -146,10 +209,11 @@ export default function EditProjectScreen() {
             <FormSection title="Conexión" subtitle={isPostgres ? 'Cambia solo lo que sea necesario.' : undefined}>
               {isPostgres ? (
                 <>
-                  <BackupRunnerPicker value={runner} onChange={setRunner} />
+                  <BackupRunnerPicker value={runner} onChange={(next) => { setRunner(next); setResult(null); }} />
                   <PostgresConnectionForm
                     value={connection}
                     errors={errors}
+                    runner={runner}
                     onChange={(next) => { setConnection(next); setResult(null); setErrors({}); }}
                     passwordPlaceholder={project.connection_info?.has_password ? 'Sin cambios' : 'Contraseña de la base'}
                     passwordHint={project.connection_info?.has_password ? 'Déjala vacía para mantener la contraseña actual.' : undefined}
@@ -166,7 +230,9 @@ export default function EditProjectScreen() {
             </FormSection>
 
             <FormSection title="Copias">
-              <BackupSchedulePicker value={schedule} onChange={setSchedule} />
+              {runner === 'device' ? (
+                <Notice tone={schedule.trim() ? 'warning' : 'info'} icon="phone-portrait-outline" title="Copias manuales desde Android" message={schedule.trim() ? 'Al guardar se quitará el horario, después de confirmarlo.' : 'Este teléfono debe estar encendido y conectado. Para horarios automáticos, elige el ejecutor del servidor.'} />
+              ) : <BackupSchedulePicker value={schedule} onChange={setSchedule} />}
               {isPostgres && <RestoreOptions noOwner={noOwner} noPrivileges={noPrivileges} onNoOwner={setNoOwner} onNoPrivileges={setNoPrivileges} />}
             </FormSection>
 

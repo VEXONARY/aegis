@@ -1,6 +1,6 @@
 # Plan de migración a Aegis autohospedado
 
-**Estado propuesto.** Este documento describe trabajo pendiente. La [guía de despliegue actual](README.md) sigue vigente hasta validar el piloto.
+**Estado en curso.** Los cambios se están implementando por fases en commits separados. La guía de despliegue actual sigue vigente y el piloto aún no está listo para actualizar instalaciones.
 
 ## Objetivo y alcance
 
@@ -38,6 +38,7 @@ Estos cambios deben preceder a las pruebas con datos reales.
 - [ ] En [alta](../../mobile/app/projects/new.tsx), [edición](../../mobile/app/projects/%5Bid%5D/edit.tsx) y [servicio de proyectos](../../mobile/services/projects.ts), construir una lista explícita de campos permitidos para `device`. Hoy ambos formularios envían la contraseña al backend aunque luego se elimine al persistir. Excluir también la URI completa. Evitar que el backend reutilice una contraseña de servidor al cambiar a Android.
 - [ ] Corregir [el módulo Kotlin](../../mobile/modules/aegis-pgdump/android/src/main/java/com/aegis/mobile/pgdump/AegisPgDumpModule.kt). Hoy convierte cualquier valor distinto de `require` en `disable`. Respetar el modo elegido de extremo a extremo, rechazar valores desconocidos y ofrecer verificación de certificado solo cuando se pueda configurar una CA de confianza. Validar los parámetros nativos antes de invocar `pg_dump`.
 - [ ] Exigir HTTPS con certificado válido para la API de distribución, incluidas las subidas. La compilación de desarrollo actual usa HTTP y [el móvil sube el volcado](../../mobile/services/deviceBackup.ts) antes del cifrado en el servidor. Mantener los archivos temporales en almacenamiento privado y limpiar también los interrumpidos.
+- Para generar una distribución, define `EXPO_PUBLIC_API_URL` en el entorno `preview` de EAS con la URL HTTPS de la instancia. HTTP queda permitido solo durante el desarrollo. En Android, los modos `verify-ca` y `verify-full` siguen bloqueados hasta que la app pueda instalar una CA de confianza.
 - [ ] Probar que una transición fallida de ejecutor conserva la configuración operativa. Validar primero la nueva conexión y el guardado seguro. Pedir confirmación antes de retirar la credencial previa o desactivar un horario.
 
 **Para avanzar**, usar una contraseña ficticia identificable y comprobar que no aparece en peticiones de proyectos Android, registros ni catálogo. Un certificado incorrecto con `verify-full` debe bloquear la conexión. Probar cada modo ofrecido en el binario Android.

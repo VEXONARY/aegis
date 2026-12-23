@@ -35,14 +35,33 @@ class AegisPgDumpModule : Module() {
                 promise.reject("ERR_FILENAME", "Nombre de archivo no válido", null)
                 return@AsyncFunction
             }
+            val rawPort = params["port"]
+            if (rawPort != null && rawPort !is Number) {
+                promise.reject("ERR_PARAMS", "El puerto debe ser un número entero.", null)
+                return@AsyncFunction
+            }
+            val portValue = (rawPort as? Number)?.toDouble() ?: 5432.0
+            if (!portValue.isFinite() || portValue % 1.0 != 0.0 || portValue !in 1.0..65535.0) {
+                promise.reject("ERR_PARAMS", "El puerto debe estar entre 1 y 65535.", null)
+                return@AsyncFunction
+            }
+            val rawSslMode = params["sslmode"]
+            if (rawSslMode != null && rawSslMode !is String) {
+                promise.reject("ERR_PARAMS", "El modo SSL no es válido.", null)
+                return@AsyncFunction
+            }
             val p = DumpParams(
                 host = params["host"] as? String ?: "",
-                port = (params["port"] as? Number)?.toInt() ?: 5432,
+                port = portValue.toInt(),
                 database = params["database"] as? String ?: "",
                 user = params["user"] as? String ?: "",
                 password = params["password"] as? String ?: "",
-                sslmode = if (params["sslmode"] == "require") "require" else "disable",
+                sslmode = (rawSslMode as? String)?.lowercase() ?: "prefer",
             )
+            DumpParamsValidation.error(p)?.let { message ->
+                promise.reject("ERR_PARAMS", message, null)
+                return@AsyncFunction
+            }
             val dir = context.getExternalFilesDir(null) ?: context.filesDir
             try {
                 DumpService.start(context, DumpService.Job(p, File(dir, fileName)) { r ->

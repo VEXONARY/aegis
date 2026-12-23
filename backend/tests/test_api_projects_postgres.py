@@ -222,6 +222,39 @@ def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypat
         assert stored["backup_options"] == {"no_owner": True, "no_privileges": False}
 
 
+def test_crear_proyecto_device_acepta_campos_sin_password(db):
+    from shared.presentation.app import app
+    import helpers
+
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+
+    with TestClient(app) as c:
+        headers = _login(c)
+        response = c.post(
+            "/api/projects",
+            json={
+                "nombre": "Base del teléfono",
+                "provider": "postgres",
+                "runner": "device",
+                "connection_fields": {
+                    "host": "db.example.invalid",
+                    "port": 5432,
+                    "maintenance_db": "app",
+                    "username": "mobile_user",
+                    "sslmode": "require",
+                },
+                "schedule": "",
+            },
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+
+    stored = helpers.get_project(response.json()["id"], include_secret=True, owner_user_id=1)
+    assert stored["runner"] == "device"
+    assert "mobile_user@db.example.invalid:5432/app" in stored["connection_plain"]
+    assert "password" not in stored["connection_plain"]
+
+
 def test_test_connection_con_campos_sin_password_usa_guardado(db, monkeypatch):
     from shared.presentation.app import app
     from modules.projects.infrastructure.providers import registry as providers

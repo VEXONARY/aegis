@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import Field from '@/components/Field';
+import Notice from '@/components/Notice';
 import type { PostgresConnectionFields } from '@/services/projects';
 import { theme } from '@/theme';
 
@@ -15,12 +16,13 @@ export const SSL_OPTIONS = [
   { value: 'disable', title: 'Sin cifrar', detail: 'Úsala solo dentro de una red privada de confianza.' },
 ] as const;
 
-export type ConnectionErrors = Partial<Record<'host' | 'maintenance_db' | 'port', string>>;
+export type ConnectionErrors = Partial<Record<'host' | 'maintenance_db' | 'port' | 'sslmode', string>>;
 
 type Props = {
   value: PostgresConnectionFields;
   onChange: (next: PostgresConnectionFields) => void;
   errors?: ConnectionErrors;
+  runner?: 'server' | 'device';
   passwordPlaceholder?: string;
   passwordHint?: string;
 };
@@ -30,18 +32,24 @@ export function defaultPostgresConnectionFields(): PostgresConnectionFields {
 }
 
 /** Revisa los datos mínimos y devuelve mensajes claros por campo. */
-export function validateConnection(value: PostgresConnectionFields): ConnectionErrors {
+export function validateConnection(value: PostgresConnectionFields, runner: 'server' | 'device' = 'server'): ConnectionErrors {
   const errors: ConnectionErrors = {};
   if (!value.host.trim()) errors.host = 'Escribe la dirección del servidor.';
   else if (/\s/.test(value.host.trim())) errors.host = 'La dirección no puede tener espacios.';
   if (!value.maintenance_db.trim()) errors.maintenance_db = 'Escribe el nombre de la base.';
   const port = Number(value.port);
   if (!value.port.trim() || !Number.isInteger(port) || port < 1 || port > 65535) errors.port = 'Usa un número entre 1 y 65535. Normalmente es 5432.';
+  if (runner === 'device' && (value.sslmode === 'verify-ca' || value.sslmode === 'verify-full')) {
+    errors.sslmode = 'El teléfono necesita un certificado raíz configurado para verificar el servidor.';
+  }
   return errors;
 }
 
-export default function PostgresConnectionForm({ value, onChange, errors = {}, passwordPlaceholder = 'Contraseña de la base', passwordHint }: Props) {
+export default function PostgresConnectionForm({ value, onChange, errors = {}, runner = 'server', passwordPlaceholder = 'Contraseña de la base', passwordHint }: Props) {
   const [showAdvanced, setShowAdvanced] = useState(Boolean(errors.port) || value.port !== '5432' || value.sslmode !== 'prefer');
+  const sslOptions = runner === 'device'
+    ? SSL_OPTIONS.filter((option) => option.value !== 'verify-ca' && option.value !== 'verify-full')
+    : SSL_OPTIONS;
 
   function patch<K extends keyof PostgresConnectionFields>(key: K, next: PostgresConnectionFields[K]) {
     onChange({ ...value, [key]: next });
@@ -115,8 +123,11 @@ export default function PostgresConnectionForm({ value, onChange, errors = {}, p
             hint="Déjalo en 5432 si nadie te indicó otro."
           />
           <Text style={styles.label}>Seguridad de la conexión</Text>
+          {runner === 'device' && (value.sslmode === 'verify-ca' || value.sslmode === 'verify-full') && (
+            <Notice tone="warning" icon="shield-outline" title="Falta un certificado raíz" message="Este Android todavía no tiene una CA configurada para validar ese modo. Elige una opción disponible mientras se incorpora esa configuración." />
+          )}
           <View style={styles.sslList} accessibilityRole="radiogroup" accessibilityLabel="Seguridad de la conexión">
-            {SSL_OPTIONS.map((option) => {
+            {sslOptions.map((option) => {
               const selected = value.sslmode === option.value;
               return (
                 <Pressable
@@ -135,6 +146,7 @@ export default function PostgresConnectionForm({ value, onChange, errors = {}, p
               );
             })}
           </View>
+          {errors.sslmode && <Text style={styles.error}>{errors.sslmode}</Text>}
         </View>
       )}
     </View>
@@ -156,5 +168,6 @@ const styles = StyleSheet.create({
   sslCopy: { flex: 1 },
   sslTitle: { color: theme.colors.text, fontSize: 14, fontWeight: '600' },
   sslDetail: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 2 },
+  error: { color: theme.colors.danger, fontSize: 12, marginBottom: 8 },
   pressed: { opacity: 0.8 },
 });
