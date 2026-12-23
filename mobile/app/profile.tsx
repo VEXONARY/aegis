@@ -24,16 +24,17 @@ export default function ProfileScreen() {
 
   if (!ready) return <View style={styles.loader}><ActivityIndicator color={theme.colors.secondary} /></View>;
   if (!user) return <Redirect href="/welcome" />;
+  const currentUser = user;
 
   async function saveUsername() {
     const value = username.trim();
-    if (!value || value === user.username) return;
+    if (!value || value === currentUser.username) return;
     setSavingName(true);
     try {
       const result = await request<{ username: string }>('/auth/profile', {
         method: 'PATCH', body: JSON.stringify({ username: value }),
       });
-      updateUser({ ...user, username: result.username });
+      updateUser({ ...currentUser, username: result.username });
       notify('success', 'Nombre actualizado');
     } catch (error) {
       notify('danger', 'No pudimos guardar el nombre', friendlyError(error));
@@ -69,7 +70,7 @@ export default function ProfileScreen() {
                 icon="checkmark"
                 size="compact"
                 loading={savingName}
-                disabled={!username.trim() || username.trim() === user.username}
+                disabled={!username.trim() || username.trim() === currentUser.username}
                 onPress={() => void saveUsername()}
               />
             </FormSection>
