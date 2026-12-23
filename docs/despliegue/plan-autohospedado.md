@@ -22,6 +22,8 @@ Para las copias programadas, instalar Aegis en un equipo que permanezca encendid
 
 ## Fase 0 · Proteger la instalación actual
 
+Antes del ensayo, ejecutar [`scripts/migration-preflight.sh`](../../scripts/migration-preflight.sh). El chequeo valida el estado del repositorio, exclusiones de Git, configuración de Compose y salud del backend. No lee ni imprime valores de configuración. El script deja explícitos como pendientes la instantánea coherente y el ensayo de restauración, que requieren control operativo del catálogo y sus claves.
+
 - [ ] Inventariar versión del código y de la APK, firma, migraciones aplicadas, proyectos por propietario, ejecutores, horarios, trabajos pendientes, archivos y destinos externos. Registrar solo metadatos operativos.
 - [ ] Preparar una copia coherente del catálogo y de los archivos de `data/`. Custodiar por separado la configuración y las claves de cifrado y sesión. Ensayar en un entorno aislado la recuperación de una copia histórica y de las conexiones cifradas. No regenerar claves durante una actualización.
 - [ ] Registrar la dependencia actual del túnel SSH y del servicio de reenvío por Tailscale. Revisar qué dispositivos pueden alcanzarlo. Restringir el acceso al ejecutor autorizado mientras se valida la ruta definitiva.
