@@ -20,6 +20,7 @@ export type DumpResult = {
 type NativeModule = {
   version(): Promise<string>;
   dump(params: DumpParams, fileName: string): Promise<DumpResult>;
+  upload(url: string, filePath: string, accessToken: string, pgDumpVersion: string): Promise<{ status: number; body: string }>;
 };
 
 const native = requireNativeModule<NativeModule>('AegisPgDump');
@@ -32,4 +33,9 @@ export function version(): Promise<string> {
 /** Copia con `pg_dump -Fc` a `getExternalFilesDir(null)/<fileName>`, dentro de un servicio en primer plano. */
 export function dump(params: DumpParams, fileName: string): Promise<DumpResult> {
   return native.dump(params, fileName);
+}
+
+/** Sube un volcado sin seguir redirecciones que pudieran reenviar la sesión a otro origen. */
+export function upload(url: string, filePath: string, accessToken: string, pgDumpVersion: string) {
+  return native.upload(url, filePath, accessToken, pgDumpVersion);
 }
