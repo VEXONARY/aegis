@@ -24,6 +24,8 @@ def test_health_and_instance_info_are_public_and_safe(monkeypatch):
     assert health.json() == {"status": "ok"}
     assert instance.status_code == 200
     assert instance.json()["instance_id"] is None
+    assert instance.json()["api_compatibility"] == 1
+    assert instance.json()["api_version"]
     assert instance.json()["public_registration_enabled"] is False
     assert instance.json()["maintenance_mode"] is False
     assert register.status_code == 403
