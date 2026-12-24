@@ -7,13 +7,13 @@ import AppButton from '@/components/AppButton';
 import AuthSheet from '@/components/AuthSheet';
 import Field from '@/components/Field';
 import Notice from '@/components/Notice';
-import { ConnectedServer, getDevelopmentApiBaseUrl, verifyServer } from '@/services/api';
+import { ConnectedServer, getConfiguredApiBaseUrl, verifyServer } from '@/services/api';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function ConnectServerScreen() {
   const { server, connectToServer } = useSession();
-  const [url, setUrl] = useState(() => getDevelopmentApiBaseUrl() ?? '');
+  const [url, setUrl] = useState(() => getConfiguredApiBaseUrl() ?? '');
   const [candidate, setCandidate] = useState<ConnectedServer | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState(false);
