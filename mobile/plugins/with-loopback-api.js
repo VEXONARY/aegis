@@ -4,7 +4,7 @@ const { withAndroidManifest, withDangerousMod } = require('@expo/config-plugins'
 
 function makeNetworkSecurityConfig() {
   const hosts = new Set(['localhost', '127.0.0.1']);
-  const apiUrl = process.env.EXPO_PUBLIC_API_URL;
+  const apiUrl = process.env.NODE_ENV === 'development' ? process.env.EXPO_PUBLIC_API_URL : undefined;
   if (apiUrl) {
     try {
       const parsed = new URL(apiUrl);
