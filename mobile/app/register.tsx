@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
@@ -27,6 +27,7 @@ export default function RegisterScreen() {
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [registrationState, setRegistrationState] = useState<'checking' | 'enabled' | 'disabled' | 'unreachable'>('checking');
   // Último valor (normalizado) que el servidor dijo que ya está en uso.
   const [takenUsername, setTakenUsername] = useState('');
   const [takenEmail, setTakenEmail] = useState('');
@@ -42,6 +43,16 @@ export default function RegisterScreen() {
   const emailLooksValid = EMAIL_SHAPE.test(email.trim());
   const ready = Boolean(username.trim()) && emailLooksValid && passwordIsStrong(password) && matches
     && !usernameTaken && !emailTaken;
+
+  useEffect(() => {
+    let mounted = true;
+    void api.instanceInfo().then((info) => {
+      if (mounted) setRegistrationState(info.public_registration_enabled ? 'enabled' : 'disabled');
+    }).catch(() => {
+      if (mounted) setRegistrationState('unreachable');
+    });
+    return () => { mounted = false; };
+  }, []);
 
   /** Al salir del campo pregunta al servidor si el valor ya está en uso. Si falla
    * la red no se avisa: el registro lo vuelve a comprobar al enviarlo. */
@@ -87,6 +98,24 @@ export default function RegisterScreen() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (registrationState !== 'enabled') {
+    const checking = registrationState === 'checking';
+    const unreachable = registrationState === 'unreachable';
+    return (
+      <AuthSheet back backdropBack compact title={checking ? 'Conectando con Aegis' : 'Registro no disponible'}>
+        <Notice
+          tone={checking ? 'info' : 'warning'}
+          icon={checking ? 'cloud-outline' : unreachable ? 'cloud-offline-outline' : 'lock-closed-outline'}
+          title={checking ? 'Comprobando el servidor' : unreachable ? 'No pudimos conectar con Aegis' : 'El registro público está cerrado'}
+          message={checking ? 'Estamos verificando si esta instancia permite nuevas cuentas.' : unreachable ? 'Comprueba la conexión con el servidor e inténtalo de nuevo.' : 'Pídele a quien administra este servidor que cree tu cuenta.'}
+        />
+        <View style={styles.error}>
+          <AppButton title="Volver a iniciar sesión" icon="log-in-outline" onPress={() => router.replace('/login')} />
+        </View>
+      </AuthSheet>
+    );
   }
 
   return (
