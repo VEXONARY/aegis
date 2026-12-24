@@ -4,6 +4,8 @@ import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import kotlin.concurrent.thread
 
 class AegisPgDumpModule : Module() {
@@ -77,6 +79,50 @@ class AegisPgDumpModule : Module() {
                 })
             } catch (e: Exception) {
                 promise.reject("ERR_SERVICE", "No se pudo iniciar el servicio de copia: $e", e)
+            }
+        }
+
+        AsyncFunction("upload") { url: String, filePath: String, accessToken: String, pgDumpVersion: String, promise: Promise ->
+            thread(name = "aegis-backup-upload") {
+                var connection: HttpURLConnection? = null
+                try {
+                    val target = URL(url)
+                    val allowHttp = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+                    if (UploadUrlValidation.error(url, allowHttp) != null) {
+                        promise.reject("ERR_UPLOAD_URL", "La dirección de subida no es válida o no usa HTTPS.", null)
+                        return@thread
+                    }
+                    val file = File(filePath).canonicalFile
+                    val allowedDirectories = listOfNotNull(context.getExternalFilesDir(null), context.filesDir)
+                        .map { it.canonicalFile.path + File.separator }
+                    if (!file.isFile || file.length() <= 0 || allowedDirectories.none { file.path.startsWith(it) }) {
+                        promise.reject("ERR_UPLOAD_FILE", "El archivo de copia no está disponible en el almacenamiento privado de Aegis.", null)
+                        return@thread
+                    }
+                    val uploadConnection = target.openConnection() as HttpURLConnection
+                    connection = uploadConnection
+                    uploadConnection.instanceFollowRedirects = false
+                    uploadConnection.connectTimeout = 15_000
+                    uploadConnection.readTimeout = 120_000
+                    uploadConnection.requestMethod = "POST"
+                    uploadConnection.doOutput = true
+                    uploadConnection.useCaches = false
+                    uploadConnection.setRequestProperty("Authorization", "Bearer $accessToken")
+                    uploadConnection.setRequestProperty("Content-Type", "application/octet-stream")
+                    uploadConnection.setRequestProperty("X-Pg-Dump-Version", pgDumpVersion)
+                    uploadConnection.setFixedLengthStreamingMode(file.length())
+                    file.inputStream().buffered().use { input ->
+                        uploadConnection.outputStream.buffered().use { output -> input.copyTo(output) }
+                    }
+                    val status = uploadConnection.responseCode
+                    val responseStream = if (status in 200..299) uploadConnection.inputStream else uploadConnection.errorStream
+                    val body = responseStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                    promise.resolve(mapOf("status" to status, "body" to body))
+                } catch (_: Exception) {
+                    promise.reject("ERR_UPLOAD", "No se pudo subir la copia al servidor configurado.", null)
+                } finally {
+                    connection?.disconnect()
+                }
             }
         }
     }
