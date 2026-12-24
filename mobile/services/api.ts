@@ -26,6 +26,13 @@ export type SessionTokens = {
   user: MobileUser;
 };
 
+export type InstanceInfo = {
+  api_version: string;
+  instance_id: string | null;
+  public_registration_enabled: boolean;
+  maintenance_mode: boolean;
+};
+
 const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 function validateApiBaseUrl(value: string | undefined): string | null {
   if (!value) return null;
@@ -96,6 +103,7 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
 }
 
 export const api = {
+  instanceInfo: () => request<InstanceInfo>('/instance'),
   /** Entra con el correo y la contraseña. */
   login: (email: string, password: string, code: string) =>
     request<SessionTokens>('/auth/login', {
