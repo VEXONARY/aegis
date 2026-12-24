@@ -9,6 +9,7 @@ export async function createAndUploadDeviceBackup(
   credentials: DeviceCredentials,
   accessToken: string,
   storageNamespace: string,
+  idempotencyKey: string,
 ) {
   await trackServerOperation(async () => {
     const uploadUrl = apiUrl(`/projects/${project.id}/device-backups`);
@@ -33,6 +34,7 @@ export async function createAndUploadDeviceBackup(
         result.path.replace(/^file:\/\//, ''),
         accessToken,
         await native.version(),
+        idempotencyKey,
       );
       if (upload.status < 200 || upload.status >= 300) {
         let message = 'Aegis no pudo guardar la copia subida.';
