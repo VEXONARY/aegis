@@ -42,7 +42,10 @@ class BackupHistoryRepository(Protocol):
         ruta_archivo: str | None = None,
         detalle: str | None = None,
         origen: str = "server",
+        device_request_key: str | None = None,
     ) -> int: ...
+
+    def find_device_request(self, project_id: int, device_request_key: str) -> int | None: ...
 
     def recent(self, project_id: int, limit: int = 10) -> list[BackupRecord]: ...
 
@@ -66,7 +69,9 @@ class BackupRunner(Protocol):
 
 
 class DeviceBackupStore(Protocol):
-    def store(self, source: Path, project_id: int, slug: str) -> BackupResult: ...
+    def store(
+        self, source: Path, project_id: int, slug: str, device_request_key: str | None = None
+    ) -> BackupResult: ...
 
 
 class OffsiteStorage(Protocol):
