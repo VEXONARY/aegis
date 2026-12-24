@@ -90,6 +90,10 @@ BLOCKED_DESTINATION = (
     "(este equipo, tu red local o Tailscale). Si necesitas respaldar una base "
     "de tu red, el administrador puede autorizarla en CONNECTION_ALLOWED_NETWORKS."
 )
+BLOCKED_PORT = (
+    "El puerto de la base no está autorizado para redes internas. "
+    "El administrador puede configurarlo en CONNECTION_ALLOWED_PORTS."
+)
 UNKNOWN_HOST = "No encontramos ese servidor. Revisa la dirección."
 
 # Las pruebas sustituyen el resolvedor para no depender del DNS real.
@@ -100,13 +104,23 @@ class ConnectionTargetError(ValueError):
     """El destino no existe o está en una red no permitida."""
 
 
-def _is_allowed(ip: ipaddress._BaseAddress) -> bool:
+def _normalized_ip(ip: ipaddress._BaseAddress) -> ipaddress._BaseAddress:
     mapped = getattr(ip, "ipv4_mapped", None)
     if mapped is not None:
-        ip = mapped
-    if any(ip in network for network in settings().connection_allowed_networks):
-        return True
-    return ip.is_global and not ip.is_multicast
+        return mapped
+    return ip
+
+
+def _is_explicitly_allowed(ip: ipaddress._BaseAddress) -> bool:
+    normalized = _normalized_ip(ip)
+    return any(normalized in network for network in settings().connection_allowed_networks)
+
+
+def _is_allowed(ip: ipaddress._BaseAddress, port: int) -> bool:
+    normalized = _normalized_ip(ip)
+    if _is_explicitly_allowed(normalized):
+        return port in settings().connection_allowed_ports
+    return normalized.is_global and not normalized.is_multicast
 
 
 def resolve_destination(host: str, port: int) -> str:
@@ -127,7 +141,11 @@ def resolve_destination(host: str, port: int) -> str:
             addresses.append(ip)
     if not addresses:
         raise ConnectionTargetError(UNKNOWN_HOST)
-    if not all(_is_allowed(ip) for ip in addresses):
+    cfg = settings()
+    internal = any(_is_explicitly_allowed(ip) for ip in addresses)
+    if internal and port not in cfg.connection_allowed_ports:
+        raise ConnectionTargetError(BLOCKED_PORT)
+    if not all(_is_allowed(ip, port) for ip in addresses):
         raise ConnectionTargetError(BLOCKED_DESTINATION)
     return str(addresses[0])
 
