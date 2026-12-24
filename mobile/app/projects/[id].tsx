@@ -8,6 +8,7 @@ import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import Notice from '@/components/Notice';
 import { ApiError } from '@/services/api';
+import type { ConnectedServer } from '@/services/api';
 import { BackupFormat, backupFileName, downloadBackup } from '@/services/downloads';
 import { formatBytes, formatDateTime, formatRelative, providerName } from '@/services/format';
 import { friendlyBackupProblem, friendlyError } from '@/services/messages';
@@ -16,11 +17,12 @@ import { describeSchedule } from '@/services/schedule';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
-function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
+function HistoryRow({ item, projectSlug, canDownload, renewAccessToken, server }: {
   item: BackupHistoryItem;
   projectSlug: string;
   canDownload: boolean;
   renewAccessToken: () => Promise<string>;
+  server: ConnectedServer;
 }) {
   const { notify, choose } = useFeedback();
   const [downloading, setDownloading] = useState(false);
@@ -51,12 +53,14 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
     setDownloading(true);
     setProgress(0);
     try {
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
       const accessToken = await renewAccessToken();
       await downloadBackup({
         backupId: item.id,
         format,
         fileName: backupFileName(projectSlug, item.fecha, item.id, format),
         accessToken,
+        server,
         onProgress: setProgress,
       });
     } catch (error) {
@@ -116,7 +120,7 @@ function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap;
 
 export default function ProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { request, renewAccessToken, user } = useSession();
+  const { request, renewAccessToken, user, server } = useSession();
   const { confirm, notify } = useFeedback();
   const isAdmin = user?.rol === 'admin';
   const [data, setData] = useState<ProjectHistory | null>(null);
@@ -221,7 +225,7 @@ export default function ProjectScreen() {
               ) : (
                 <View style={styles.history}>
                   {data.rows.map((item) => (
-                    <HistoryRow item={item} projectSlug={data.project.slug} canDownload={isAdmin} renewAccessToken={renewAccessToken} key={item.id} />
+                    server ? <HistoryRow item={item} projectSlug={data.project.slug} canDownload={isAdmin} renewAccessToken={renewAccessToken} server={server} key={item.id} /> : null
                   ))}
                 </View>
               )}
