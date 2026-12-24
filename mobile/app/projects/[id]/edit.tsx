@@ -22,7 +22,7 @@ import { theme } from '@/theme';
 
 export default function EditProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { ready, user, request } = useSession();
+  const { ready, user, request, storageNamespace } = useSession();
   const { notify } = useFeedback();
   const [project, setProject] = useState<Project | null>(null);
   const [name, setName] = useState('');
@@ -44,7 +44,9 @@ export default function EditProjectScreen() {
     try {
       const value = await getProject(request, Number(id));
       setProject(value);
-      const storedCredentials = value.runner === 'device' ? await loadDeviceCredentials(value.id) : null;
+      const storedCredentials = value.runner === 'device' && storageNamespace
+        ? await loadDeviceCredentials(storageNamespace, value.id)
+        : null;
       setRunner(value.runner || 'server');
       setName(value.nombre);
       setSchedule(value.schedule || '');
@@ -65,7 +67,7 @@ export default function EditProjectScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id, notify, request]);
+  }, [id, notify, request, storageNamespace]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -135,8 +137,9 @@ export default function EditProjectScreen() {
     let projectUpdateSucceeded = false;
     try {
       if (runner === 'device') {
-        previousDeviceCredentials = await loadDeviceCredentials(Number(id));
-        await saveDeviceCredentials(Number(id), connection);
+        if (!storageNamespace) throw new Error('Conecta de nuevo con tu servidor antes de guardar credenciales.');
+        previousDeviceCredentials = await loadDeviceCredentials(storageNamespace, Number(id));
+        await saveDeviceCredentials(storageNamespace, Number(id), connection);
         deviceCredentialsSaved = true;
       }
       await updateProject(request, Number(id), {
@@ -153,7 +156,7 @@ export default function EditProjectScreen() {
       projectUpdateSucceeded = true;
       if (runner !== 'device' && project.runner === 'device') {
         try {
-          await removeDeviceCredentials(Number(id));
+          if (storageNamespace) await removeDeviceCredentials(storageNamespace, Number(id));
         } catch {
           notify('warning', 'Cambios guardados', 'La credencial anterior todavía permanece en el almacenamiento seguro de este teléfono.');
           router.back();
@@ -172,7 +175,8 @@ export default function EditProjectScreen() {
       if (deviceCredentialsSaved) {
         try {
           if (previousDeviceCredentials) {
-            await saveDeviceCredentials(Number(id), {
+            if (!storageNamespace) throw new Error('Falta la cuenta asociada a estas credenciales.');
+            await saveDeviceCredentials(storageNamespace, Number(id), {
               host: previousDeviceCredentials.host,
               port: String(previousDeviceCredentials.port),
               maintenance_db: previousDeviceCredentials.database,
@@ -181,7 +185,7 @@ export default function EditProjectScreen() {
               sslmode: previousDeviceCredentials.sslmode,
             });
           } else {
-            await removeDeviceCredentials(Number(id));
+            if (storageNamespace) await removeDeviceCredentials(storageNamespace, Number(id));
           }
         } catch {
           detail += ' No se pudo restaurar el valor anterior guardado en este teléfono.';
