@@ -345,13 +345,11 @@ def test_login_con_correo(client, sent_emails, email):
     {"email": "ana", "password": PASSWORD},
     {"identifier": "ana", "password": PASSWORD},
 ])
-def test_login_con_nombre_de_usuario_se_rechaza(client, sent_emails, body):
-    """Solo se inicia sesión con el correo (2026-12-17)."""
+def test_login_acepta_nombre_de_usuario(client, sent_emails, body):
     _verified(client, sent_emails)
     r = client.post("/api/auth/login", json=body)
-    assert r.status_code == 400
-    assert "correo" in r.json()["detail"]
-    assert "access_token" not in r.json()
+    assert r.status_code == 200
+    assert r.json()["user"]["username"] == "ana"
 
 
 def test_login_acepta_el_campo_identifier_con_correo(client, sent_emails):
