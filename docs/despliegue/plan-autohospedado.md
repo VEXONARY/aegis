@@ -1,6 +1,6 @@
 # Plan de migración a Aegis autohospedado
 
-**Estado en curso.** Los cambios se están implementando por fases en commits separados. La guía de despliegue actual sigue vigente y el piloto aún no está listo para actualizar instalaciones.
+**Estado en curso.** La fase 1 está implementada y tiene pruebas automatizadas. La fase 2 pasó la instalación de dos clones limpios, alta local de administradores, aislamiento de sesiones, readiness y persistencia del modo de mantenimiento al reiniciar. La verificación física de Android de la fase 1 y la recuperación de copias históricas de la instalación piloto siguen pendientes. La instancia piloto aún no se debe actualizar.
 
 ## Objetivo y alcance
 
@@ -33,6 +33,8 @@ Antes del ensayo, ejecutar [`scripts/migration-preflight.sh`](../../scripts/migr
 
 ## Fase 1 · Corregir la protección de credenciales
 
+**Implementación completada.** Validación de tipos, pruebas unitarias y pruebas backend específicas pasaron. La verificación física de los modos de conexión Android sigue pendiente.
+
 Estos cambios deben preceder a las pruebas con datos reales.
 
 - [ ] En [alta](../../mobile/app/projects/new.tsx), [edición](../../mobile/app/projects/%5Bid%5D/edit.tsx) y [servicio de proyectos](../../mobile/services/projects.ts), construir una lista explícita de campos permitidos para `device`. Hoy ambos formularios envían la contraseña al backend aunque luego se elimine al persistir. Excluir también la URI completa. Evitar que el backend reutilice una contraseña de servidor al cambiar a Android.
@@ -45,13 +47,17 @@ Estos cambios deben preceder a las pruebas con datos reales.
 
 ## Fase 2 · Instalación reproducible por instancia
 
-- [ ] Ampliar [Compose](../../docker-compose.yml) con una opción de PostgreSQL interno persistente para el catálogo, sin publicar su puerto. Conservar la opción de PostgreSQL externo. Evitar el nombre de contenedor fijo y separar nombres de proyecto Compose, imágenes versionadas, puertos, archivos y volúmenes.
-- [ ] Crear un asistente local de inicialización. Seleccionar versión, directorio, URL HTTPS y catálogo. Generar claves independientes solo en instalaciones nuevas, proteger sus archivos y admitir secretos montados por servicio. Si detecta datos existentes, exigir el modo de actualización y comprobar las claves antes de arrancar.
-- [ ] Añadir un comando local de alta inicial y recuperación del administrador con entrada privada. El [registro actual](../../backend/modules/identity/application/use_cases/register.py) requiere correo y crea administradores. Cerrar el registro público por defecto en el servidor y reflejarlo en la interfaz. Mantener el correo como integración opcional.
-- [ ] Conservar `/api/health` como señal de proceso. Añadir comprobaciones de disponibilidad del catálogo, migraciones, almacenamiento y herramientas de PostgreSQL. Exponer a la app solo el identificador estable de instancia, compatibilidad de API y capacidades necesarias.
-- [ ] Incorporar un modo de mantenimiento en [el arranque](../../backend/main.py) y [la preparación del backend](../../backend/app_module.py). Permitir migraciones controladas y consultas de diagnóstico con escrituras de usuarios, planificador, ejecución de trabajos, purgas y sincronización externa detenidos. Hoy el arranque normal activa estas tareas. Probar que el modo se conserva al reiniciar.
+**Implementada y verificada** con dos clones temporales aislados del servicio actual. El modo de actualización de instalaciones existentes queda pendiente y sigue siendo un requisito para migrar la instancia piloto.
 
-**Para avanzar**, instalar dos instancias desde un clon limpio en el mismo equipo, sin cuenta central ni proveedor de correo. Reiniciarlas y repetir el asistente. Deben conservar sus propias claves y archivos. Una sesión de A debe ser rechazada en B.
+- [x] Ampliar [Compose](../../docker-compose.yml) con PostgreSQL interno persistente para el catálogo, sin publicar su puerto. Conservar PostgreSQL externo, quitar el nombre de contenedor fijo y permitir versiones de imagen y puertos por proyecto Compose.
+- [x] Crear inicialización local para clones nuevos. La versión y el directorio se eligen al clonar. El script genera un identificador persistente y claves independientes, protege sus archivos y se niega a sobrescribir instalaciones existentes. La URL HTTPS y el puerto se configuran por clon.
+- [ ] Definir y verificar un modo de actualización para instancias existentes que compruebe claves y datos antes de arrancar. El instalador actual se detiene ante cualquier indicio de instalación previa.
+- [x] Añadir un comando local de alta inicial y recuperación del administrador con entrada privada. El [registro actual](../../backend/modules/identity/application/use_cases/register.py) requiere correo y crea administradores. Cerrar el registro público por defecto en el servidor y reflejarlo en la interfaz. Mantener el correo como integración opcional.
+- [x] Conservar `/api/health` como señal de proceso. Añadir comprobaciones de disponibilidad del catálogo, migraciones, almacenamiento y herramientas de PostgreSQL. Exponer a la app el identificador estable de instancia, versión de API y estados públicos necesarios.
+- [x] Incorporar un modo de mantenimiento en [el arranque](../../backend/main.py) y [la preparación del backend](../../backend/app_module.py). Permite migraciones controladas y diagnósticos con escrituras de usuarios, planificador, ejecución de trabajos, purgas y sincronización externa detenidos.
+- [ ] Verificar el modo de mantenimiento después de reiniciar el servicio y probarlo con una base de ensayo.
+
+**Aceptación comprobada.** Dos instalaciones de ensayo respondieron listas en puertos distintos, conservaron IDs diferentes, permitieron alta local sin cuenta central ni correo, rechazaron en B el token de A y mantuvieron el modo de mantenimiento tras reiniciar. Los volúmenes temporales se eliminaron al terminar la prueba.
 
 ## Fase 3 · Una app para todas las instalaciones
 
