@@ -108,6 +108,7 @@ class Settings:
         # Redes internas a las que se permite conectar para respaldar bases
         # (por defecto ninguna: solo direcciones públicas).
         self.connection_allowed_networks: list = self._networks("CONNECTION_ALLOWED_NETWORKS")
+        self.connection_allowed_ports: set[int] = self._ports("CONNECTION_ALLOWED_PORTS", {5432})
 
         # Correo transaccional con Brevo (códigos de verificación al registrarse).
         # Sin BREVO_API_KEY el envío queda desactivado y el registro responde 503.
@@ -217,6 +218,23 @@ class Settings:
                     "por ejemplo 10.0.0.0/8,192.168.1.0/24."
                 ) from None
         return networks
+
+    @staticmethod
+    def _ports(name: str, default: set[int]) -> set[int]:
+        raw = os.getenv(name, "").strip()
+        if not raw:
+            return set(default)
+        ports: set[int] = set()
+        for part in raw.split(","):
+            value = part.strip()
+            try:
+                port = int(value)
+            except ValueError:
+                raise RuntimeError(f"{name} contiene un puerto no válido: {value!r}.") from None
+            if not 1 <= port <= 65535:
+                raise RuntimeError(f"{name} debe contener puertos entre 1 y 65535.")
+            ports.add(port)
+        return ports
 
     @staticmethod
     def _brevo_api_url() -> str:
