@@ -8,8 +8,8 @@ type Runner = 'server' | 'device';
 export default function BackupRunnerPicker({ value, onChange }: { value: Runner; onChange: (value: Runner) => void }) {
   if (Platform.OS !== 'android') return null;
   const options: { value: Runner; icon: keyof typeof Ionicons.glyphMap; title: string; detail: string }[] = [
-    { value: 'server', icon: 'cloud-outline', title: 'Aegis en la nube', detail: 'Para bases públicas accesibles desde Aegis.' },
-    { value: 'device', icon: 'phone-portrait-outline', title: 'Este Android', detail: 'Para tu red local o Tailscale. El teléfono debe estar conectado.' },
+    { value: 'server', icon: 'server-outline', title: 'Mi servidor', detail: 'Aegis se conecta y guarda la copia en el servidor que instalaste.' },
+    { value: 'device', icon: 'phone-portrait-outline', title: 'Este Android', detail: 'El teléfono se conecta a PostgreSQL y envía la copia a tu servidor Aegis.' },
   ];
   return (
     <View style={styles.list}>
