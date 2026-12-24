@@ -28,6 +28,7 @@ type Props = {
 };
 const ACTIVE_JOB_KEY = (namespace: string, id: number) => `backup.job.${namespace}.${id}`;
 const REQUEST_KEY = (namespace: string, id: number) => `backup.request.${namespace}.${id}`;
+const DEVICE_REQUEST_KEY = (namespace: string, id: number) => `backup.device-request.${namespace}.${id}`;
 const RUNNING = ['queued', 'running'];
 
 type Status = { label: string; color: string; soft: string; icon: keyof typeof Ionicons.glyphMap };
@@ -120,8 +121,15 @@ export default function ProjectCard({ project, storageNamespace, canStartBackup,
         await trackServerOperation(async () => {
           const credentials = await loadDeviceCredentials(storageNamespace, project.id);
           if (!credentials) throw new Error('Faltan las credenciales seguras de este teléfono. Abre Ajustes y vuelve a escribir la contraseña.');
+          const storageKey = DEVICE_REQUEST_KEY(storageNamespace, project.id);
+          let idempotencyKey = await getItem(storageKey);
+          if (!idempotencyKey) {
+            idempotencyKey = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+            await setItem(storageKey, idempotencyKey);
+          }
           const token = await renewAccessToken();
-          await createAndUploadDeviceBackup(project, credentials, token, storageNamespace);
+          await createAndUploadDeviceBackup(project, credentials, token, storageNamespace, idempotencyKey);
+          await deleteItem(storageKey);
         });
         notify('success', 'Copia guardada', `${project.nombre} ya tiene una copia nueva en Aegis.`);
         onCompleted();
