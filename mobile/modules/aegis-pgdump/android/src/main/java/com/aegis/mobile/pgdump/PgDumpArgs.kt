@@ -54,6 +54,39 @@ object PgDumpArgs {
         "PGSSLMODE" to p.sslmode,
         "PGCONNECT_TIMEOUT" to "10",
     )
+
+    /** Comprueba autenticación y catálogo desde el ejecutor sin guardar una copia. */
+    fun connectionTest(p: DumpParams): List<String> = listOf(
+        "-Fc", "--schema-only", "--no-owner", "--no-privileges", "--no-password",
+        "-h", p.host,
+        "-p", p.port.toString(),
+        "-U", p.user,
+        "-d", p.database,
+        "-f", "/dev/null",
+    )
+}
+
+object DumpParamsInput {
+    fun parse(params: Map<String, Any?>): DumpParams {
+        val rawPort = params["port"]
+        if (rawPort != null && rawPort !is Number) throw IllegalArgumentException("El puerto debe ser un número entero.")
+        val portValue = (rawPort as? Number)?.toDouble() ?: 5432.0
+        if (!portValue.isFinite() || portValue % 1.0 != 0.0 || portValue !in 1.0..65535.0) {
+            throw IllegalArgumentException("El puerto debe estar entre 1 y 65535.")
+        }
+        val rawSslMode = params["sslmode"]
+        if (rawSslMode != null && rawSslMode !is String) throw IllegalArgumentException("El modo SSL no es válido.")
+        val value = DumpParams(
+            host = params["host"] as? String ?: "",
+            port = portValue.toInt(),
+            database = params["database"] as? String ?: "",
+            user = params["user"] as? String ?: "",
+            password = params["password"] as? String ?: "",
+            sslmode = (rawSslMode as? String)?.lowercase() ?: "prefer",
+        )
+        DumpParamsValidation.error(value)?.let { throw IllegalArgumentException(it) }
+        return value
+    }
 }
 
 object PgDumpErrors {
