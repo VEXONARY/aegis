@@ -96,20 +96,14 @@ export default function WelcomeScreen() {
       </Pressable>
       <Animated.View style={[styles.actions, actionsStyle]} pointerEvents={done ? 'auto' : 'none'}>
         <AppButton
-          title={server ? 'Iniciar sesión' : 'Conectar a mi servidor'}
-          icon={server ? 'log-in-outline' : 'link-outline'}
-          onPress={() => router.push(server ? '/login' : '/connect-server')}
+          title="Iniciar sesión"
+          icon="log-in-outline"
+          onPress={() => router.push('/login')}
         />
         {publicRegistrationEnabled && (
           <>
             <View style={styles.gap} />
             <AppButton title="Crear cuenta" icon="person-add-outline" variant="secondary" onPress={() => router.push('/register')} />
-          </>
-        )}
-        {server && (
-          <>
-            <View style={styles.gap} />
-            <AppButton title="Cambiar servidor" icon="swap-horizontal-outline" variant="quiet" onPress={() => router.push('/connect-server')} />
           </>
         )}
       </Animated.View>
