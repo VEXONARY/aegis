@@ -30,6 +30,8 @@ os.environ["PUBLIC_REGISTRATION_ENABLED"] = "true"
 os.environ["MAINTENANCE_MODE"] = "false"
 os.environ["INSTANCE_ID"] = ""
 os.environ["INSTANCE_ID_FILE"] = ""
+os.environ["CONNECTION_ALLOWED_NETWORKS"] = ""
+os.environ["CONNECTION_ALLOWED_PORTS"] = "5432"
 # Claves Fernet válidas solo para pruebas; la configuración rechaza claves mal formadas.
 os.environ.setdefault("ENCRYPTION_KEY", "9oC_BVRVJCDj5A8qLVBo1Js8eKufqyhJILJ45WTPh80=")
 os.environ.setdefault("BACKUP_ENCRYPTION_KEY", "W65nHbHG_ehE6i-N-ZO2yQzeMWSO-b-ECCblA_T5F-0=")
