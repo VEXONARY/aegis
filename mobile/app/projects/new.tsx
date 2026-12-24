@@ -20,7 +20,7 @@ import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function NewProjectScreen() {
-  const { ready, user, request } = useSession();
+  const { ready, user, request, storageNamespace } = useSession();
   const { notify } = useFeedback();
   const [name, setName] = useState('');
   const [nameError, setNameError] = useState('');
@@ -101,7 +101,8 @@ export default function NewProjectScreen() {
       });
       if (runner === 'device') {
         try {
-          await saveDeviceCredentials(created.id, connection);
+          if (!storageNamespace) throw new Error('Conecta de nuevo con tu servidor antes de guardar credenciales.');
+          await saveDeviceCredentials(storageNamespace, created.id, connection);
         } catch (error) {
           try {
             await archiveProject(request, created.id);
