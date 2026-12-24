@@ -51,7 +51,11 @@ async def upload_device_backup(
         if total == 0:
             raise HTTPException(status_code=400, detail="El archivo de copia está vacío.")
         history_id = m.backups.receive_device_backup.execute(
-            admin, project_id, Path(temp_name), request.headers.get("x-pg-dump-version", "desconocida")
+            admin,
+            project_id,
+            Path(temp_name),
+            request.headers.get("x-pg-dump-version", "desconocida"),
+            request.headers.get("idempotency-key"),
         )
         return {"history_id": history_id, "bytes": total}
     finally:
