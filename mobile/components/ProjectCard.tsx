@@ -8,6 +8,7 @@ import { useFeedback } from '@/components/Feedback';
 import { formatBytes, formatRelative } from '@/services/format';
 import { friendlyBackupProblem, friendlyConnectionProblem, friendlyError } from '@/services/messages';
 import { createAndUploadDeviceBackup } from '@/services/deviceBackup';
+import { trackServerOperation } from '@/services/api';
 import { loadDeviceCredentials } from '@/services/deviceCredentials';
 import { BackupJob, ConnectionState, getBackupJob, getProjectConnection, Project, restoreProject, startBackup } from '@/services/projects';
 import type { SessionRequest } from '@/services/session';
@@ -16,6 +17,7 @@ import { theme } from '@/theme';
 
 type Props = {
   project: Project;
+  storageNamespace: string;
   canStartBackup: boolean;
   request: SessionRequest;
   renewAccessToken: () => Promise<string>;
@@ -24,8 +26,8 @@ type Props = {
   /** Cambia cada vez que la lista se recarga, para volver a comprobar la conexión. */
   checkKey?: number;
 };
-const ACTIVE_JOB_KEY = (id: number) => 'backup.job.' + id;
-const REQUEST_KEY = (id: number) => 'backup.request.' + id;
+const ACTIVE_JOB_KEY = (namespace: string, id: number) => `backup.job.${namespace}.${id}`;
+const REQUEST_KEY = (namespace: string, id: number) => `backup.request.${namespace}.${id}`;
 const RUNNING = ['queued', 'running'];
 
 type Status = { label: string; color: string; soft: string; icon: keyof typeof Ionicons.glyphMap };
@@ -47,7 +49,7 @@ function statusFor(archived: boolean, busy: boolean, hasBackup: boolean): Status
   return { label: 'Sin copias todavía', color: theme.colors.secondary, soft: theme.colors.accentSoft, icon: 'time-outline' };
 }
 
-export default function ProjectCard({ project, canStartBackup, request, renewAccessToken, onCompleted, archived = false, checkKey = 0 }: Props) {
+export default function ProjectCard({ project, storageNamespace, canStartBackup, request, renewAccessToken, onCompleted, archived = false, checkKey = 0 }: Props) {
   const { notify } = useFeedback();
   const [job, setJob] = useState<BackupJob | null>(null);
   const [starting, setStarting] = useState(false);
@@ -78,11 +80,11 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
 
   useEffect(() => {
     let active = true;
-    getItem(ACTIVE_JOB_KEY(project.id)).then((id) => {
+    getItem(ACTIVE_JOB_KEY(storageNamespace, project.id)).then((id) => {
       if (active && id) setJob({ id, status: 'queued' });
     }).catch(() => {});
     return () => { active = false; };
-  }, [project.id]);
+  }, [project.id, storageNamespace]);
 
   useEffect(() => {
     if (!job || !RUNNING.includes(job.status)) return;
@@ -96,7 +98,7 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
         if (!active) return;
         setJob(current);
         if (!RUNNING.includes(current.status)) {
-          await deleteItem(ACTIVE_JOB_KEY(project.id));
+          await deleteItem(ACTIVE_JOB_KEY(storageNamespace, project.id));
           if (current.status === 'completed') notify('success', 'Copia guardada', `${project.nombre} ya tiene una copia nueva.`);
           else notify('danger', `No se pudo copiar ${project.nombre}`, friendlyBackupProblem(current.detail));
           onCompleted();
@@ -108,29 +110,31 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
       }
     }, 2500);
     return () => { active = false; clearInterval(timer); };
-  }, [job, notify, onCompleted, project.id, project.nombre, project.runner, request]);
+  }, [job, notify, onCompleted, project.id, project.nombre, project.runner, request, storageNamespace]);
 
   async function runBackup() {
     setStarting(true);
     try {
       if (project.runner === 'device') {
         if (Platform.OS !== 'android') throw new Error('Esta copia solo se puede ejecutar desde Android.');
-        const credentials = await loadDeviceCredentials(project.id);
-        if (!credentials) throw new Error('Faltan las credenciales seguras de este teléfono. Abre Ajustes y vuelve a escribir la contraseña.');
-        const token = await renewAccessToken();
-        await createAndUploadDeviceBackup(project, credentials, token);
+        await trackServerOperation(async () => {
+          const credentials = await loadDeviceCredentials(storageNamespace, project.id);
+          if (!credentials) throw new Error('Faltan las credenciales seguras de este teléfono. Abre Ajustes y vuelve a escribir la contraseña.');
+          const token = await renewAccessToken();
+          await createAndUploadDeviceBackup(project, credentials, token, storageNamespace);
+        });
         notify('success', 'Copia guardada', `${project.nombre} ya tiene una copia nueva en Aegis.`);
         onCompleted();
         return;
       }
-      let key = await getItem(REQUEST_KEY(project.id));
+      let key = await getItem(REQUEST_KEY(storageNamespace, project.id));
       if (!key) {
         key = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-        await setItem(REQUEST_KEY(project.id), key);
+        await setItem(REQUEST_KEY(storageNamespace, project.id), key);
       }
       const created = await startBackup(request, project.id, key);
-      await deleteItem(REQUEST_KEY(project.id));
-      await setItem(ACTIVE_JOB_KEY(project.id), created.id);
+      await deleteItem(REQUEST_KEY(storageNamespace, project.id));
+      await setItem(ACTIVE_JOB_KEY(storageNamespace, project.id), created.id);
       setJob(created);
       notify('info', 'Copia en marcha', 'Puedes seguir usando la app. Te avisaremos cuando termine.');
     } catch (error) {
