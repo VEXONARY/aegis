@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from modules.identity.presentation import presenters
+from shared.infrastructure.config import settings
 from shared.presentation.dependencies import app_module, get_current_user
 from shared.presentation.rate_limit import client_address, limiter
 
@@ -48,6 +49,14 @@ def _text(data: dict, key: str) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _require_public_registration() -> None:
+    if not settings().public_registration_enabled:
+        raise HTTPException(
+            status_code=403,
+            detail="El registro público está deshabilitado en esta instancia.",
+        )
+
+
 @router.post("/register")
 @limiter.limit("10/hour")
 async def register(request: Request, m: AppModule = Depends(app_module)):
@@ -57,6 +66,7 @@ async def register(request: Request, m: AppModule = Depends(app_module)):
     correo. Si el usuario o el correo ya tienen una cuenta confirmada,
     responde 409 con el motivo.
     """
+    _require_public_registration()
     data = await _json_body(request)
     m.identity.register.execute(
         _text(data, "username"), _text(data, "email"),
@@ -75,6 +85,7 @@ async def availability(request: Request, m: AppModule = Depends(app_module)):
     correo no quede en la URL ni en los registros de acceso. Cada campo vale
     true (libre), false (en uso) o null (no se envió).
     """
+    _require_public_registration()
     data = await _json_body(request)
     return m.identity.check_availability.execute(_text(data, "username"), _text(data, "email"))
 
@@ -94,6 +105,7 @@ async def verify_email(request: Request, m: AppModule = Depends(app_module)):
 @limiter.limit("10/hour")
 async def resend_code(request: Request, m: AppModule = Depends(app_module)):
     """Envía un código nuevo si la cuenta está pendiente (respuesta uniforme)."""
+    _require_public_registration()
     data = await _json_body(request)
     m.identity.resend_code.execute(_text(data, "email"))
     return JSONResponse({"detail": RESEND_ACCEPTED}, status_code=202)
