@@ -20,7 +20,8 @@ export type DumpResult = {
 type NativeModule = {
   version(): Promise<string>;
   dump(params: DumpParams, fileName: string): Promise<DumpResult>;
-  upload(url: string, filePath: string, accessToken: string, pgDumpVersion: string): Promise<{ status: number; body: string }>;
+  testConnection(params: DumpParams): Promise<{ ok: boolean; latency_ms: number; detail: string }>;
+  upload(url: string, filePath: string, accessToken: string, pgDumpVersion: string, idempotencyKey: string): Promise<{ status: number; body: string }>;
 };
 
 const native = requireNativeModule<NativeModule>('AegisPgDump');
@@ -35,7 +36,12 @@ export function dump(params: DumpParams, fileName: string): Promise<DumpResult> 
   return native.dump(params, fileName);
 }
 
+/** Prueba autenticación y acceso al esquema desde este teléfono sin persistir datos. */
+export function testConnection(params: DumpParams) {
+  return native.testConnection(params);
+}
+
 /** Sube un volcado sin seguir redirecciones que pudieran reenviar la sesión a otro origen. */
-export function upload(url: string, filePath: string, accessToken: string, pgDumpVersion: string) {
-  return native.upload(url, filePath, accessToken, pgDumpVersion);
+export function upload(url: string, filePath: string, accessToken: string, pgDumpVersion: string, idempotencyKey: string) {
+  return native.upload(url, filePath, accessToken, pgDumpVersion, idempotencyKey);
 }
