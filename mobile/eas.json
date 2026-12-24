@@ -1,11 +1,10 @@
 {
   "cli": {
     "version": ">= 18.0.0",
-    "appVersionSource": "remote"
+    "appVersionSource": "local"
   },
   "build": {
     "preview": {
-      "environment": "preview",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
