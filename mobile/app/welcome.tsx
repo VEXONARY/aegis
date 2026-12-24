@@ -4,6 +4,7 @@ import { Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
+import { api } from '@/services/api';
 import { theme } from '@/theme';
 
 const mark = require('@/assets/aegis.png');
@@ -23,7 +24,16 @@ export default function WelcomeScreen() {
   const word = useRef(new Animated.Value(start)).current;
   const actions = useRef(new Animated.Value(start)).current;
   const [done, setDone] = useState(played);
+  const [publicRegistrationEnabled, setPublicRegistrationEnabled] = useState(false);
   const sequence = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    void api.instanceInfo().then((info) => {
+      if (mounted) setPublicRegistrationEnabled(info.public_registration_enabled);
+    }).catch(() => undefined);
+    return () => { mounted = false; };
+  }, []);
 
   useEffect(() => {
     if (played) return;
@@ -83,8 +93,12 @@ export default function WelcomeScreen() {
       </Pressable>
       <Animated.View style={[styles.actions, actionsStyle]} pointerEvents={done ? 'auto' : 'none'}>
         <AppButton title="Iniciar sesión" icon="log-in-outline" onPress={() => router.push('/login')} />
-        <View style={styles.gap} />
-        <AppButton title="Crear cuenta" icon="person-add-outline" variant="secondary" onPress={() => router.push('/register')} />
+        {publicRegistrationEnabled && (
+          <>
+            <View style={styles.gap} />
+            <AppButton title="Crear cuenta" icon="person-add-outline" variant="secondary" onPress={() => router.push('/register')} />
+          </>
+        )}
       </Animated.View>
     </SafeAreaView>
   );
