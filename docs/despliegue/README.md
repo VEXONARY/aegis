@@ -44,6 +44,12 @@ printf '%s' 'https://aegis.ejemplo.com/api' | docker compose \
 
 La app consulta `/api/instance`, comprueba la compatibilidad e identidad de la instancia y muestra el dominio antes de continuar. Las APK de distribución ya no dependen de una URL compilada. El valor opcional `EXPO_PUBLIC_API_URL` se reserva para desarrollo.
 
+## Elegir el ejecutor de PostgreSQL
+
+En Android, «Este Android» ejecuta `pg_dump` desde el teléfono. Sirve para una base de la LAN o Tailscale que el teléfono alcance directamente. El teléfono también necesita acceso al servidor HTTPS de Aegis para enviar la copia. No añadas la red de PostgreSQL a `CONNECTION_ALLOWED_NETWORKS` si solo la alcanza el teléfono.
+
+«Mi servidor» ejecuta `pg_dump` en el host de Aegis. Para destinos privados, autoriza CIDR concretos en `CONNECTION_ALLOWED_NETWORKS` y deja `CONNECTION_ALLOWED_PORTS` en `5432` salvo que el proveedor use otro puerto conocido. El contenedor también necesita una ruta y DNS funcionales hacia esa red. La autorización de CIDR no crea conectividad Tailscale ni abre el cortafuegos.
+
 ## Variables necesarias
 
 Define la conexión a la base (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`), `ENCRYPTION_KEY`, `BACKUP_ENCRYPTION_KEY` y `SESSION_SECRET` en el entorno privado del servidor. Configura `BACKUP_DIR`; si se usa almacenamiento remoto, añade las variables `OFFSITE_*`.
