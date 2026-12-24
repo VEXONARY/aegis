@@ -14,6 +14,7 @@ import Notice from '@/components/Notice';
 import PostgresConnectionForm, { ConnectionErrors, defaultPostgresConnectionFields, validateConnection } from '@/components/PostgresConnectionForm';
 import SwitchRow, { RestoreOptions } from '@/components/SwitchRow';
 import { friendlyError } from '@/services/messages';
+import { testDevicePostgresConnection } from '@/services/deviceConnection';
 import { loadDeviceCredentials, removeDeviceCredentials, saveDeviceCredentials } from '@/services/deviceCredentials';
 import type { DeviceCredentials } from '@/services/deviceCredentials';
 import { getProject, Project, testPostgresConnection, updateProject } from '@/services/projects';
@@ -83,10 +84,19 @@ export default function EditProjectScreen() {
   }
 
   async function testConnection() {
-    if (!project || runner === 'device' || !checkConnectionFields()) return;
+    if (!project || !checkConnectionFields()) return;
     setTesting(true);
     setResult(null);
     try {
+      if (runner === 'device') {
+        if (Platform.OS !== 'android') {
+          setResult({ ok: false, message: 'La prueba de esta conexión está disponible en el Android que ejecutará la copia.' });
+          return;
+        }
+        const response = await testDevicePostgresConnection(connection);
+        setResult({ ok: response.ok, latency: response.latency_ms, detail: response.detail });
+        return;
+      }
       const response = await testPostgresConnection(request, { connection_fields: connection, provider: project.provider, project_id: Number(id) });
       setResult(response.ok ? { ok: true, latency: response.latency_ms, version: response.server_version, detail: response.detalle } : { ok: false, detail: response.detalle });
     } catch (error) {
@@ -223,7 +233,14 @@ export default function EditProjectScreen() {
                     passwordHint={project.connection_info?.has_password ? 'Déjala vacía para mantener la contraseña actual.' : undefined}
                   />
                   {runner === 'device' ? (
-                    <View style={styles.notice}><Notice tone="info" icon="phone-portrait-outline" title="Copia desde este Android" message="Este teléfono ejecutará pg_dump y la contraseña se queda en su almacenamiento seguro. Para 127.0.0.1, usa la IP LAN o Tailscale del equipo donde está PostgreSQL." /></View>
+                    <>
+                      <View style={styles.notice}><Notice tone="info" icon="phone-portrait-outline" title="Copia desde Android" message="El teléfono que ejecute la copia necesita una ruta a PostgreSQL y guarda su contraseña en almacenamiento seguro. Para 127.0.0.1, usa la IP LAN o Tailscale del equipo donde está PostgreSQL." /></View>
+                      {Platform.OS === 'android' ? (
+                        <ConnectionCheck executor="device" result={result} testing={testing} onTest={() => void testConnection()} />
+                      ) : (
+                        <Notice tone="info" title="Prueba disponible en Android" message="Abre estos ajustes en el teléfono Android que ejecutará la copia para comprobar la conexión." />
+                      )}
+                    </>
                   ) : <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />}
                 </>
               ) : (
