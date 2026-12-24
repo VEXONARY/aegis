@@ -13,7 +13,7 @@ export type Project = {
     port?: number;
     maintenance_db?: string;
     username?: string;
-    sslmode?: string;
+    sslmode?: PostgresSslMode;
     has_password?: boolean;
   };
   account_id?: number | null;
@@ -55,13 +55,15 @@ export async function listProjects(request: SessionRequest, estado: 'activos' | 
   return request<Project[]>('/projects?estado=' + estado);
 }
 
+export type PostgresSslMode = 'disable' | 'allow' | 'prefer' | 'require' | 'verify-ca' | 'verify-full';
+
 export type PostgresConnectionFields = {
   host: string;
   port: string;
   maintenance_db: string;
   username: string;
   password: string;
-  sslmode: string;
+  sslmode: PostgresSslMode;
 };
 
 export async function testPostgresConnection(

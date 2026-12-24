@@ -1,5 +1,5 @@
 import { deleteItem, getItem, setItem } from './storage';
-import type { PostgresConnectionFields } from './projects';
+import type { PostgresConnectionFields, PostgresSslMode } from './projects';
 
 export type DeviceCredentials = {
   host: string;
@@ -7,7 +7,7 @@ export type DeviceCredentials = {
   database: string;
   user: string;
   password: string;
-  sslmode: string;
+  sslmode: PostgresSslMode;
 };
 
 const key = (projectId: number) => `device.pg.${projectId}`;
