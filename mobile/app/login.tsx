@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
@@ -23,11 +23,23 @@ export default function LoginScreen() {
   const [codeRequired, setCodeRequired] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [publicRegistrationEnabled, setPublicRegistrationEnabled] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
   const passwordRef = useRef<FieldHandle>(null);
   const codeRef = useRef<FieldHandle>(null);
 
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
   const ready = Boolean(emailLooksValid && password && (!codeRequired || code.trim().length >= 6));
+
+  useEffect(() => {
+    let mounted = true;
+    void api.instanceInfo().then((info) => {
+      if (!mounted) return;
+      setPublicRegistrationEnabled(info.public_registration_enabled);
+      setMaintenanceMode(info.maintenance_mode);
+    }).catch(() => undefined);
+    return () => { mounted = false; };
+  }, []);
 
   async function submit() {
     if (!ready || loading) return;
@@ -62,12 +74,15 @@ export default function LoginScreen() {
           <Pressable accessibilityRole="link" hitSlop={6} onPress={() => { if (email.trim()) setPendingEmail(email); router.push('/forgot-password'); }} style={styles.link}>
             <Text style={styles.linkText}>¿La olvidaste?</Text>
           </Pressable>
-          <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/register')} style={styles.link}>
-            <Text style={styles.linkText}>Crear cuenta</Text>
-          </Pressable>
+          {publicRegistrationEnabled && (
+            <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/register')} style={styles.link}>
+              <Text style={styles.linkText}>Crear cuenta</Text>
+            </Pressable>
+          )}
         </View>
       }
     >
+      {maintenanceMode && <View style={styles.notice}><Notice tone="warning" icon="construct-outline" title="Aegis está en mantenimiento" message="El inicio de sesión y las escrituras están pausados temporalmente." /></View>}
       {justReset && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu contraseña se cambió" message="Entra con tu contraseña nueva. Cerramos tus otras sesiones por seguridad." /></View>}
       {justVerified && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu contraseña para entrar." /></View>}
       <Field
