@@ -52,6 +52,9 @@ class Settings:
         self.throttle_block_seconds: int = self._int_env("THROTTLE_BLOCK_SECONDS", 120)
 
         self.session_secret: str = self._required("SESSION_SECRET")
+        self.instance_id: str | None = self._optional_file("INSTANCE_ID")
+        self.public_registration_enabled: bool = self._bool_env("PUBLIC_REGISTRATION_ENABLED", False)
+        self.maintenance_mode: bool = self._bool_env("MAINTENANCE_MODE", False)
 
         # Cadena de conexión de psycopg para la base de la app (URL o «clave=valor»).
         self.database_url: str = self._database_conninfo()
@@ -122,11 +125,40 @@ class Settings:
     def _required(name: str) -> str:
         value = os.getenv(name, "").strip()
         if not value:
+            secret_file = os.getenv(f"{name}_FILE", "").strip()
+            if secret_file:
+                try:
+                    value = Path(secret_file).read_text(encoding="utf-8").strip()
+                except OSError:
+                    raise RuntimeError(
+                        f"No se pudo leer el archivo de secreto configurado en {name}_FILE."
+                    ) from None
+        if not value:
             raise RuntimeError(
                 f"Falta la variable de entorno obligatoria {name!r}. "
-                "Revisa el archivo .env (usa .env.example como plantilla)."
+                f"Revisa el archivo .env o define {name} o un archivo mediante {name}_FILE."
             )
         return value
+
+    @staticmethod
+    def _optional_file(name: str) -> str | None:
+        value = os.getenv(name, "").strip()
+        secret_file = os.getenv(f"{name}_FILE", "").strip()
+        if not value and secret_file:
+            try:
+                value = Path(secret_file).read_text(encoding="utf-8").strip()
+            except OSError:
+                raise RuntimeError(
+                    f"No se pudo leer el archivo de configuración indicado en {name}_FILE."
+                ) from None
+        return value or None
+
+    @staticmethod
+    def _bool_env(name: str, default: bool) -> bool:
+        value = os.getenv(name)
+        if value is None or not value.strip():
+            return default
+        return value.strip().lower() in {"1", "true", "yes", "on"}
 
     @classmethod
     def _fernet_key(cls, name: str) -> str:
