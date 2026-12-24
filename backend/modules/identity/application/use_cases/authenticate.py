@@ -1,4 +1,4 @@
-"""Caso de uso: validar correo + contraseña."""
+"""Caso de uso: validar nombre de usuario o correo junto con la contraseña."""
 
 from __future__ import annotations
 
@@ -41,14 +41,13 @@ class Authenticate:
 
 
 def find_by_identifier(users: UserRepository, identifier: str) -> AppUser | None:
-    """Busca la cuenta por correo, sin distinguir mayúsculas.
-
-    El login solo admite correo: un nombre de usuario nunca encuentra cuenta.
-    """
+    """Busca la cuenta por nombre de usuario o por correo, sin distinguir mayúsculas."""
     identifier = (identifier or "").strip()
-    if not looks_like_email(identifier):
+    if not identifier:
         return None
-    return users.find_by_email(identifier)
+    if looks_like_email(identifier):
+        return users.find_by_email(identifier)
+    return users.find_by_username(identifier)
 
 
 def lockout_key(users: UserRepository, identifier: str) -> str:
