@@ -1,6 +1,6 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-import { ApiError, api, ConnectedServer, getDevelopmentApiBaseUrl, setApiBaseUrl, verifyExpectedServer, verifyServer, waitForServerOperations, MobileUser, SessionTokens } from './api';
+import { ApiError, api, ConnectedServer, getConfiguredApiBaseUrl, setApiBaseUrl, verifyExpectedServer, verifyServer, waitForServerOperations, MobileUser, SessionTokens } from './api';
 import { deleteItem, getItem, setItem } from './storage';
 
 const ACTIVE_SERVER_KEY = 'server.active.v1';
@@ -122,10 +122,10 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
         let activeServer = savedServer;
         if (!activeServer) {
-          const developmentUrl = getDevelopmentApiBaseUrl();
-          if (developmentUrl) {
+          const configuredUrl = getConfiguredApiBaseUrl();
+          if (configuredUrl) {
             try {
-              activeServer = await verifyServer(developmentUrl);
+              activeServer = await verifyServer(configuredUrl);
               await setItem(ACTIVE_SERVER_KEY, JSON.stringify(activeServer));
             } catch {
               activeServer = null;
