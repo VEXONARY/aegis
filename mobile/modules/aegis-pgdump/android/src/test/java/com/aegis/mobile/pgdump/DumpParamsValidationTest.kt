@@ -2,6 +2,8 @@ package com.aegis.mobile.pgdump
 
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DumpParamsValidationTest {
@@ -36,5 +38,32 @@ class DumpParamsValidationTest {
     @Test
     fun rejectsUrlsInHostField() {
         assertNotNull(DumpParamsValidation.error(params(host = "postgresql://db.example.invalid/app")))
+    }
+
+    @Test
+    fun localConnectionCheckUsesTheSameCredentialsWithoutSavingData() {
+        val value = params()
+        val args = PgDumpArgs.connectionTest(value)
+        assertTrue(args.contains("--schema-only"))
+        assertTrue(args.contains("-f"))
+        assertTrue(args.contains("/dev/null"))
+        assertFalse(args.contains(value.password))
+        assertTrue(PgDumpArgs.env(value).containsKey("PGPASSWORD"))
+    }
+
+    @Test
+    fun parserRejectsInvalidNativeConnectionParameters() {
+        assertTrue(DumpParamsInput.parse(mapOf(
+            "host" to "db.example.invalid",
+            "port" to 5432,
+            "database" to "app",
+            "user" to "backup_user",
+        )).host.isNotBlank())
+        try {
+            DumpParamsInput.parse(mapOf("host" to "db.example.invalid", "port" to "5432"))
+            throw AssertionError("A string port should be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("número entero"))
+        }
     }
 }
