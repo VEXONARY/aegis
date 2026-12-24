@@ -1,8 +1,7 @@
 services:
   backend:
     build: ./backend
-    image: aegis:latest
-    container_name: aegis
+    image: ${AEGIS_IMAGE_NAME:-aegis}:${AEGIS_IMAGE_TAG:-local}
     restart: unless-stopped
     user: "1000:1000"
     env_file: ./backend/.env
@@ -22,7 +21,7 @@ services:
     tmpfs:
       - /tmp
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=5)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/ready', timeout=5)"]
       interval: 30s
       timeout: 5s
       retries: 3
