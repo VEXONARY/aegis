@@ -66,7 +66,7 @@ def test_login_bloqueado_responde_igual_que_credencial_mala(db, monkeypatch):
             "email": "admin@ejemplo.com", "password": "AdminPass-12345"},
         )
         assert r.status_code == 401
-        assert r.json()["detail"] == "Correo o contraseña incorrectos."
+        assert r.json()["detail"] == "Usuario o contraseña incorrectos."
 
 
 # Review Focus 3: el estado del bloqueo vive en AppModule y se descarta
