@@ -154,13 +154,15 @@ async def reset_password(request: Request, m: AppModule = Depends(app_module)):
 @limiter.limit("5/minute")
 @limiter.limit("60/hour")
 async def login(request: Request, m: AppModule = Depends(app_module)):
-    """Inicia sesión con correo y contraseña (solo cuentas verificadas).
+    """Inicia sesión con nombre de usuario o correo y contraseña.
 
-    Solo se acepta el correo, nunca el nombre de usuario. «identifier» se
-    admite como sinónimo de «email» para versiones anteriores de la app.
+    El cliente actual envía «username». «identifier» y «email» se mantienen
+    como alias para versiones anteriores y clientes que usan correo.
     """
     data = await _json_body(request)
-    identifier = (_text(data, "email") or _text(data, "identifier")).strip()
+    identifier = (
+        _text(data, "username") or _text(data, "identifier") or _text(data, "email")
+    ).strip()
     result = m.identity.login.execute(
         identifier, _text(data, "password"), _text(data, "code"), client_address(request)
     )
