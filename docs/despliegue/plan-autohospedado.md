@@ -4,9 +4,9 @@
 
 ## Objetivo y alcance
 
-Cada persona o equipo podrá clonar una versión publicada, levantar su propia instancia y vincular la misma app móvil a su servidor. Cada instalación controla sus cuentas, claves, catálogo PostgreSQL, destinos autorizados y archivos de copia. Quien mantiene el repositorio distribuye el software y las actualizaciones. El operador de cada instancia administra su disponibilidad y recuperación.
+Cada persona o equipo podrá clonar una versión publicada, levantar su propia instancia y compilar la app con la dirección de esa API. Quienes instalen esa compilación entran con su nombre de usuario y contraseña, sin escribir la URL. Cada instalación controla sus cuentas, claves, catálogo PostgreSQL, destinos autorizados y archivos de copia. Quien mantiene el repositorio distribuye el software y las actualizaciones. El operador de cada instancia administra su disponibilidad y recuperación.
 
-La primera versión cubrirá una instancia activa por cliente, un administrador local inicial y los dos ejecutores existentes. El servidor de la instancia podrá programar copias aunque el teléfono esté apagado. Android podrá iniciar copias manuales desde redes que solo alcance el teléfono. La app seguirá necesitando su API para autenticarse, consultar el historial y guardar la copia. El funcionamiento completamente desconectado queda fuera de esta entrega.
+La primera versión cubrirá una instancia predeterminada por compilación, un administrador local inicial y los dos ejecutores existentes. El servidor de la instancia podrá programar copias aunque el teléfono esté apagado. Android podrá iniciar copias manuales desde redes que solo alcance el teléfono. La app seguirá necesitando su API para autenticarse, consultar el historial y guardar la copia. El operador aún podrá cambiar la instancia desde ajustes. El funcionamiento completamente desconectado queda fuera de esta entrega.
 
 ## Cómo elegir dónde ejecutar la copia
 
@@ -59,10 +59,10 @@ Estos cambios deben preceder a las pruebas con datos reales.
 
 **Aceptación comprobada.** Dos instalaciones de ensayo respondieron listas en puertos distintos, conservaron IDs diferentes, permitieron alta local sin cuenta central ni correo, rechazaron en B el token de A y mantuvieron el modo de mantenimiento tras reiniciar. Los volúmenes temporales se eliminaron al terminar la prueba.
 
-## Fase 3 · Una app para todas las instalaciones
+## Fase 3 · Configurar la app para cada instalación
 
-- [x] Añadir «Conectar a mi servidor» antes del inicio de sesión. Admite URL manual y QR local sin tokens ni contraseñas. Comprueba HTTPS en producción, compatibilidad e identidad de instancia antes de mostrar el dominio y pedir credenciales.
-- [x] Sustituir la URL fija de [api.ts](../../mobile/services/api.ts) y la dirección de prueba de [EAS](../../mobile/eas.json) por configuración en tiempo de ejecución. Las peticiones y descargas rechazan redirecciones, y la subida nativa evita seguirlas. La variable de compilación queda reservada al desarrollo.
+- [x] Configurar una URL HTTPS por clon durante la compilación. La app valida compatibilidad e identidad de instancia al arrancar. El inicio de sesión pide nombre de usuario y contraseña, sin solicitar una URL. El operador conserva el cambio de instancia en ajustes.
+- [x] Sustituir la URL fija de [api.ts](../../mobile/services/api.ts) y la dirección de prueba de [EAS](../../mobile/eas.json) por configuración mediante `EXPO_PUBLIC_API_URL` en cada clon. Las peticiones y descargas rechazan redirecciones, y la subida nativa evita seguirlas. La misma configuración sirve para desarrollo y producción.
 - [x] Separar [sesiones](../../mobile/services/session.tsx), [credenciales locales](../../mobile/services/deviceCredentials.ts), cachés y trabajos por servidor, instancia, usuario y proyecto. Antes de cambiar de servidor, la app espera las operaciones de red activas, cierra la sesión anterior si es posible y descarta de la interfaz sus sondeos de trabajos. Las claves heredadas sin servidor asociado se eliminan sin reutilizarlas.
 - [x] Diferenciar espera agotada, API inaccesible y sesión inválida. Permitir reintentar tras un corte de red sin borrar la sesión por un fallo transitorio.
 - [ ] Firmar una distribución con versión creciente y validar la transición de la instalación piloto. La APK actual es de depuración y conserva la versión 1.0.0.
