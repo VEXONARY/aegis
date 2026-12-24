@@ -45,7 +45,7 @@ const CONNECTION_HINTS: [RegExp, string][] = [
   [/caracteres no permitidos|host no es válido|modo de seguridad de la conexión/i, 'Revisa los datos de la conexión: hay caracteres que no se pueden usar.'],
   [/password authentication failed|contraseña|autenticaci/i, 'El usuario o la contraseña no son correctos.'],
   [/could not translate host|name or service not known|getaddrinfo|nodename|no such host|resolver/i, 'No encontramos ese servidor. Revisa la dirección.'],
-  [/timed? ?out|tiempo de espera|timeout/i, 'El servidor tardó demasiado en responder. Comprueba que esté encendido y accesible desde internet.'],
+  [/timed? ?out|tiempo de espera|timeout/i, 'El servidor tardó demasiado en responder. Comprueba que esté encendido y accesible desde el ejecutor elegido.'],
   [/connection refused|rechaz/i, 'El servidor rechazó la conexión. Revisa la dirección y el puerto.'],
   [/database .* does not exist|no existe la base|does not exist/i, 'El servidor no tiene una base con ese nombre.'],
   [/pg_hba|no permitido|not allowed|permission denied/i, 'El servidor no permite el acceso desde Aegis. Pide a quien lo administra que lo autorice.'],
