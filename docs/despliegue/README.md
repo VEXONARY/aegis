@@ -32,6 +32,18 @@ Este procedimiento es solo para un clon nuevo. Mantén cada instancia en su prop
 
 El registro público queda desactivado por defecto. Para abrirlo deliberadamente, cambia `PUBLIC_REGISTRATION_ENABLED` en la configuración local de backend. `/api/health` indica que el proceso responde y `/api/ready` comprueba el catálogo, migraciones, almacenamiento y herramientas PostgreSQL. `/api/instance` informa la versión de API, el identificador persistente de la instancia y sus estados públicos. `MAINTENANCE_MODE=true` detiene el planificador y los workers, y bloquea peticiones que escriben.
 
+## Conectar la app móvil
+
+En la pantalla inicial, elige «Conectar a mi servidor» y escribe la URL HTTPS publicada para esa API. También puedes escanear un QR que contenga solo esa URL. El QR se puede generar localmente desde el contenedor, sin incluir usuarios, contraseñas ni tokens.
+
+```sh
+printf '%s' 'https://aegis.ejemplo.com/api' | docker compose \
+  -p aegis-mi-equipo -f docker-compose.yml -f docker-compose.internal-postgres.yml \
+  run --rm --no-deps -T --entrypoint qr backend --ascii
+```
+
+La app consulta `/api/instance`, comprueba la compatibilidad e identidad de la instancia y muestra el dominio antes de continuar. Las APK de distribución ya no dependen de una URL compilada. El valor opcional `EXPO_PUBLIC_API_URL` se reserva para desarrollo.
+
 ## Variables necesarias
 
 Define la conexión a la base (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_SSLMODE`), `ENCRYPTION_KEY`, `BACKUP_ENCRYPTION_KEY` y `SESSION_SECRET` en el entorno privado del servidor. Configura `BACKUP_DIR`; si se usa almacenamiento remoto, añade las variables `OFFSITE_*`.
