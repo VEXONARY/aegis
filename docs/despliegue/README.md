@@ -32,9 +32,11 @@ Este procedimiento es solo para un clon nuevo. Mantén cada instancia en su prop
 
 El registro público queda desactivado por defecto. Para abrirlo deliberadamente, cambia `PUBLIC_REGISTRATION_ENABLED` en la configuración local de backend. `/api/health` indica que el proceso responde y `/api/ready` comprueba el catálogo, migraciones, almacenamiento y herramientas PostgreSQL. `/api/instance` informa la versión de API, el identificador persistente de la instancia y sus estados públicos. `MAINTENANCE_MODE=true` detiene el planificador y los workers, y bloquea peticiones que escriben.
 
-## Conectar la app móvil
+## Configurar la app móvil
 
-En la pantalla inicial, elige «Conectar a mi servidor» y escribe la URL HTTPS publicada para esa API. También puedes escanear un QR que contenga solo esa URL. El QR se puede generar localmente desde el contenedor, sin incluir usuarios, contraseñas ni tokens.
+Cada clon configura `EXPO_PUBLIC_API_URL` en `mobile/.env` antes de compilar. Para EAS, define esa variable en el entorno del perfil de compilación. La dirección debe ser HTTPS en una compilación de producción. La app verifica `/api/instance` al arrancar y el usuario entra con su nombre de usuario y contraseña. La dirección no se solicita durante el inicio de sesión.
+
+El operador puede cambiar la instancia desde **Mi cuenta → Cambiar**. Esa opción queda fuera del flujo habitual de acceso. También puede escanear un QR con la dirección de la API. El QR se puede generar localmente desde el contenedor, sin incluir usuarios, contraseñas ni tokens.
 
 ```sh
 printf '%s' 'https://aegis.ejemplo.com/api' | docker compose \
@@ -42,7 +44,7 @@ printf '%s' 'https://aegis.ejemplo.com/api' | docker compose \
   run --rm --no-deps -T --entrypoint qr backend --ascii
 ```
 
-La app consulta `/api/instance`, comprueba la compatibilidad e identidad de la instancia y muestra el dominio antes de continuar. Las APK de distribución ya no dependen de una URL compilada. El valor opcional `EXPO_PUBLIC_API_URL` se reserva para desarrollo.
+La app consulta `/api/instance` y comprueba la compatibilidad e identidad de la instancia configurada. Como `EXPO_PUBLIC_API_URL` queda incluida en el binario, es configuración pública de despliegue y no debe llevar credenciales. Cambiarla en una instalación nueva requiere volver a compilar su app.
 
 ## Elegir el ejecutor de PostgreSQL
 
