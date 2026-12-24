@@ -6,14 +6,14 @@ import AppButton from '@/components/AppButton';
 import AuthSheet from '@/components/AuthSheet';
 import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
-import { ApiError, api } from '@/services/api';
+import { ApiError, api, withVerifiedServer } from '@/services/api';
 import { friendlyError } from '@/services/messages';
 import { clearPendingEmail, getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function LoginScreen() {
-  const { signIn } = useSession();
+  const { signIn, server } = useSession();
   const params = useLocalSearchParams<{ verified?: string; reset?: string }>();
   const justVerified = params.verified === '1';
   const justReset = params.reset === '1';
@@ -33,20 +33,24 @@ export default function LoginScreen() {
 
   useEffect(() => {
     let mounted = true;
+    if (!server) return () => { mounted = false; };
     void api.instanceInfo().then((info) => {
       if (!mounted) return;
       setPublicRegistrationEnabled(info.public_registration_enabled);
       setMaintenanceMode(info.maintenance_mode);
     }).catch(() => undefined);
     return () => { mounted = false; };
-  }, []);
+  }, [server]);
 
   async function submit() {
     if (!ready || loading) return;
     setError('');
     setLoading(true);
     try {
-      await signIn(await api.login(email.trim(), password, code.trim()));
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      await withVerifiedServer(server, async () => {
+        await signIn(await api.login(email.trim(), password, code.trim()));
+      });
       clearPendingEmail();
       router.replace('/(tabs)');
     } catch (cause) {
@@ -64,6 +68,15 @@ export default function LoginScreen() {
     }
   }
 
+  if (!server) {
+    return (
+      <AuthSheet back backdropBack compact title="Conecta tu servidor">
+        <Notice tone="info" icon="link-outline" title="Elige tu instancia de Aegis" message="La app verifica el dominio y la compatibilidad antes de pedir tus credenciales." />
+        <View style={styles.notice}><AppButton title="Conectar a mi servidor" icon="arrow-forward" onPress={() => router.push('/connect-server')} /></View>
+      </AuthSheet>
+    );
+  }
+
   return (
     <AuthSheet
       back
@@ -79,9 +92,13 @@ export default function LoginScreen() {
               <Text style={styles.linkText}>Crear cuenta</Text>
             </Pressable>
           )}
+          <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/connect-server')} style={styles.link}>
+            <Text style={styles.linkText}>Cambiar servidor</Text>
+          </Pressable>
         </View>
       }
     >
+      {!server && <View style={styles.notice}><Notice tone="warning" icon="link-outline" title="Conecta tu servidor" message="Elige tu instancia de Aegis antes de iniciar sesión." /></View>}
       {maintenanceMode && <View style={styles.notice}><Notice tone="warning" icon="construct-outline" title="Aegis está en mantenimiento" message="El inicio de sesión y las escrituras están pausados temporalmente." /></View>}
       {justReset && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu contraseña se cambió" message="Entra con tu contraseña nueva. Cerramos tus otras sesiones por seguridad." /></View>}
       {justVerified && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu contraseña para entrar." /></View>}
