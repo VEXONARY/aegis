@@ -34,7 +34,7 @@ function SettingLink({ icon, title, text, onPress }: { icon: keyof typeof Ionico
 }
 
 export default function SettingsScreen() {
-  const { user, signOut } = useSession();
+  const { user, server, signOut } = useSession();
   const { confirm, notify } = useFeedback();
 
   async function handleLogout() {
@@ -48,6 +48,19 @@ export default function SettingsScreen() {
     if (!ok) return;
     await signOut();
     notify('info', 'Sesión cerrada', 'Hasta pronto.');
+  }
+
+  async function handleChangeServer() {
+    const ok = await confirm({
+      title: 'Cambiar servidor',
+      message: 'Se cerrará tu sesión actual. Tus conexiones y trabajos locales se mantendrán separados por servidor.',
+      confirmLabel: 'Continuar',
+      cancelLabel: 'Seguir aquí',
+      icon: 'swap-horizontal-outline',
+    });
+    if (!ok) return;
+    await signOut();
+    router.replace('/connect-server');
   }
 
   const initial = (user?.username || 'A').slice(0, 1).toUpperCase();
@@ -65,6 +78,17 @@ export default function SettingsScreen() {
             </View>
             <Ionicons name="create-outline" size={20} color={theme.colors.secondary} />
           </Pressable>
+
+          {server && (
+            <View style={styles.server}>
+              <View style={styles.serverIcon}><Ionicons name="server-outline" size={21} color={theme.colors.secondary} /></View>
+              <View style={styles.profileCopy}>
+                <Text style={styles.rowTitle}>Tu servidor</Text>
+                <Text style={styles.rowText} numberOfLines={1}>{new URL(server.apiBaseUrl).host}</Text>
+              </View>
+              <AppButton title="Cambiar" icon="swap-horizontal-outline" size="compact" variant="secondary" onPress={() => void handleChangeServer()} />
+            </View>
+          )}
 
           <Text style={styles.sectionTitle}>Seguridad</Text>
           <View style={styles.group}>
@@ -113,6 +137,8 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
   title: { color: theme.colors.text, ...theme.type.display, marginBottom: 20 },
   profile: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: theme.radius.large, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
+  server: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, marginTop: 12, borderRadius: theme.radius.medium, backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border },
+  serverIcon: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 20, backgroundColor: theme.colors.surfaceSoft },
   avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' },
   initial: { color: theme.colors.white, fontSize: 22, fontWeight: '800' },
   profileCopy: { flex: 1 },
