@@ -1,6 +1,6 @@
 # Plan de migración a Aegis autohospedado
 
-**Estado en curso.** La fase 1 está implementada y tiene pruebas automatizadas. La fase 2 pasó la instalación de dos clones limpios, alta local de administradores, aislamiento de sesiones, readiness y persistencia del modo de mantenimiento al reiniciar. La verificación física de Android de la fase 1 y la recuperación de copias históricas de la instalación piloto siguen pendientes. La instancia piloto aún no se debe actualizar.
+**Estado en curso.** La fase 1 está implementada y tiene pruebas automatizadas. La fase 2 pasó la instalación de dos clones limpios, alta local de administradores, aislamiento de sesiones, readiness y persistencia del modo de mantenimiento al reiniciar. La fase 3 ya implementa conexión dinámica a instancias, validación de identidad, aislamiento local por servidor y transferencia sin redirecciones. Faltan las pruebas del APK en un Android físico y la matriz de cambio entre servidores. La recuperación de copias históricas de la instalación piloto sigue pendiente, por lo que esa instancia aún no se debe actualizar.
 
 ## Objetivo y alcance
 
@@ -61,12 +61,14 @@ Estos cambios deben preceder a las pruebas con datos reales.
 
 ## Fase 3 · Una app para todas las instalaciones
 
-- [ ] Añadir «Conectar a mi servidor» antes del inicio de sesión. Admitir URL manual y QR generado localmente, sin tokens ni contraseñas. Validar HTTPS, identidad y versión de API antes de pedir credenciales. Mostrar el dominio para confirmación.
-- [ ] Sustituir la URL fija de [api.ts](../../mobile/services/api.ts) y la dirección de prueba de [EAS](../../mobile/eas.json) por una configuración en tiempo de ejecución para todas las peticiones, descargas y subidas. Reservar la variable de compilación para desarrollo. No enviar credenciales a otro origen tras una redirección.
-- [ ] Separar [sesiones](../../mobile/services/session.tsx), [credenciales locales](../../mobile/services/deviceCredentials.ts), cachés y trabajos por origen validado, instancia, usuario y proyecto cuando corresponda. Hoy una clave de base solo incluye el ID del proyecto. Al cambiar de servidor, cerrar la sesión anterior y cancelar o terminar sus operaciones antes de activar la siguiente. Pedir nueva autenticación para datos antiguos sin identidad comprobable.
+- [x] Añadir «Conectar a mi servidor» antes del inicio de sesión. Admite URL manual y QR local sin tokens ni contraseñas. Comprueba HTTPS en producción, compatibilidad e identidad de instancia antes de mostrar el dominio y pedir credenciales.
+- [x] Sustituir la URL fija de [api.ts](../../mobile/services/api.ts) y la dirección de prueba de [EAS](../../mobile/eas.json) por configuración en tiempo de ejecución. Las peticiones y descargas rechazan redirecciones, y la subida nativa evita seguirlas. La variable de compilación queda reservada al desarrollo.
+- [x] Separar [sesiones](../../mobile/services/session.tsx), [credenciales locales](../../mobile/services/deviceCredentials.ts), cachés y trabajos por servidor, instancia, usuario y proyecto. Antes de cambiar de servidor, la app espera las operaciones de red activas, cierra la sesión anterior si es posible y descarta de la interfaz sus sondeos de trabajos. Las claves heredadas sin servidor asociado se eliminan sin reutilizarlas.
 - [ ] Diferenciar espera agotada, API inaccesible y sesión inválida. Permitir reintentar tras un corte de red sin borrar la sesión por un fallo transitorio. Publicar la APK firmada con versión creciente y verificar el paquete instalado durante el piloto.
 
-**Para avanzar**, cambiar entre A y B con la misma APK y los mismos IDs numéricos. Comprobar que ninguna petición, archivo, contraseña ni trabajo de A pasa a B. Repetir con dos cuentas en la misma instancia.
+**Verificación de código completada.** El tipado móvil, la compatibilidad de dependencias Expo, la exportación Android de producción, las pruebas Kotlin del módulo nativo y la prueba de `/api/instance` pasaron. La exportación comprobó que una URL de desarrollo ficticia no aparece en el bundle de producción. Quedan pendientes la APK firmada, su instalación y las pruebas físicas.
+
+**Para cerrar la fase**, cambiar entre A y B con la misma APK y los mismos IDs numéricos. Comprobar que ninguna petición, archivo, contraseña ni trabajo de A pasa a B. Repetir con dos cuentas en la misma instancia y verificar tanto LAN como Tailscale desde un Android físico.
 
 ## Fase 4 · Conexiones y copias verificables
 
