@@ -65,27 +65,34 @@ def setup_scheduler(m: AppModule, log: logging.Logger) -> AsyncIOScheduler:
 
 async def _serve(log: logging.Logger) -> None:
     cfg = settings()
-    m = get_app_module()
     app = create_app()
     server = uvicorn.Server(uvicorn.Config(
         app, host=cfg.api_host, port=cfg.api_port, log_level="info",
         # La app aplica ProxyHeadersMiddleware con FORWARDED_ALLOW_IPS.
         proxy_headers=False,
     ))
-    scheduler = setup_scheduler(m, log)
-    m.backups.scheduler.bind(scheduler)
-    m.backups.scheduler.resync()
-    jobs_task = asyncio.create_task(m.backups.requested_jobs_worker())
+    scheduler = None
+    jobs_task = None
+    if cfg.maintenance_mode:
+        log.warning("Modo de mantenimiento activo; planificador y worker de copias detenidos.")
+    else:
+        m = get_app_module()
+        scheduler = setup_scheduler(m, log)
+        m.backups.scheduler.bind(scheduler)
+        m.backups.scheduler.resync()
+        jobs_task = asyncio.create_task(m.backups.requested_jobs_worker())
     log.info("API escuchando en %s:%s", cfg.api_host, cfg.api_port)
     try:
         await server.serve()
     finally:
-        scheduler.shutdown(wait=False)
-        jobs_task.cancel()
-        try:
-            await jobs_task
-        except asyncio.CancelledError:
-            pass
+        if scheduler is not None:
+            scheduler.shutdown(wait=False)
+        if jobs_task is not None:
+            jobs_task.cancel()
+            try:
+                await jobs_task
+            except asyncio.CancelledError:
+                pass
         db_core.close_pool()
 
 
