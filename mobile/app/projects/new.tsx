@@ -14,6 +14,7 @@ import Notice from '@/components/Notice';
 import { RestoreOptions } from '@/components/SwitchRow';
 import PostgresConnectionForm, { ConnectionErrors, defaultPostgresConnectionFields, validateConnection } from '@/components/PostgresConnectionForm';
 import { friendlyError } from '@/services/messages';
+import { testDevicePostgresConnection } from '@/services/deviceConnection';
 import { archiveProject, createPostgresProject, testPostgresConnection } from '@/services/projects';
 import { saveDeviceCredentials } from '@/services/deviceCredentials';
 import { useSession } from '@/services/session';
@@ -64,11 +65,15 @@ export default function NewProjectScreen() {
   }
 
   async function testConnection() {
-    if (runner === 'device') return;
     if (!checkConnectionFields()) return;
     setTesting(true);
     setResult(null);
     try {
+      if (runner === 'device') {
+        const response = await testDevicePostgresConnection(connection);
+        setResult({ ok: response.ok, latency: response.latency_ms, detail: response.detail });
+        return;
+      }
       const response = await testPostgresConnection(request, { connection_fields: connection });
       setResult(response.ok ? { ok: true, latency: response.latency_ms, version: response.server_version, detail: response.detalle } : { ok: false, detail: response.detalle });
     } catch (error) {
@@ -136,7 +141,10 @@ export default function NewProjectScreen() {
               <BackupRunnerPicker value={runner} onChange={chooseRunner} />
               <PostgresConnectionForm value={connection} errors={errors} runner={runner} onChange={(next) => { setConnection(next); setResult(null); setErrors({}); }} />
               {runner === 'device' ? (
-                <View style={styles.runnerNotice}><Notice tone="info" icon="phone-portrait-outline" title="La copia se hará en este teléfono" message="Usa una IP accesible desde el teléfono, por ejemplo la IP de tu PC en Tailscale. 127.0.0.1 apunta al propio teléfono." /></View>
+                <>
+                  <View style={styles.runnerNotice}><Notice tone="info" icon="phone-portrait-outline" title="La copia se hará en este teléfono" message="Usa una IP accesible desde el teléfono, por ejemplo la IP de tu PC en Tailscale. 127.0.0.1 apunta al propio teléfono." /></View>
+                  <ConnectionCheck executor="device" result={result} testing={testing} onTest={() => void testConnection()} />
+                </>
               ) : <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />}
             </FormSection>
 
