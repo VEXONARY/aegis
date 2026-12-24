@@ -6,6 +6,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class AegisPgDumpModule : Module() {
@@ -32,36 +33,74 @@ class AegisPgDumpModule : Module() {
             }
         }
 
+        AsyncFunction("testConnection") { params: Map<String, Any?>, promise: Promise ->
+            val p = try {
+                DumpParamsInput.parse(params)
+            } catch (error: IllegalArgumentException) {
+                promise.reject("ERR_PARAMS", error.message ?: "Los datos de conexión no son válidos.", null)
+                return@AsyncFunction
+            }
+            thread(name = "pg_dump-test-connection") {
+                val startedAt = System.nanoTime()
+                var process: Process? = null
+                val output = StringBuilder()
+                try {
+                    val binary = File(context.applicationInfo.nativeLibraryDir, "libpg_dump.so")
+                    val builder = ProcessBuilder(listOf(binary.absolutePath) + PgDumpArgs.connectionTest(p))
+                        .redirectErrorStream(true)
+                    builder.environment().putAll(PgDumpArgs.env(p))
+                    builder.environment()["HOME"] = context.filesDir.absolutePath
+                    val child = builder.start()
+                    process = child
+                    child.outputStream.close()
+                    val reader = thread(name = "pg_dump-test-output", isDaemon = true) {
+                        try {
+                            child.inputStream.bufferedReader().forEachLine { line ->
+                                synchronized(output) { if (output.length < 64 * 1024) output.appendLine(line) }
+                            }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                    val completed = child.waitFor(15, TimeUnit.SECONDS)
+                    if (!completed) {
+                        child.destroyForcibly()
+                        reader.join(1_000)
+                        promise.resolve(mapOf(
+                            "ok" to false,
+                            "latency_ms" to ((System.nanoTime() - startedAt) / 1_000_000L),
+                            "detail" to "La conexión agotó el tiempo de espera de 15 segundos.",
+                        ))
+                        return@thread
+                    }
+                    reader.join(2_000)
+                    val detail = synchronized(output) { output.toString() }
+                    val ok = child.exitValue() == 0
+                    promise.resolve(mapOf(
+                        "ok" to ok,
+                        "latency_ms" to ((System.nanoTime() - startedAt) / 1_000_000L),
+                        "detail" to if (ok) "Conexión verificada desde este Android." else PgDumpErrors.friendly(detail, p.password),
+                    ))
+                } catch (_: Exception) {
+                    promise.resolve(mapOf(
+                        "ok" to false,
+                        "latency_ms" to ((System.nanoTime() - startedAt) / 1_000_000L),
+                        "detail" to "No se pudo probar la conexión desde este Android.",
+                    ))
+                } finally {
+                    process?.destroy()
+                }
+            }
+        }
+
         AsyncFunction("dump") { params: Map<String, Any?>, fileName: String, promise: Promise ->
             if (fileName.isBlank() || File(fileName).name != fileName || fileName.startsWith(".")) {
                 promise.reject("ERR_FILENAME", "Nombre de archivo no válido", null)
                 return@AsyncFunction
             }
-            val rawPort = params["port"]
-            if (rawPort != null && rawPort !is Number) {
-                promise.reject("ERR_PARAMS", "El puerto debe ser un número entero.", null)
-                return@AsyncFunction
-            }
-            val portValue = (rawPort as? Number)?.toDouble() ?: 5432.0
-            if (!portValue.isFinite() || portValue % 1.0 != 0.0 || portValue !in 1.0..65535.0) {
-                promise.reject("ERR_PARAMS", "El puerto debe estar entre 1 y 65535.", null)
-                return@AsyncFunction
-            }
-            val rawSslMode = params["sslmode"]
-            if (rawSslMode != null && rawSslMode !is String) {
-                promise.reject("ERR_PARAMS", "El modo SSL no es válido.", null)
-                return@AsyncFunction
-            }
-            val p = DumpParams(
-                host = params["host"] as? String ?: "",
-                port = portValue.toInt(),
-                database = params["database"] as? String ?: "",
-                user = params["user"] as? String ?: "",
-                password = params["password"] as? String ?: "",
-                sslmode = (rawSslMode as? String)?.lowercase() ?: "prefer",
-            )
-            DumpParamsValidation.error(p)?.let { message ->
-                promise.reject("ERR_PARAMS", message, null)
+            val p = try {
+                DumpParamsInput.parse(params)
+            } catch (error: IllegalArgumentException) {
+                promise.reject("ERR_PARAMS", error.message ?: "Los datos de conexión no son válidos.", null)
                 return@AsyncFunction
             }
             val dir = context.getExternalFilesDir(null) ?: context.filesDir
@@ -82,7 +121,7 @@ class AegisPgDumpModule : Module() {
             }
         }
 
-        AsyncFunction("upload") { url: String, filePath: String, accessToken: String, pgDumpVersion: String, promise: Promise ->
+        AsyncFunction("upload") { url: String, filePath: String, accessToken: String, pgDumpVersion: String, idempotencyKey: String, promise: Promise ->
             thread(name = "aegis-backup-upload") {
                 var connection: HttpURLConnection? = null
                 try {
@@ -110,6 +149,7 @@ class AegisPgDumpModule : Module() {
                     uploadConnection.setRequestProperty("Authorization", "Bearer $accessToken")
                     uploadConnection.setRequestProperty("Content-Type", "application/octet-stream")
                     uploadConnection.setRequestProperty("X-Pg-Dump-Version", pgDumpVersion)
+                    uploadConnection.setRequestProperty("Idempotency-Key", idempotencyKey)
                     uploadConnection.setFixedLengthStreamingMode(file.length())
                     file.inputStream().buffered().use { input ->
                         uploadConnection.outputStream.buffered().use { output -> input.copyTo(output) }
