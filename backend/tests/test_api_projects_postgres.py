@@ -387,7 +387,7 @@ def test_subida_de_backup_device_se_registra_en_historial(db, monkeypatch):
     monkeypatch.setattr(
         backup_runner,
         "store_device_dump",
-        lambda source, project_id, slug: BackupResult(
+        lambda source, project_id, slug, device_request_key=None: BackupResult(
             ok=True, tamaño_archivo=1234, ruta_archivo="/tmp/test.dump.enc"
         ),
     )
@@ -409,12 +409,18 @@ def test_subida_de_backup_device_se_registra_en_historial(db, monkeypatch):
             headers=headers,
         )
         project_id = created.json()["id"]
-        response = c.post(
-            f"/api/projects/{project_id}/device-backups",
-            content=b"fake custom dump",
-            headers={**headers, "Content-Type": "application/octet-stream", "X-Pg-Dump-Version": "pg_dump 18.7"},
-        )
+        upload_headers = {
+            **headers,
+            "Content-Type": "application/octet-stream",
+            "X-Pg-Dump-Version": "pg_dump 18.7",
+            "Idempotency-Key": "android-backup-request-0001",
+        }
+        response = c.post(f"/api/projects/{project_id}/device-backups", content=b"fake custom dump", headers=upload_headers)
         assert response.status_code == 201, response.text
+        retried = c.post(f"/api/projects/{project_id}/device-backups", content=b"same request", headers=upload_headers)
+        assert retried.status_code == 201, retried.text
+        assert retried.json()["history_id"] == response.json()["history_id"]
         history = c.get(f"/api/projects/{project_id}/history", headers=headers).json()
+        assert len(history["rows"]) == 1
         assert history["rows"][0]["origen"] == "device"
         assert history["rows"][0]["resultado"] == "ok"
