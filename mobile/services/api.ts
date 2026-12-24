@@ -41,7 +41,7 @@ export type ConnectedServer = {
   apiCompatibility: number;
 };
 
-const configuredApiUrl = __DEV__ ? process.env.EXPO_PUBLIC_API_URL?.trim() : undefined;
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
 function normalizeApiBaseUrl(value: string | undefined): string | null {
   if (!value) return null;
   try {
@@ -58,12 +58,12 @@ function normalizeApiBaseUrl(value: string | undefined): string | null {
   }
 }
 
-let activeApiBaseUrl = __DEV__ ? normalizeApiBaseUrl(configuredApiUrl) : null;
+let activeApiBaseUrl = normalizeApiBaseUrl(configuredApiUrl);
 let activeServerOperations = 0;
 const serverOperationWaiters = new Set<() => void>();
 
-/** Sin servidor activo, la app pide conexión manual y no recicla sesiones antiguas. */
-export const MISSING_SERVER = 'Conecta la app con tu servidor de Aegis para continuar.';
+/** Sin una instancia configurada, la app no puede iniciar sesión ni reutiliza sesiones antiguas. */
+export const MISSING_SERVER = 'Esta app todavía no tiene configurado un servidor de Aegis.';
 export const INVALID_SERVER = 'Escribe una URL válida de Aegis. Las conexiones de producción requieren HTTPS con certificado válido.';
 export const UNSUPPORTED_SERVER = 'Este servidor no es compatible con esta versión de Aegis.';
 
@@ -71,8 +71,8 @@ export function setApiBaseUrl(value: string | null) {
   activeApiBaseUrl = value ? normalizeApiBaseUrl(value) : null;
 }
 
-export function getDevelopmentApiBaseUrl() {
-  return __DEV__ ? normalizeApiBaseUrl(configuredApiUrl) : null;
+export function getConfiguredApiBaseUrl() {
+  return normalizeApiBaseUrl(configuredApiUrl);
 }
 
 export async function trackServerOperation<T>(operation: () => Promise<T>): Promise<T> {
@@ -178,7 +178,7 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
         },
       });
     } catch {
-      throw new ApiError('No se pudo conectar con el servidor. Revisa la red y la URL de API.', 0);
+      throw new ApiError('No se pudo conectar con el servidor configurado. Revisa la conexión de red.', 0);
     } finally {
       clearTimeout(timeout);
     }
@@ -199,11 +199,11 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
 
 export const api = {
   instanceInfo: () => request<InstanceInfo>('/instance'),
-  /** Entra con el correo y la contraseña. */
-  login: (email: string, password: string, code: string) =>
+  /** Entra con el nombre de usuario y la contraseña. */
+  login: (username: string, password: string, code: string) =>
     request<SessionTokens>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, code }),
+      body: JSON.stringify({ username, password, code }),
     }),
   /** Crea la cuenta y envía un código al correo. No inicia sesión. */
   register: (input: RegisterInput) =>
