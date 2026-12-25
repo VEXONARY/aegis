@@ -66,32 +66,6 @@ export type PostgresConnectionFields = {
   sslmode: PostgresSslMode;
 };
 
-type ProjectWritePayload = {
-  runner?: 'server' | 'device';
-  connection?: string;
-  connection_fields?: PostgresConnectionFields;
-};
-
-/** Campos mínimos que necesita Aegis para catalogar un ejecutor del teléfono. */
-function safeProjectWritePayload<T extends ProjectWritePayload>(data: T): T | Omit<T, 'connection' | 'connection_fields'> & {
-  connection_fields?: Omit<PostgresConnectionFields, 'password'>;
-} {
-  if (data.runner !== 'device') return data;
-
-  const { connection: _connection, connection_fields: fields, ...safeData } = data;
-  if (!fields) return safeData;
-  return {
-    ...safeData,
-    connection_fields: {
-      host: fields.host,
-      port: fields.port,
-      maintenance_db: fields.maintenance_db,
-      username: fields.username,
-      sslmode: fields.sslmode,
-    },
-  };
-}
-
 export async function testPostgresConnection(
   request: SessionRequest,
   data: { connection?: string; connection_fields?: PostgresConnectionFields; provider?: string; project_id?: number },
@@ -130,11 +104,11 @@ export async function updateProject(request: SessionRequest, projectId: number, 
   schedule: string;
   activo: boolean;
   backup_options?: { no_owner: boolean; no_privileges: boolean };
-  runner?: 'server' | 'device';
+  runner?: 'server';
 }) {
   return request<{ ok: boolean }>('/projects/' + projectId, {
     method: 'PUT',
-    body: JSON.stringify(safeProjectWritePayload(data)),
+    body: JSON.stringify(data),
   });
 }
 
@@ -177,9 +151,9 @@ export async function createPostgresProject(request: SessionRequest, data: {
   connection_fields?: PostgresConnectionFields;
   schedule?: string;
   backup_options: { no_owner: boolean; no_privileges: boolean };
-  runner?: 'server' | 'device';
+  runner?: 'server';
 }) {
-  const payload = safeProjectWritePayload({ ...data, provider: 'postgres' });
+  const payload = { ...data, provider: 'postgres' };
   return request<{ id: number }>('/projects', { method: 'POST', body: JSON.stringify(payload) });
 }
 
