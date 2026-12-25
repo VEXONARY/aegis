@@ -46,11 +46,13 @@ printf '%s' 'https://aegis.ejemplo.com/api' | docker compose \
 
 La app consulta `/api/instance` y comprueba la compatibilidad e identidad de la instancia configurada. Como `EXPO_PUBLIC_API_URL` queda incluida en el binario, es configuración pública de despliegue y no debe llevar credenciales. Cambiarla en una instalación nueva requiere volver a compilar su app.
 
-## Elegir el ejecutor de PostgreSQL
+## Conexión a PostgreSQL
 
-En Android, «Este Android» ejecuta `pg_dump` desde el teléfono. Sirve para una base de la LAN o Tailscale que el teléfono alcance directamente. El teléfono también necesita acceso al servidor HTTPS de Aegis para enviar la copia. No añadas la red de PostgreSQL a `CONNECTION_ALLOWED_NETWORKS` si solo la alcanza el teléfono.
+Todas las copias se ejecutan en el servidor de Aegis. La app móvil solo se conecta a la API de esa instancia para administrar proyectos, solicitar copias y consultar su estado. El teléfono no necesita conectividad directa a PostgreSQL.
 
-«Mi servidor» ejecuta `pg_dump` en el host de Aegis. Para destinos privados, autoriza CIDR concretos en `CONNECTION_ALLOWED_NETWORKS` y deja `CONNECTION_ALLOWED_PORTS` en `5432` salvo que el proveedor use otro puerto conocido. El contenedor también necesita una ruta y DNS funcionales hacia esa red. La autorización de CIDR no crea conectividad Tailscale ni abre el cortafuegos.
+El servidor Aegis debe resolver el host y alcanzar PostgreSQL por la ruta configurada. Para destinos privados, autoriza CIDR concretos en `CONNECTION_ALLOWED_NETWORKS` y deja `CONNECTION_ALLOWED_PORTS` en `5432` salvo que el proveedor use otro puerto conocido. El contenedor también necesita una ruta, DNS y reglas de cortafuegos funcionales. La autorización de CIDR no crea conectividad Tailscale ni abre el cortafuegos.
+
+Las credenciales de cada base se configuran desde la app y se almacenan cifradas por Aegis. Las variables `DB_*` corresponden únicamente a la base interna de catálogo de Aegis.
 
 ## Variables necesarias
 
