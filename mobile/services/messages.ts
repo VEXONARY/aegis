@@ -41,7 +41,7 @@ export function friendlyError(error: unknown, fallback = 'Algo no salió bien. I
 }
 
 const CONNECTION_HINTS: [RegExp, string][] = [
-  [/direcciones privadas o internas/i, 'Por seguridad, Aegis no se conecta a direcciones de tu propio equipo, de tu red local ni de Tailscale. Usa la dirección pública de tu base.'],
+  [/direcciones privadas o internas/i, 'Aegis bloqueó esta red porque no está autorizada. El administrador debe añadir su rango a CONNECTION_ALLOWED_NETWORKS. 127.0.0.1 apunta al contenedor de Aegis, no al PC ni al teléfono.'],
   [/caracteres no permitidos|host no es válido|modo de seguridad de la conexión/i, 'Revisa los datos de la conexión: hay caracteres que no se pueden usar.'],
   [/password authentication failed|contraseña|autenticaci/i, 'El usuario o la contraseña no son correctos.'],
   [/could not translate host|name or service not known|getaddrinfo|nodename|no such host|resolver/i, 'No encontramos ese servidor. Revisa la dirección.'],
