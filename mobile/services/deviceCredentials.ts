@@ -1,5 +1,5 @@
-import { deleteItem, getItem, setItem } from './storage';
-import type { PostgresConnectionFields, PostgresSslMode } from './projects';
+import { deleteItem, getItem } from './storage';
+import type { PostgresSslMode } from './projects';
 
 export type DeviceCredentials = {
   host: string;
@@ -12,18 +12,7 @@ export type DeviceCredentials = {
 
 const key = (storageNamespace: string, projectId: number) => `device.pg.${storageNamespace}.${projectId}`;
 
-export async function saveDeviceCredentials(storageNamespace: string, projectId: number, fields: PostgresConnectionFields) {
-  const value: DeviceCredentials = {
-    host: fields.host.trim(),
-    port: Number(fields.port),
-    database: fields.maintenance_db.trim(),
-    user: fields.username.trim(),
-    password: fields.password,
-    sslmode: fields.sslmode,
-  };
-  await setItem(key(storageNamespace, projectId), JSON.stringify(value));
-}
-
+/** Lee credenciales locales heredadas únicamente para migrarlas al servidor Aegis. */
 export async function loadDeviceCredentials(storageNamespace: string, projectId: number): Promise<DeviceCredentials | null> {
   const raw = await getItem(key(storageNamespace, projectId));
   if (!raw) return null;
