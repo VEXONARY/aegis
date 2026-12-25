@@ -6,7 +6,7 @@
 
 Cada persona o equipo podrá clonar una versión publicada, levantar su propia instancia y compilar la app con la dirección de esa API. Quienes instalen esa compilación entran con su nombre de usuario y contraseña, sin escribir la URL. Cada instalación controla sus cuentas, claves, catálogo PostgreSQL, destinos autorizados y archivos de copia. Quien mantiene el repositorio distribuye el software y las actualizaciones. El operador de cada instancia administra su disponibilidad y recuperación.
 
-La primera versión cubrirá una instancia predeterminada por compilación, un administrador local inicial y los dos ejecutores existentes. El servidor de la instancia podrá programar copias aunque el teléfono esté apagado. Android podrá iniciar copias manuales desde redes que solo alcance el teléfono. La app seguirá necesitando su API para autenticarse, consultar el historial y guardar la copia. El operador aún podrá cambiar la instancia desde ajustes. El funcionamiento completamente desconectado queda fuera de esta entrega.
+La app usa una instancia predeterminada por compilación y un administrador local inicial. Todas las copias se ejecutan en el servidor Aegis, incluso las manuales, y las credenciales de cada base se guardan cifradas en esa instancia. El teléfono se conecta a la API para autenticarse, administrar proyectos y consultar el historial. El servidor debe poder alcanzar PostgreSQL por sí mismo. El operador aún podrá cambiar la instancia desde ajustes. El funcionamiento completamente desconectado queda fuera de esta entrega.
 
 ## Cómo elegir dónde ejecutar la copia
 
@@ -15,10 +15,11 @@ La primera versión cubrirá una instancia predeterminada por compilación, un a
 | Mismo equipo que Aegis | Servidor propio | Desde Compose, usar el nombre del servicio o una ruta privada comprobada al host. El loopback del contenedor apunta al contenedor. |
 | LAN de la instancia | Servidor propio | Autorizar el destino y puerto concretos. Comprobar desde el contenedor la ruta, el cortafuegos y los permisos de PostgreSQL. |
 | Tailscale de la instancia | Servidor propio | Dar acceso al ejecutor solo a los equipos y puertos necesarios. Probar resolución y ruta desde el contenedor. |
-| LAN o Tailscale accesible solo desde el móvil | Este Android | El móvil necesita llegar tanto a PostgreSQL como a la API propia. La contraseña permanece en el teléfono. |
 | Proveedor público | Servidor propio | Autorizar el destino, usar una cuenta con permisos de respaldo y verificar el certificado y el nombre del servidor. |
 
-Para las copias programadas, instalar Aegis en un equipo que permanezca encendido y tenga acceso a las bases. Si ninguna máquina reúne ambas condiciones, evaluar después un agente local que se conecte hacia la instancia. El agente no es requisito del piloto.
+La LAN o Tailscale debe ser accesible desde el host o contenedor de Aegis. Que solo el teléfono alcance PostgreSQL no basta. Para las copias programadas, instalar Aegis en un equipo que permanezca encendido y tenga acceso a las bases. Si ninguna máquina reúne ambas condiciones, evaluar después un agente local que se conecte hacia la instancia. El agente no es requisito del piloto.
+
+**Compatibilidad de proyectos antiguos.** La app actual ya no ofrece el ejecutor Android ni genera copias directas desde el teléfono. Los proyectos que aún tengan `runner=device` deben migrarse desde sus ajustes. Si la contraseña sigue en el almacenamiento seguro del teléfono, la app la carga para transferirla a Aegis. Si no está disponible, la persona administradora debe volver a escribirla. Aegis la guarda cifrada y, tras guardar correctamente, la app elimina la credencial local.
 
 ## Fase 0 · Proteger la instalación actual
 
@@ -42,6 +43,8 @@ Estos cambios deben preceder a las pruebas con datos reales.
 - [x] Exigir HTTPS con certificado válido para la API de distribución, incluidas las subidas. Mantener los archivos temporales en almacenamiento privado y limpiar los interrumpidos. HTTP queda disponible solo para desarrollo.
 - Para generar una distribución, define `EXPO_PUBLIC_API_URL` en el entorno `preview` de EAS con la URL HTTPS de la instancia. HTTP queda permitido solo durante el desarrollo. En Android, los modos `verify-ca` y `verify-full` siguen bloqueados hasta que la app pueda instalar una CA de confianza.
 - [ ] Probar que una transición fallida de ejecutor conserva la configuración operativa. Validar primero la nueva conexión y el guardado seguro. Pedir confirmación antes de retirar la credencial previa o desactivar un horario.
+
+La transición de la interfaz descrita en esa lista se retiró después: las altas y ediciones actuales usan únicamente el ejecutor del servidor. Los proyectos Android anteriores conservan compatibilidad de datos hasta que se migren desde la app.
 
 **Para avanzar**, usar una contraseña ficticia identificable y comprobar que no aparece en peticiones de proyectos Android, registros ni catálogo. Un certificado incorrecto con `verify-full` debe bloquear la conexión. Probar cada modo ofrecido en el binario Android.
 
@@ -73,9 +76,9 @@ Estos cambios deben preceder a las pruebas con datos reales.
 
 ## Fase 4 · Conexiones y copias verificables
 
-- [x] Renombrar «Aegis en la nube» a «Mi servidor». Mostrar dónde se ejecuta cada copia y dónde queda guardada. Los horarios solo se ofrecen para el ejecutor del servidor. Las copias del servidor siguen disponibles en iOS y web.
+- [x] Renombrar «Aegis en la nube» a «Mi servidor». La app actual siempre usa Aegis para ejecutar y guardar las copias. Se retiró la selección de ejecutor Android y se bloqueó la ejecución local para registros antiguos. Las copias del servidor siguen disponibles en iOS y web.
 - [x] Reutilizar [la validación de destinos](../../backend/shared/infrastructure/postgres_client/connection.py). Las redes privadas siguen bloqueadas por defecto. El operador puede autorizar CIDR y puertos concretos mediante `CONNECTION_ALLOWED_NETWORKS` y `CONNECTION_ALLOWED_PORTS`. Se validan todas las IP resueltas y la conexión se fija a la IP comprobada mientras conserva el nombre para TLS.
-- [x] Implementar «Probar conexión» para el ejecutor elegido. En Android usa el mismo `pg_dump` y los mismos parámetros desde el teléfono, sin guardar una copia. El servidor sigue usando su comprobación existente. Los mensajes distinguen los fallos habituales sin registrar credenciales.
+- [x] Implementar «Probar conexión» desde el servidor Aegis. El host o contenedor debe poder resolver y alcanzar la base. Los mensajes distinguen los fallos habituales sin registrar credenciales.
 - [x] Hacer idempotentes las subidas Android por proyecto. Las solicitudes repetidas recuperan la misma entrada de historial, los archivos temporales se limpian y el cliente confirma éxito solo tras recibir la respuesta del almacenamiento cifrado.
 
 **Validación automatizada completada.** Las 476 pruebas del backend pasan, incluidas la política de puertos para redes internas y los reintentos idempotentes. El tipado móvil y las pruebas de unidad del módulo Android pasan. El bundle de producción no contiene la URL ficticia de desarrollo. La APK autocontenida se generó y abrió en el teléfono conectado. Faltan las pruebas de PostgreSQL por LAN y Tailscale con el ejecutor elegido, más las restauraciones completas de la matriz siguiente.
@@ -85,7 +88,7 @@ Estos cambios deben preceder a las pruebas con datos reales.
 | Prueba | Criterio de aceptación |
 |---|---|
 | LAN, Tailscale y proveedor público desde servidor | Cada ruta autorizada permite copiar y restaurar. Un destino privado no autorizado se rechaza. |
-| Android físico por LAN y por Tailscale | Dos pruebas independientes, con el móvil fuera de la Wi-Fi local en la segunda. La API sigue accesible y cada copia se puede recuperar. |
+| Android físico con Aegis por LAN y por Tailscale | El móvil solo necesita acceso a la API de Aegis. En cada ruta, verificar que el servidor puede alcanzar PostgreSQL y que la copia se puede recuperar. |
 | Copia programada | Con el móvil apagado se genera exactamente una copia por ejecución prevista. |
 | Restauración | Descargar y descifrar cada muestra, restaurarla con `pg_restore` en una base desechable vacía y comparar esquema, recuentos y filas de control. |
 | Fallos controlados | Sin VPN, certificado inválido, contraseña errónea, espacio insuficiente y corte de API dan errores diferenciados, sin falsos éxitos ni secretos visibles. |
