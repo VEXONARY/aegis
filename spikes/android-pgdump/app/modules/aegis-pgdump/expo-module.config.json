@@ -1,6 +1,0 @@
-{
-  "platforms": ["android"],
-  "android": {
-    "modules": ["com.aegis.spike.pgdump.module.AegisPgDumpModule"]
-  }
-}
