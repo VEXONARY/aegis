@@ -68,6 +68,26 @@ def test_readiness_reports_database_migrations_storage_and_dump_tools(monkeypatc
     }
 
 
+def test_init_db_migra_idempotencia_device_en_bd_existente(db):
+    db.execute("DROP INDEX IF EXISTS backups.idx_backup_history_device_request")
+    db.execute("ALTER TABLE backups.backup_history DROP COLUMN device_request_key")
+    db.execute("DELETE FROM public.schema_migrations WHERE version = '0009'")
+
+    db.init_db()
+
+    column = db.fetch_one(
+        "SELECT EXISTS (SELECT 1 FROM information_schema.columns "
+        "WHERE table_schema = 'backups' AND table_name = 'backup_history' "
+        "AND column_name = 'device_request_key') AS present"
+    )
+    index = db.fetch_one(
+        "SELECT to_regclass('backups.idx_backup_history_device_request') "
+        "IS NOT NULL AS present"
+    )
+    assert column["present"] is True
+    assert index["present"] is True
+
+
 def test_maintenance_mode_blocks_mutations_but_keeps_diagnostics(monkeypatch):
     import shared.infrastructure.config as cfg
     from shared.presentation.app import create_app
