@@ -1,4 +1,5 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { ApiError, api, ConnectedServer, getConfiguredApiBaseUrl, setApiBaseUrl, verifyExpectedServer, verifyServer, waitForServerOperations, MobileUser, SessionTokens } from './api';
 import { deleteItem, getItem, setItem } from './storage';
@@ -241,6 +242,38 @@ export function SessionProvider({ children }: PropsWithChildren) {
     await setItem(ACTIVE_SERVER_KEY, JSON.stringify(nextServer));
     setServer(nextServer);
   }, [clearSession, server]);
+
+  useEffect(() => {
+    if (!ready || server) return;
+    const configuredUrl = getConfiguredApiBaseUrl() ?? '';
+    if (!configuredUrl) return;
+
+    let active = true;
+    let connecting = false;
+    async function reconnect() {
+      if (!active || connecting) return;
+      connecting = true;
+      try {
+        const candidate = await verifyServer(configuredUrl);
+        if (active) await connectToServer(candidate);
+      } catch {
+        // La conexión se repite sin pedir una URL ni interrumpir el login.
+      } finally {
+        connecting = false;
+      }
+    }
+
+    void reconnect();
+    const interval = setInterval(() => void reconnect(), 15_000);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reconnect();
+    });
+    return () => {
+      active = false;
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, [connectToServer, ready, server]);
 
   const updateUser = useCallback((nextUser: MobileUser) => {
     setUser(nextUser);
