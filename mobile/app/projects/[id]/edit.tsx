@@ -1,11 +1,10 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
 import BackupSchedulePicker from '@/components/BackupSchedulePicker';
-import BackupRunnerPicker from '@/components/BackupRunnerPicker';
 import ConnectionCheck, { ConnectionCheckResult } from '@/components/ConnectionCheck';
 import { useFeedback } from '@/components/Feedback';
 import Field from '@/components/Field';
@@ -14,14 +13,14 @@ import Notice from '@/components/Notice';
 import PostgresConnectionForm, { ConnectionErrors, defaultPostgresConnectionFields, validateConnection } from '@/components/PostgresConnectionForm';
 import SwitchRow, { RestoreOptions } from '@/components/SwitchRow';
 import { friendlyError } from '@/services/messages';
-import { loadDeviceCredentials, removeDeviceCredentials, saveDeviceCredentials } from '@/services/deviceCredentials';
+import { loadDeviceCredentials, removeDeviceCredentials } from '@/services/deviceCredentials';
 import { getProject, Project, testPostgresConnection, updateProject } from '@/services/projects';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function EditProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { ready, user, request } = useSession();
+  const { ready, user, request, storageNamespace } = useSession();
   const { notify } = useFeedback();
   const [project, setProject] = useState<Project | null>(null);
   const [name, setName] = useState('');
@@ -33,7 +32,7 @@ export default function EditProjectScreen() {
   const [noOwner, setNoOwner] = useState(false);
   const [noPrivileges, setNoPrivileges] = useState(false);
   const [result, setResult] = useState<ConnectionCheckResult | null>(null);
-  const [runner, setRunner] = useState<'server' | 'device'>('server');
+  const [loadedDevicePassword, setLoadedDevicePassword] = useState(false);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -43,8 +42,10 @@ export default function EditProjectScreen() {
     try {
       const value = await getProject(request, Number(id));
       setProject(value);
-      const storedCredentials = value.runner === 'device' ? await loadDeviceCredentials(value.id) : null;
-      setRunner(value.runner || 'server');
+      const storedCredentials = value.runner === 'device' && storageNamespace
+        ? await loadDeviceCredentials(storageNamespace, value.id)
+        : null;
+      setLoadedDevicePassword(Boolean(storedCredentials?.password));
       setName(value.nombre);
       setSchedule(value.schedule || '');
       setActive(value.activo);
@@ -64,7 +65,7 @@ export default function EditProjectScreen() {
     } finally {
       setLoading(false);
     }
-  }, [id, notify, request]);
+  }, [id, notify, request, storageNamespace]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -72,6 +73,7 @@ export default function EditProjectScreen() {
   if (user?.rol !== 'admin') return <Redirect href="/(tabs)" />;
 
   const isPostgres = project?.provider === 'postgres';
+  const needsServerMigration = project?.runner === 'device';
 
   function checkConnectionFields() {
     const found = validateConnection(connection);
@@ -80,11 +82,15 @@ export default function EditProjectScreen() {
   }
 
   async function testConnection() {
-    if (!project || runner === 'device' || !checkConnectionFields()) return;
+    if (!project || !checkConnectionFields()) return;
     setTesting(true);
     setResult(null);
     try {
-      const response = await testPostgresConnection(request, { connection_fields: connection, provider: project.provider, project_id: Number(id) });
+      const response = await testPostgresConnection(request, {
+        connection_fields: connection,
+        provider: project.provider,
+        ...(needsServerMigration ? {} : { project_id: Number(id) }),
+      });
       setResult(response.ok ? { ok: true, latency: response.latency_ms, version: response.server_version, detail: response.detalle } : { ok: false, detail: response.detalle });
     } catch (error) {
       setResult({ ok: false, message: friendlyError(error) });
@@ -93,7 +99,7 @@ export default function EditProjectScreen() {
     }
   }
 
-  async function save() {
+  async function save(migrationConfirmed = false) {
     if (!project) return;
     const missingName = !name.trim();
     setNameError(missingName ? 'Ponle un nombre para reconocerla.' : '');
@@ -102,15 +108,35 @@ export default function EditProjectScreen() {
       notify('warning', 'Faltan algunos datos', 'Revisa los campos marcados en rojo.');
       return;
     }
-    if (runner === 'device' && !connection.password.trim()) {
-      notify('warning', 'Falta la contraseña', 'Vuelve a escribirla para guardarla en el almacenamiento seguro de este Android.');
+    if (needsServerMigration && !connection.password.trim()) {
+      notify('warning', 'Falta la contraseña', 'Escribe la contraseña de PostgreSQL para que el servidor Aegis pueda hacer las copias.');
+      return;
+    }
+    if (needsServerMigration && (!result?.ok || /omitid|skipp/i.test(result.detail ?? ''))) {
+      notify('warning', 'Prueba la conexión de Aegis', 'Antes de migrar, confirma que el servidor Aegis puede conectarse a PostgreSQL.');
+      return;
+    }
+    if (needsServerMigration && !storageNamespace) {
+      notify('danger', 'No pudimos identificar esta instalación', 'Vuelve a conectar con el servidor de Aegis antes de migrar el proyecto.');
+      return;
+    }
+    if (needsServerMigration && !migrationConfirmed) {
+      Alert.alert(
+        'Usar el servidor de Aegis',
+        'Las copias manuales y automáticas se ejecutarán en Aegis. La contraseña de PostgreSQL se enviará y guardará cifrada en ese servidor. Después de guardar, Aegis eliminará la credencial de este teléfono.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Continuar', onPress: () => { void save(true); } },
+        ],
+      );
       return;
     }
     setSaving(true);
+    let projectUpdateSucceeded = false;
     try {
       await updateProject(request, Number(id), {
         nombre: name.trim(),
-        runner,
+        runner: 'server',
         provider: project.provider,
         account_id: project.account_id,
         project_ref: project.project_ref || '',
@@ -119,11 +145,24 @@ export default function EditProjectScreen() {
         activo: active,
         ...(isPostgres ? { backup_options: { no_owner: noOwner, no_privileges: noPrivileges } } : {}),
       });
-      if (runner === 'device') await saveDeviceCredentials(Number(id), connection);
-      else if (project.runner === 'device') await removeDeviceCredentials(Number(id));
+      projectUpdateSucceeded = true;
+      if (needsServerMigration) {
+        try {
+          await removeDeviceCredentials(storageNamespace!, Number(id));
+        } catch {
+          notify('warning', 'Cambios guardados', 'La credencial anterior todavía permanece en el almacenamiento seguro de este teléfono.');
+          router.back();
+          return;
+        }
+      }
       notify('success', 'Cambios guardados');
       router.back();
     } catch (error) {
+      if (projectUpdateSucceeded) {
+        notify('warning', 'Cambios guardados', 'No se pudo terminar una limpieza local. Revisa el almacenamiento seguro de este teléfono.');
+        router.back();
+        return;
+      }
       notify('danger', 'No pudimos guardar los cambios', friendlyError(error));
     } finally {
       setSaving(false);
@@ -143,20 +182,30 @@ export default function EditProjectScreen() {
               <Field label="Nombre" icon="pricetag-outline" value={name} onChangeText={(text) => { setName(text); setNameError(''); }} autoCapitalize="sentences" error={nameError} />
             </FormSection>
 
-            <FormSection title="Conexión" subtitle={isPostgres ? 'Cambia solo lo que sea necesario.' : undefined}>
+            <FormSection title="Conexión" subtitle={isPostgres ? 'Aegis se conectará a PostgreSQL y ejecutará las copias. Cambia solo lo que sea necesario.' : undefined}>
               {isPostgres ? (
                 <>
-                  <BackupRunnerPicker value={runner} onChange={setRunner} />
+                  {needsServerMigration && (
+                    <View style={styles.notice}>
+                      <Notice
+                        tone="warning"
+                        icon="server-outline"
+                        title="Este proyecto aún usaba Android"
+                        message={loadedDevicePassword
+                          ? 'La contraseña guardada en este teléfono se transferirá a Aegis. Todas las copias se ejecutarán desde el servidor.'
+                          : 'Escribe la contraseña de PostgreSQL para transferir la conexión a Aegis. Todas las copias se ejecutarán desde el servidor.'}
+                      />
+                    </View>
+                  )}
                   <PostgresConnectionForm
                     value={connection}
                     errors={errors}
                     onChange={(next) => { setConnection(next); setResult(null); setErrors({}); }}
                     passwordPlaceholder={project.connection_info?.has_password ? 'Sin cambios' : 'Contraseña de la base'}
                     passwordHint={project.connection_info?.has_password ? 'Déjala vacía para mantener la contraseña actual.' : undefined}
+                    passwordOptional={!needsServerMigration && !project.connection_info?.has_password}
                   />
-                  {runner === 'device' ? (
-                    <View style={styles.notice}><Notice tone="info" icon="phone-portrait-outline" title="Copia desde este Android" message="Este teléfono ejecutará pg_dump y la contraseña se queda en su almacenamiento seguro. Para 127.0.0.1, usa la IP LAN o Tailscale del equipo donde está PostgreSQL." /></View>
-                  ) : <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />}
+                  <ConnectionCheck result={result} testing={testing} onTest={() => void testConnection()} />
                 </>
               ) : (
                 <View style={styles.notice}>

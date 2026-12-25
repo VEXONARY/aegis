@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import json as _json
 import logging
+import os
+import shutil
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
@@ -12,6 +15,7 @@ from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from slowapi.errors import RateLimitExceeded
 
 from shared.infrastructure.config import settings
+from shared.infrastructure import database as db_core
 from shared.presentation.dependencies import app_module
 from shared.presentation.errors import register_error_handlers
 from shared.presentation.rate_limit import _client_address, limiter, should_log_rate_limit
@@ -74,6 +78,16 @@ def create_app() -> FastAPI:
         return response
 
     @app.middleware("http")
+    async def _maintenance_mode(request, call_next):
+        if settings().maintenance_mode and request.method not in {"GET", "HEAD", "OPTIONS"}:
+            return JSONResponse(
+                {"detail": "Aegis está en mantenimiento. Inténtalo de nuevo más tarde."},
+                status_code=503,
+                headers={"Retry-After": "120"},
+            )
+        return await call_next(request)
+
+    @app.middleware("http")
     async def _throttle_middleware(request, call_next):
         """Mini-WAF por IP: corta escaneos y ráfagas anómalas hacia /api/*."""
         if request.url.path.startswith("/api/"):
@@ -125,6 +139,47 @@ def create_app() -> FastAPI:
     @app.get("/api/health")
     async def health():
         return {"status": "ok"}
+
+    @app.get("/api/ready")
+    async def readiness():
+        checks: dict[str, str] = {}
+        try:
+            db_core.fetch_one("SELECT 1 AS ready")
+            checks["database"] = "ok"
+            migration_dir = Path(settings().package_dir) / "db" / "migrations" / "postgres"
+            expected = {
+                path.stem.split("_", 1)[0]
+                for path in migration_dir.glob("*.sql")
+            }
+            applied = {
+                str(row["version"])
+                for row in db_core.fetch_all("SELECT version FROM public.schema_migrations")
+            }
+            checks["migrations"] = "ok" if expected <= applied else "pending"
+        except Exception:  # noqa: BLE001 - readiness nunca divulga detalles de conexión
+            checks.setdefault("database", "unavailable")
+            checks.setdefault("migrations", "unavailable")
+
+        backup_dir = settings().backup_dir
+        checks["storage"] = "ok" if backup_dir.is_dir() and os.access(backup_dir, os.W_OK) else "unavailable"
+        checks["pg_dump"] = "ok" if shutil.which("pg_dump") else "unavailable"
+        checks["pg_restore"] = "ok" if shutil.which("pg_restore") else "unavailable"
+        is_ready = all(status == "ok" for status in checks.values())
+        return JSONResponse(
+            {"status": "ready" if is_ready else "not_ready", "checks": checks},
+            status_code=200 if is_ready else 503,
+        )
+
+    @app.get("/api/instance")
+    async def instance_info():
+        cfg = settings()
+        return {
+            "api_version": app.version,
+            "api_compatibility": 1,
+            "instance_id": cfg.instance_id,
+            "public_registration_enabled": cfg.public_registration_enabled,
+            "maintenance_mode": cfg.maintenance_mode,
+        }
 
     return app
 

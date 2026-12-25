@@ -1,4 +1,4 @@
-"""Caso de uso: iniciar sesión con correo, contraseña y, si hace falta, 2FA."""
+"""Caso de uso: iniciar sesión con usuario o correo, contraseña y, si hace falta, 2FA."""
 
 from __future__ import annotations
 
@@ -14,10 +14,9 @@ from modules.identity.application.ports import (
 from modules.identity.application.results import LoginResult
 from modules.identity.application.use_cases.authenticate import Authenticate, lockout_key
 from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
-from modules.identity.domain.rules import looks_like_email
 from shared.domain.errors import Forbidden, InvalidInput, Unauthorized
 
-BAD_CREDENTIALS = "Correo o contraseña incorrectos."
+BAD_CREDENTIALS = "Usuario o contraseña incorrectos."
 
 
 class Login:
@@ -42,11 +41,7 @@ class Login:
     def execute(self, identifier: str, password: str, code: str, ip: str | None) -> LoginResult:
         identifier = (identifier or "").strip()
         if not identifier or not password:
-            raise InvalidInput("Escribe tu correo y tu contraseña.")
-        if not looks_like_email(identifier):
-            raise InvalidInput(
-                "Inicia sesión con tu correo electrónico, no con tu nombre de usuario."
-            )
+            raise InvalidInput("Escribe tu nombre de usuario y tu contraseña.")
 
         key = lockout_key(self._users, identifier)
         if self._lockout.seconds_left(key, ip) > 0:

@@ -4,6 +4,8 @@ import { Animated, Easing, Image, Platform, Pressable, StyleSheet, View } from '
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '@/components/AppButton';
+import { api } from '@/services/api';
+import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 const mark = require('@/assets/aegis.png');
@@ -17,13 +19,24 @@ const native = Platform.OS !== 'web';
 let played = false;
 
 export default function WelcomeScreen() {
+  const { server } = useSession();
   const [start] = useState(() => (played ? 1 : 0));
   const glow = useRef(new Animated.Value(start)).current;
   const symbol = useRef(new Animated.Value(start)).current;
   const word = useRef(new Animated.Value(start)).current;
   const actions = useRef(new Animated.Value(start)).current;
   const [done, setDone] = useState(played);
+  const [publicRegistrationEnabled, setPublicRegistrationEnabled] = useState(false);
   const sequence = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    if (!server) return () => { mounted = false; };
+    void api.instanceInfo().then((info) => {
+      if (mounted) setPublicRegistrationEnabled(info.public_registration_enabled);
+    }).catch(() => undefined);
+    return () => { mounted = false; };
+  }, [server]);
 
   useEffect(() => {
     if (played) return;
@@ -82,9 +95,17 @@ export default function WelcomeScreen() {
         </Animated.View>
       </Pressable>
       <Animated.View style={[styles.actions, actionsStyle]} pointerEvents={done ? 'auto' : 'none'}>
-        <AppButton title="Iniciar sesión" icon="log-in-outline" onPress={() => router.push('/login')} />
-        <View style={styles.gap} />
-        <AppButton title="Crear cuenta" icon="person-add-outline" variant="secondary" onPress={() => router.push('/register')} />
+        <AppButton
+          title="Iniciar sesión"
+          icon="log-in-outline"
+          onPress={() => router.push('/login')}
+        />
+        {publicRegistrationEnabled && (
+          <>
+            <View style={styles.gap} />
+            <AppButton title="Crear cuenta" icon="person-add-outline" variant="secondary" onPress={() => router.push('/register')} />
+          </>
+        )}
       </Animated.View>
     </SafeAreaView>
   );

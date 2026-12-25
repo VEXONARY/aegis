@@ -37,6 +37,11 @@ class PostgresUserRepository:
             db.fetch_one("SELECT * FROM app_users WHERE lower(email) = lower(?)", (email,))
         )
 
+    def find_by_username(self, username) -> AppUser | None:
+        return _to_user(
+            db.fetch_one("SELECT * FROM app_users WHERE lower(username) = lower(?)", (username,))
+        )
+
     def add(self, username, password_hash, rol, email, phone, email_verified) -> int:
         try:
             return db.execute(

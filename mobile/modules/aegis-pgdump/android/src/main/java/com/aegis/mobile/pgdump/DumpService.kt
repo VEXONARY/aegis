@@ -27,11 +27,15 @@ class DumpService : Service() {
         private const val NOTIFICATION_ID = 4210
         private const val EXTRA_ID = "requestId"
         private val jobs = ConcurrentHashMap<String, Job>()
+        private val retainedOutputPaths = ConcurrentHashMap.newKeySet<String>()
         private val nextId = AtomicInteger()
         private val running = AtomicInteger()
 
         fun start(context: Context, job: Job) {
+            cleanupStaleDumpFiles(context)
             val id = "dump-${nextId.incrementAndGet()}"
+            val outputPath = job.outFile.absolutePath
+            retainedOutputPaths.add(outputPath)
             jobs[id] = job
             try {
                 context.startForegroundService(
@@ -39,7 +43,23 @@ class DumpService : Service() {
                 )
             } catch (e: Exception) {
                 jobs.remove(id)
+                retainedOutputPaths.remove(outputPath)
                 throw e
+            }
+        }
+
+        private fun cleanupStaleDumpFiles(context: Context) {
+            val oldestAllowed = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+            val directories = listOfNotNull(context.getExternalFilesDir(null), context.filesDir).distinct()
+            directories.forEach { directory ->
+                directory.listFiles()?.forEach { file ->
+                    val isAegisDump = file.name.matches(Regex("[a-z0-9][a-z0-9_-]*_\\d+\\.dump"))
+                    if (file.isFile && isAegisDump && file.lastModified() < oldestAllowed &&
+                        file.absolutePath !in retainedOutputPaths
+                    ) {
+                        file.delete()
+                    }
+                }
             }
         }
     }
@@ -99,6 +119,8 @@ class DumpService : Service() {
         try {
             job.onDone(result)
         } catch (_: Throwable) {
+        } finally {
+            retainedOutputPaths.remove(job.outFile.absolutePath)
         }
     }
 

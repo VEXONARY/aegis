@@ -222,6 +222,39 @@ def test_actualizar_proyecto_postgres_con_campos_preserva_password(db, monkeypat
         assert stored["backup_options"] == {"no_owner": True, "no_privileges": False}
 
 
+def test_crear_proyecto_device_acepta_campos_sin_password(db):
+    from shared.presentation.app import app
+    import helpers
+
+    create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
+
+    with TestClient(app) as c:
+        headers = _login(c)
+        response = c.post(
+            "/api/projects",
+            json={
+                "nombre": "Base del teléfono",
+                "provider": "postgres",
+                "runner": "device",
+                "connection_fields": {
+                    "host": "db.example.invalid",
+                    "port": 5432,
+                    "maintenance_db": "app",
+                    "username": "mobile_user",
+                    "sslmode": "require",
+                },
+                "schedule": "",
+            },
+            headers=headers,
+        )
+        assert response.status_code == 200, response.text
+
+    stored = helpers.get_project(response.json()["id"], include_secret=True, owner_user_id=1)
+    assert stored["runner"] == "device"
+    assert "mobile_user@db.example.invalid:5432/app" in stored["connection_plain"]
+    assert "password" not in stored["connection_plain"]
+
+
 def test_test_connection_con_campos_sin_password_usa_guardado(db, monkeypatch):
     from shared.presentation.app import app
     from modules.projects.infrastructure.providers import registry as providers
@@ -354,7 +387,7 @@ def test_subida_de_backup_device_se_registra_en_historial(db, monkeypatch):
     monkeypatch.setattr(
         backup_runner,
         "store_device_dump",
-        lambda source, project_id, slug: BackupResult(
+        lambda source, project_id, slug, device_request_key=None: BackupResult(
             ok=True, tamaño_archivo=1234, ruta_archivo="/tmp/test.dump.enc"
         ),
     )
@@ -376,12 +409,18 @@ def test_subida_de_backup_device_se_registra_en_historial(db, monkeypatch):
             headers=headers,
         )
         project_id = created.json()["id"]
-        response = c.post(
-            f"/api/projects/{project_id}/device-backups",
-            content=b"fake custom dump",
-            headers={**headers, "Content-Type": "application/octet-stream", "X-Pg-Dump-Version": "pg_dump 18.7"},
-        )
+        upload_headers = {
+            **headers,
+            "Content-Type": "application/octet-stream",
+            "X-Pg-Dump-Version": "pg_dump 18.7",
+            "Idempotency-Key": "android-backup-request-0001",
+        }
+        response = c.post(f"/api/projects/{project_id}/device-backups", content=b"fake custom dump", headers=upload_headers)
         assert response.status_code == 201, response.text
+        retried = c.post(f"/api/projects/{project_id}/device-backups", content=b"same request", headers=upload_headers)
+        assert retried.status_code == 201, retried.text
+        assert retried.json()["history_id"] == response.json()["history_id"]
         history = c.get(f"/api/projects/{project_id}/history", headers=headers).json()
+        assert len(history["rows"]) == 1
         assert history["rows"][0]["origen"] == "device"
         assert history["rows"][0]["resultado"] == "ok"

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
@@ -8,8 +8,9 @@ import { useFeedback } from '@/components/Feedback';
 import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import PasswordRequirements from '@/components/PasswordRequirements';
-import { ApiError, api } from '@/services/api';
+import { ApiError, api, withVerifiedServer } from '@/services/api';
 import { friendlyError } from '@/services/messages';
+import { useSession } from '@/services/session';
 import { setPendingEmail } from '@/services/pendingEmail';
 import { passwordIsStrong } from '@/services/passwordRules';
 import { theme } from '@/theme';
@@ -20,6 +21,7 @@ const USERNAME_TAKEN = 'Ese nombre de usuario ya está en uso. Prueba con otro.'
 const EMAIL_TAKEN = 'Ese correo ya tiene una cuenta. Inicia sesión o recupera tu contraseña.';
 
 export default function RegisterScreen() {
+  const { server } = useSession();
   const { notify } = useFeedback();
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
@@ -27,6 +29,7 @@ export default function RegisterScreen() {
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [registrationState, setRegistrationState] = useState<'checking' | 'enabled' | 'disabled' | 'unreachable'>('checking');
   // Último valor (normalizado) que el servidor dijo que ya está en uso.
   const [takenUsername, setTakenUsername] = useState('');
   const [takenEmail, setTakenEmail] = useState('');
@@ -43,13 +46,28 @@ export default function RegisterScreen() {
   const ready = Boolean(username.trim()) && emailLooksValid && passwordIsStrong(password) && matches
     && !usernameTaken && !emailTaken;
 
+  useEffect(() => {
+    let mounted = true;
+    if (!server) {
+      setRegistrationState('unreachable');
+      return () => { mounted = false; };
+    }
+    void api.instanceInfo().then((info) => {
+      if (mounted) setRegistrationState(info.public_registration_enabled ? 'enabled' : 'disabled');
+    }).catch(() => {
+      if (mounted) setRegistrationState('unreachable');
+    });
+    return () => { mounted = false; };
+  }, [server]);
+
   /** Al salir del campo pregunta al servidor si el valor ya está en uso. Si falla
    * la red no se avisa: el registro lo vuelve a comprobar al enviarlo. */
   async function checkUsername() {
     if (!USERNAME_SHAPE.test(username.trim())) return;
+    if (!server) return;
     const value = cleanUsername;
     try {
-      const result = await api.checkAvailability({ username: value });
+      const result = await withVerifiedServer(server, () => api.checkAvailability({ username: value }));
       setTakenUsername((prev) => (result.username === false ? value : prev === value ? '' : prev));
     } catch {
       // Sin aviso: se comprueba de nuevo al enviar.
@@ -58,9 +76,10 @@ export default function RegisterScreen() {
 
   async function checkEmail() {
     if (!emailLooksValid) return;
+    if (!server) return;
     const value = cleanEmail;
     try {
-      const result = await api.checkAvailability({ email: value });
+      const result = await withVerifiedServer(server, () => api.checkAvailability({ email: value }));
       setTakenEmail((prev) => (result.email === false ? value : prev === value ? '' : prev));
     } catch {
       // Sin aviso: se comprueba de nuevo al enviar.
@@ -72,7 +91,8 @@ export default function RegisterScreen() {
     setError('');
     setLoading(true);
     try {
-      await api.register({ username: username.trim(), email: cleanEmail, password });
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      await withVerifiedServer(server, () => api.register({ username: username.trim(), email: cleanEmail, password }));
       notify('success', 'Revisa tu correo', 'Te enviamos un código para activar tu cuenta.');
       setPendingEmail(cleanEmail);
       router.replace({ pathname: '/verify', params: { sent: '1' } });
@@ -87,6 +107,25 @@ export default function RegisterScreen() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (registrationState !== 'enabled') {
+    const checking = registrationState === 'checking';
+    const unreachable = registrationState === 'unreachable';
+    return (
+      <AuthSheet back backdropBack compact title={checking ? 'Conectando con Aegis' : 'Registro no disponible'}>
+        <Notice
+          tone={checking ? 'info' : 'warning'}
+          icon={checking ? 'cloud-outline' : unreachable ? 'cloud-offline-outline' : 'lock-closed-outline'}
+          title={checking ? 'Comprobando el servidor' : unreachable ? 'No pudimos conectar con Aegis' : 'El registro público está cerrado'}
+          message={checking ? 'Estamos verificando si esta instancia permite nuevas cuentas.' : unreachable ? 'Comprueba la conexión con el servidor e inténtalo de nuevo.' : 'Pídele a quien administra este servidor que cree tu cuenta.'}
+        />
+        <View style={styles.error}>
+          {!server && <AppButton title="Conectar servidor" icon="link-outline" onPress={() => router.push('/connect-server')} />}
+          <AppButton title="Volver a iniciar sesión" icon="log-in-outline" onPress={() => router.replace('/login')} />
+        </View>
+      </AuthSheet>
+    );
   }
 
   return (

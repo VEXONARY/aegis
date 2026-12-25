@@ -8,6 +8,7 @@ import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import Notice from '@/components/Notice';
 import { ApiError } from '@/services/api';
+import type { ConnectedServer } from '@/services/api';
 import { BackupFormat, backupFileName, downloadBackup } from '@/services/downloads';
 import { formatBytes, formatDateTime, formatRelative, providerName } from '@/services/format';
 import { friendlyBackupProblem, friendlyError } from '@/services/messages';
@@ -16,11 +17,12 @@ import { describeSchedule } from '@/services/schedule';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
-function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
+function HistoryRow({ item, projectSlug, canDownload, renewAccessToken, server }: {
   item: BackupHistoryItem;
   projectSlug: string;
   canDownload: boolean;
   renewAccessToken: () => Promise<string>;
+  server: ConnectedServer;
 }) {
   const { notify, choose } = useFeedback();
   const [downloading, setDownloading] = useState(false);
@@ -51,12 +53,14 @@ function HistoryRow({ item, projectSlug, canDownload, renewAccessToken }: {
     setDownloading(true);
     setProgress(0);
     try {
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
       const accessToken = await renewAccessToken();
       await downloadBackup({
         backupId: item.id,
         format,
         fileName: backupFileName(projectSlug, item.fecha, item.id, format),
         accessToken,
+        server,
         onProgress: setProgress,
       });
     } catch (error) {
@@ -116,7 +120,7 @@ function InfoRow({ icon, label, value }: { icon: keyof typeof Ionicons.glyphMap;
 
 export default function ProjectScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { request, renewAccessToken, user } = useSession();
+  const { request, renewAccessToken, user, server } = useSession();
   const { confirm, notify } = useFeedback();
   const isAdmin = user?.rol === 'admin';
   const [data, setData] = useState<ProjectHistory | null>(null);
@@ -193,9 +197,22 @@ export default function ProjectScreen() {
                 </View>
               </View>
 
+              {project.runner === 'device' && (
+                <View style={styles.migrationNotice}>
+                  <Notice
+                    tone="warning"
+                    icon="server-outline"
+                    title="Migración pendiente a Aegis"
+                    message={isAdmin
+                      ? 'Este proyecto aún conserva el ejecutor antiguo de Android. Para volver a hacer copias, abre Ajustes y transfiere la contraseña a tu servidor Aegis.'
+                      : 'Este proyecto debe migrarse al servidor Aegis por una persona administradora antes de volver a hacer copias.'}
+                  />
+                </View>
+              )}
+
               <View style={styles.infoCard}>
                 {!!location && <InfoRow icon="server-outline" label="Ubicación" value={location} />}
-                {project.runner === 'device' && <InfoRow icon="phone-portrait-outline" label="Copias desde" value="Este Android" />}
+                {project.runner === 'device' && <InfoRow icon="server-outline" label="Ejecutor" value="Migración pendiente" />}
                 <InfoRow icon="calendar-outline" label="Copias automáticas" value={project.activo ? describeSchedule(project.schedule) : 'En pausa'} />
                 <InfoRow icon="albums-outline" label="Copias guardadas" value={String(successful.length)} />
               </View>
@@ -203,7 +220,7 @@ export default function ProjectScreen() {
               {isAdmin && (
                 <View style={styles.actions}>
                   <View style={styles.action}>
-                    <AppButton title="Ajustes" icon="settings-outline" variant="secondary" size="compact" onPress={() => router.push({ pathname: '/projects/[id]/edit', params: { id: String(project.id) } })} />
+                    <AppButton title={project.runner === 'device' ? 'Migrar a Aegis' : 'Ajustes'} icon={project.runner === 'device' ? 'server-outline' : 'settings-outline'} variant="secondary" size="compact" onPress={() => router.push({ pathname: '/projects/[id]/edit', params: { id: String(project.id) } })} />
                   </View>
                   <View style={styles.action}>
                     <AppButton title="Archivar" icon="archive-outline" variant="quiet" size="compact" onPress={() => void confirmArchive()} />
@@ -221,7 +238,7 @@ export default function ProjectScreen() {
               ) : (
                 <View style={styles.history}>
                   {data.rows.map((item) => (
-                    <HistoryRow item={item} projectSlug={data.project.slug} canDownload={isAdmin} renewAccessToken={renewAccessToken} key={item.id} />
+                    server ? <HistoryRow item={item} projectSlug={data.project.slug} canDownload={isAdmin} renewAccessToken={renewAccessToken} server={server} key={item.id} /> : null
                   ))}
                 </View>
               )}
@@ -238,6 +255,7 @@ const styles = StyleSheet.create({
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },
   content: { padding: 20, paddingTop: 6, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  migrationNotice: { marginBottom: 16 },
   retry: { marginTop: 12, alignSelf: 'flex-start' },
   header: { marginBottom: 18 },
   provider: { color: theme.colors.secondary, fontSize: 13, fontWeight: '600' },

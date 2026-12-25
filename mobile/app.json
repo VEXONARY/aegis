@@ -29,6 +29,12 @@
     "plugins": [
       "expo-router",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Permite a Aegis escanear el código QR de la dirección de tu servidor."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "image": "./assets/images/aegis-splash.png",
@@ -47,7 +53,8 @@
           }
         }
       ],
-      "./plugins/with-loopback-api"
+      "./plugins/with-loopback-api",
+      "expo-status-bar"
     ],
     "autolinking": {
       "nativeModulesDir": "./modules"
@@ -65,11 +72,7 @@
         "asyncRoutes": {
           "web": true
         }
-      },
-      "eas": {
-        "projectId": "72abc08c-e115-453e-ae8a-b9069413ad86"
       }
-    },
-    "owner": "walthergl23"
+    }
   }
 }

@@ -80,6 +80,10 @@ def prepare() -> None:
     """
     log = logging.getLogger("main")
     db_core.init_db()
+    settings().backup_dir.mkdir(parents=True, exist_ok=True)
+    if settings().maintenance_mode:
+        log.warning("Modo de mantenimiento activo; se omitieron tareas y escrituras de preparación.")
+        return
     m = get_app_module()
     # Secretos TOTP guardados en claro por versiones anteriores: se cifran.
     encrypted = m.identity.encrypt_legacy_totp.execute()

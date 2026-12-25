@@ -19,6 +19,7 @@ descifrarlos con la clave desde `shared.infrastructure.crypto`.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 import shutil
@@ -60,14 +61,17 @@ def _pg_restore_binary() -> str:
     return "pg_restore"
 
 
-def backup_path_for(slug: str) -> tuple[Path, Path]:
+def backup_path_for(slug: str, device_request_key: str | None = None) -> tuple[Path, Path]:
     """Devuelve (directorio del proyecto, ruta del nuevo archivo)."""
     base: Path = settings().backup_dir / slug
     base.mkdir(parents=True, exist_ok=True)
-    # Microsegundos: incluso sin lock (o con llamadores futuros que lo
-    # omitan), dos ejecuciones en el mismo segundo no comparten archivo.
-    stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    filename = f"{slug}_{stamp}.dump"
+    if device_request_key:
+        request_hash = hashlib.sha256(device_request_key.encode("utf-8")).hexdigest()[:32]
+        filename = f"{slug}_device_{request_hash}.dump"
+    else:
+        # Microsegundos evitan que dos ejecuciones compartan archivo.
+        stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        filename = f"{slug}_{stamp}.dump"
     return base, base / filename
 
 
@@ -159,8 +163,8 @@ class PgDumpBackupRunner:
 
 
 class DeviceBackupFileStore:
-    def store(self, source: Path, project_id: int, slug: str) -> BackupResult:
-        return store_device_dump(source, project_id, slug)
+    def store(self, source: Path, project_id: int, slug: str, device_request_key: str | None = None) -> BackupResult:
+        return store_device_dump(source, project_id, slug, device_request_key)
 
 
 def run_backup(project: dict) -> BackupResult:
@@ -338,10 +342,12 @@ def verify_dump(dump_path: Path) -> tuple[bool, str]:
     return True, f"verificado por pg_restore ({n_entries} entradas)"
 
 
-def store_device_dump(source: Path, project_id: int, slug: str) -> BackupResult:
+def store_device_dump(
+    source: Path, project_id: int, slug: str, device_request_key: str | None = None
+) -> BackupResult:
     """Valida, convierte y cifra en disco un dump entregado por Android."""
     with _lock_for_project(project_id):
-        dest_dir, dest = backup_path_for(slug)
+        dest_dir, dest = backup_path_for(slug, device_request_key)
         try:
             shutil.copyfile(source, dest)
             size = dest.stat().st_size

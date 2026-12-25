@@ -60,7 +60,7 @@ function StatusPanel({ projects, canAdd }: { projects: Project[]; canAdd: boolea
 }
 
 export default function HomeScreen() {
-  const { user, request, renewAccessToken } = useSession();
+  const { user, request, storageNamespace } = useSession();
   const isAdmin = user?.rol === 'admin';
   const [projects, setProjects] = useState<Project[]>([]);
   const [showArchived, setShowArchived] = useState(false);
@@ -133,12 +133,12 @@ export default function HomeScreen() {
             <View>
               {projects.map((project) => (
                 <ProjectCard
-                  key={project.id}
+                  key={`${storageNamespace ?? 'unbound'}:${project.id}`}
                   project={project}
+                  storageNamespace={storageNamespace ?? 'unbound'}
                   archived={showArchived}
                   canStartBackup={isAdmin && !showArchived}
                   request={request}
-                  renewAccessToken={renewAccessToken}
                   onCompleted={() => void load(true)}
                   checkKey={checkKey}
                 />

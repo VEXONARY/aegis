@@ -1,40 +1,55 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
 import AuthSheet from '@/components/AuthSheet';
 import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
-import { ApiError, api } from '@/services/api';
+import { ApiError, api, getConfiguredApiBaseUrl, withVerifiedServer } from '@/services/api';
 import { friendlyError } from '@/services/messages';
-import { clearPendingEmail, getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
+import { clearPendingEmail, setPendingEmail } from '@/services/pendingEmail';
 import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 export default function LoginScreen() {
-  const { signIn } = useSession();
+  const { signIn, server } = useSession();
   const params = useLocalSearchParams<{ verified?: string; reset?: string }>();
   const justVerified = params.verified === '1';
   const justReset = params.reset === '1';
-  const [email, setEmail] = useState(() => (justVerified || justReset ? getPendingEmail() : ''));
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [codeRequired, setCodeRequired] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [publicRegistrationEnabled, setPublicRegistrationEnabled] = useState(false);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
   const passwordRef = useRef<FieldHandle>(null);
   const codeRef = useRef<FieldHandle>(null);
 
-  const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
-  const ready = Boolean(emailLooksValid && password && (!codeRequired || code.trim().length >= 6));
+  const ready = Boolean(server && username.trim() && password && (!codeRequired || code.trim().length >= 6));
+
+  useEffect(() => {
+    let mounted = true;
+    if (!server) return () => { mounted = false; };
+    void api.instanceInfo().then((info) => {
+      if (!mounted) return;
+      setPublicRegistrationEnabled(info.public_registration_enabled);
+      setMaintenanceMode(info.maintenance_mode);
+    }).catch(() => undefined);
+    return () => { mounted = false; };
+  }, [server]);
 
   async function submit() {
     if (!ready || loading) return;
     setError('');
     setLoading(true);
     try {
-      await signIn(await api.login(email.trim(), password, code.trim()));
+      if (!server) throw new ApiError('No se pudo validar el servidor configurado para esta app.', 0);
+      await withVerifiedServer(server, async () => {
+        await signIn(await api.login(username.trim(), password, code.trim()));
+      });
       clearPendingEmail();
       router.replace('/(tabs)');
     } catch (cause) {
@@ -59,29 +74,44 @@ export default function LoginScreen() {
       title="Entra a tu cuenta"
       footer={
         <View style={styles.links}>
-          <Pressable accessibilityRole="link" hitSlop={6} onPress={() => { if (email.trim()) setPendingEmail(email); router.push('/forgot-password'); }} style={styles.link}>
+          <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/forgot-password')} style={styles.link}>
             <Text style={styles.linkText}>¿La olvidaste?</Text>
           </Pressable>
-          <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/register')} style={styles.link}>
-            <Text style={styles.linkText}>Crear cuenta</Text>
-          </Pressable>
+          {publicRegistrationEnabled && (
+            <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/register')} style={styles.link}>
+              <Text style={styles.linkText}>Crear cuenta</Text>
+            </Pressable>
+          )}
         </View>
       }
     >
+      {!server && (
+        <View style={styles.notice}>
+          <Notice
+            tone="warning"
+            icon="server-outline"
+            title={getConfiguredApiBaseUrl() ? 'Servidor no disponible' : 'Instalación sin servidor configurado'}
+            message={getConfiguredApiBaseUrl()
+              ? 'No pudimos verificar el servidor de esta instalación. Aegis volverá a intentarlo automáticamente cuando esté disponible.'
+              : 'Quien preparó esta instalación debe configurarle su servidor antes de que puedas iniciar sesión.'}
+          />
+        </View>
+      )}
+      {maintenanceMode && <View style={styles.notice}><Notice tone="warning" icon="construct-outline" title="Aegis está en mantenimiento" message="El inicio de sesión y las escrituras están pausados temporalmente." /></View>}
       {justReset && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu contraseña se cambió" message="Entra con tu contraseña nueva. Cerramos tus otras sesiones por seguridad." /></View>}
-      {justVerified && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu contraseña para entrar." /></View>}
+      {justVerified && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu nombre de usuario y contraseña para entrar." /></View>}
       <Field
-        label="Correo"
-        icon="mail-outline"
-        value={email}
-        onChangeText={(text) => { setEmail(text); setError(''); }}
-        placeholder="aegis@ejemplo.com"
-        keyboardType="email-address"
-        textContentType="emailAddress"
-        autoComplete="email"
+        label="Nombre de usuario"
+        icon="person-outline"
+        value={username}
+        onChangeText={(text) => { setUsername(text); setError(''); }}
+        placeholder="Tu nombre de usuario"
+        autoCapitalize="none"
+        textContentType="username"
+        autoComplete="username"
         returnKeyType="next"
         onSubmitEditing={() => passwordRef.current?.focus()}
-        autoFocus={!email}
+        autoFocus
       />
       <Field
         ref={passwordRef}

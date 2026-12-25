@@ -1,14 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
 import { useFeedback } from '@/components/Feedback';
 import { formatBytes, formatRelative } from '@/services/format';
 import { friendlyBackupProblem, friendlyConnectionProblem, friendlyError } from '@/services/messages';
-import { createAndUploadDeviceBackup } from '@/services/deviceBackup';
-import { loadDeviceCredentials } from '@/services/deviceCredentials';
 import { BackupJob, ConnectionState, getBackupJob, getProjectConnection, Project, restoreProject, startBackup } from '@/services/projects';
 import type { SessionRequest } from '@/services/session';
 import { deleteItem, getItem, setItem } from '@/services/storage';
@@ -16,16 +14,16 @@ import { theme } from '@/theme';
 
 type Props = {
   project: Project;
+  storageNamespace: string;
   canStartBackup: boolean;
   request: SessionRequest;
-  renewAccessToken: () => Promise<string>;
   onCompleted: () => void;
   archived?: boolean;
   /** Cambia cada vez que la lista se recarga, para volver a comprobar la conexión. */
   checkKey?: number;
 };
-const ACTIVE_JOB_KEY = (id: number) => 'backup.job.' + id;
-const REQUEST_KEY = (id: number) => 'backup.request.' + id;
+const ACTIVE_JOB_KEY = (namespace: string, id: number) => `backup.job.${namespace}.${id}`;
+const REQUEST_KEY = (namespace: string, id: number) => `backup.request.${namespace}.${id}`;
 const RUNNING = ['queued', 'running'];
 
 type Status = { label: string; color: string; soft: string; icon: keyof typeof Ionicons.glyphMap };
@@ -47,7 +45,7 @@ function statusFor(archived: boolean, busy: boolean, hasBackup: boolean): Status
   return { label: 'Sin copias todavía', color: theme.colors.secondary, soft: theme.colors.accentSoft, icon: 'time-outline' };
 }
 
-export default function ProjectCard({ project, canStartBackup, request, renewAccessToken, onCompleted, archived = false, checkKey = 0 }: Props) {
+export default function ProjectCard({ project, storageNamespace, canStartBackup, request, onCompleted, archived = false, checkKey = 0 }: Props) {
   const { notify } = useFeedback();
   const [job, setJob] = useState<BackupJob | null>(null);
   const [starting, setStarting] = useState(false);
@@ -71,18 +69,22 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
 
   useEffect(() => {
     if (archived) return;
+    if (project.runner === 'device') {
+      setConnection({ state: 'sin_comprobar', reason: 'Este proyecto necesita migrarse para que Aegis ejecute las copias.' });
+      return;
+    }
     let active = true;
     void checkConnection(() => active);
     return () => { active = false; };
-  }, [archived, checkConnection, checkKey, manualCheck]);
+  }, [archived, checkConnection, checkKey, manualCheck, project.runner]);
 
   useEffect(() => {
     let active = true;
-    getItem(ACTIVE_JOB_KEY(project.id)).then((id) => {
+    getItem(ACTIVE_JOB_KEY(storageNamespace, project.id)).then((id) => {
       if (active && id) setJob({ id, status: 'queued' });
     }).catch(() => {});
     return () => { active = false; };
-  }, [project.id]);
+  }, [project.id, storageNamespace]);
 
   useEffect(() => {
     if (!job || !RUNNING.includes(job.status)) return;
@@ -96,7 +98,7 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
         if (!active) return;
         setJob(current);
         if (!RUNNING.includes(current.status)) {
-          await deleteItem(ACTIVE_JOB_KEY(project.id));
+          await deleteItem(ACTIVE_JOB_KEY(storageNamespace, project.id));
           if (current.status === 'completed') notify('success', 'Copia guardada', `${project.nombre} ya tiene una copia nueva.`);
           else notify('danger', `No se pudo copiar ${project.nombre}`, friendlyBackupProblem(current.detail));
           onCompleted();
@@ -108,29 +110,19 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
       }
     }, 2500);
     return () => { active = false; clearInterval(timer); };
-  }, [job, notify, onCompleted, project.id, project.nombre, project.runner, request]);
+  }, [job, notify, onCompleted, project.id, project.nombre, project.runner, request, storageNamespace]);
 
   async function runBackup() {
     setStarting(true);
     try {
-      if (project.runner === 'device') {
-        if (Platform.OS !== 'android') throw new Error('Esta copia solo se puede ejecutar desde Android.');
-        const credentials = await loadDeviceCredentials(project.id);
-        if (!credentials) throw new Error('Faltan las credenciales seguras de este teléfono. Abre Ajustes y vuelve a escribir la contraseña.');
-        const token = await renewAccessToken();
-        await createAndUploadDeviceBackup(project, credentials, token);
-        notify('success', 'Copia guardada', `${project.nombre} ya tiene una copia nueva en Aegis.`);
-        onCompleted();
-        return;
-      }
-      let key = await getItem(REQUEST_KEY(project.id));
+      let key = await getItem(REQUEST_KEY(storageNamespace, project.id));
       if (!key) {
         key = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
-        await setItem(REQUEST_KEY(project.id), key);
+        await setItem(REQUEST_KEY(storageNamespace, project.id), key);
       }
       const created = await startBackup(request, project.id, key);
-      await deleteItem(REQUEST_KEY(project.id));
-      await setItem(ACTIVE_JOB_KEY(project.id), created.id);
+      await deleteItem(REQUEST_KEY(storageNamespace, project.id));
+      await setItem(ACTIVE_JOB_KEY(storageNamespace, project.id), created.id);
       setJob(created);
       notify('info', 'Copia en marcha', 'Puedes seguir usando la app. Te avisaremos cuando termine.');
     } catch (error) {
@@ -161,9 +153,11 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
     ? 'Esto puede tardar unos minutos.'
     : hasBackup
       ? `Última copia ${formatRelative(project.ultimo_backup)}${size ? `, ${size}` : ''}`
-      : archived
-        ? 'No tiene copias guardadas.'
-        : 'Haz la primera para tenerla a salvo.';
+        : project.runner === 'device'
+          ? 'Migra la conexión para volver a hacer copias desde Aegis.'
+          : archived
+            ? 'No tiene copias guardadas.'
+            : 'Haz la primera para tenerla a salvo.';
 
   const look = CONNECTION_LOOK[connection.state];
   const openDetail = () => router.push({ pathname: '/projects/[id]', params: { id: String(project.id) } });
@@ -216,15 +210,25 @@ export default function ProjectCard({ project, canStartBackup, request, renewAcc
       {archived ? (
         <AppButton title="Volver a activar" icon="refresh-outline" variant="secondary" size="compact" loading={restoring} loadingTitle="Activando…" onPress={() => void runRestore()} />
       ) : canStartBackup && (
-        <AppButton
-          title="Hacer una copia ahora"
-          loadingTitle="Guardando copia…"
-          icon="cloud-upload-outline"
-          variant={hasBackup ? 'secondary' : 'primary'}
-          size="compact"
-          loading={busy}
-          onPress={() => void runBackup()}
-        />
+        project.runner === 'device' ? (
+          <AppButton
+            title="Migrar a Aegis"
+            icon="server-outline"
+            variant="secondary"
+            size="compact"
+            onPress={() => router.push({ pathname: '/projects/[id]/edit', params: { id: String(project.id) } })}
+          />
+        ) : (
+          <AppButton
+            title="Hacer una copia ahora"
+            loadingTitle="Guardando copia…"
+            icon="cloud-upload-outline"
+            variant={hasBackup ? 'secondary' : 'primary'}
+            size="compact"
+            loading={busy}
+            onPress={() => void runBackup()}
+          />
+        )
       )}
     </View>
   );

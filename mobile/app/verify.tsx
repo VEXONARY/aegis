@@ -7,15 +7,18 @@ import AuthSheet from '@/components/AuthSheet';
 import CodeBoxes, { CodeBoxesHandle } from '@/components/CodeBoxes';
 import { useFeedback } from '@/components/Feedback';
 import Field from '@/components/Field';
-import { api } from '@/services/api';
+import Notice from '@/components/Notice';
+import { ApiError, api, withVerifiedServer } from '@/services/api';
 import { friendlyError } from '@/services/messages';
 import { getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
+import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 const CODE_LENGTH = 6;
 const RESEND_WAIT_SECONDS = 60;
 
 export default function VerifyEmailScreen() {
+  const { server } = useSession();
   const params = useLocalSearchParams<{ sent?: string }>();
   const { notify } = useFeedback();
   const [knownEmail] = useState(getPendingEmail);
@@ -43,7 +46,8 @@ export default function VerifyEmailScreen() {
     setInfo('');
     setLoading(true);
     try {
-      await api.verifyEmail(email.trim(), value);
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      await withVerifiedServer(server, () => api.verifyEmail(email.trim(), value));
       notify('success', 'Tu correo está confirmado', 'Ya puedes entrar con tu correo.');
       setPendingEmail(email);
       router.replace({ pathname: '/login', params: { verified: '1' } });
@@ -62,7 +66,8 @@ export default function VerifyEmailScreen() {
     setInfo('');
     setResending(true);
     try {
-      const response = await api.resendCode(email.trim());
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      const response = await withVerifiedServer(server, () => api.resendCode(email.trim()));
       setInfo(`${response.detail} Revisa también la carpeta de correo no deseado.`);
       setCode('');
       setWait(RESEND_WAIT_SECONDS);
@@ -71,6 +76,13 @@ export default function VerifyEmailScreen() {
     } finally {
       setResending(false);
     }
+  }
+
+  if (!server) {
+    return <AuthSheet back backdropBack compact title="Conecta tu servidor">
+      <Notice tone="info" icon="link-outline" title="Elige tu instancia de Aegis" message="Conecta el servidor donde iniciaste el registro para validar tu correo." />
+      <AppButton title="Conectar servidor" icon="arrow-forward" onPress={() => router.push('/connect-server')} />
+    </AuthSheet>;
   }
 
   return (

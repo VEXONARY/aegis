@@ -24,6 +24,14 @@ os.environ["BREVO_API_URL"] = "http://127.0.0.1:9/v3"
 os.environ["EMAIL_SENDER_ADDRESS"] = "avisos@aegis.test"
 os.environ["EMAIL_SENDER_NAME"] = "Aegis"
 os.environ["EMAIL_CODE_TTL_MINUTES"] = "10"
+# Los tests de registro validan el flujo existente. En producción esta opción
+# queda desactivada por defecto y cada test de instancia lo configura a mano.
+os.environ["PUBLIC_REGISTRATION_ENABLED"] = "true"
+os.environ["MAINTENANCE_MODE"] = "false"
+os.environ["INSTANCE_ID"] = ""
+os.environ["INSTANCE_ID_FILE"] = ""
+os.environ["CONNECTION_ALLOWED_NETWORKS"] = ""
+os.environ["CONNECTION_ALLOWED_PORTS"] = "5432"
 # Claves Fernet válidas solo para pruebas; la configuración rechaza claves mal formadas.
 os.environ.setdefault("ENCRYPTION_KEY", "9oC_BVRVJCDj5A8qLVBo1Js8eKufqyhJILJ45WTPh80=")
 os.environ.setdefault("BACKUP_ENCRYPTION_KEY", "W65nHbHG_ehE6i-N-ZO2yQzeMWSO-b-ECCblA_T5F-0=")

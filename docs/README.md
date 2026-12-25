@@ -9,6 +9,7 @@
 | Backups | [backups](backups/README.md) |
 | Configuración | [configuración](configuracion/README.md) |
 | Despliegue | [despliegue](despliegue/README.md) |
+| Migración propuesta | [Aegis autohospedado por usuario o equipo](despliegue/plan-autohospedado.md) |
 | Operación | [operación](operacion/README.md) |
 | Seguridad | [seguridad](seguridad/README.md) |
 | Pruebas | [pruebas](pruebas/README.md) |

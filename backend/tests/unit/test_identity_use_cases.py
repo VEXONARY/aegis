@@ -59,6 +59,10 @@ class FakeUsers:
         return next((u for u in self.by_id.values()
                      if (u.email or "").lower() == email.lower()), None)
 
+    def find_by_username(self, username):
+        return next((u for u in self.by_id.values()
+                     if u.username.lower() == username.lower()), None)
+
     def set_password_hash(self, user_id, password_hash):
         self.by_id[user_id] = dataclasses.replace(self.by_id[user_id], password_hash=password_hash)
 
@@ -219,7 +223,7 @@ def test_login_bloqueado_responde_credenciales_incorrectas():
     with pytest.raises(Unauthorized) as exc:
         case.execute("ana@ejemplo.com", "Clave-Correcta-1", "", "1.1.1.1")
 
-    assert exc.value.message == "Correo o contraseña incorrectos."
+    assert exc.value.message == "Usuario o contraseña incorrectos."
     assert exc.value.extra == {}
     assert audit.entries == [("app_login", "error", None, "intento sobre cuenta bloqueada")]
     assert sessions.created == []
@@ -243,12 +247,13 @@ def test_login_2fa_malo_suma_fallo_y_pide_totp(caplog):
     assert sessions.created == []
 
 
-def test_login_correo_sin_verificar_da_forbidden_con_email():
+@pytest.mark.parametrize("identifier", ["ANA@ejemplo.com", "ANA"])
+def test_login_cuenta_sin_verificar_da_forbidden_con_email(identifier):
     users = FakeUsers(_user(email_verified=False))
     case, lockout, sessions, audit = _login(users)
 
     with pytest.raises(Forbidden) as exc:
-        case.execute("ANA@ejemplo.com", "Clave-Correcta-1", "", None)
+        case.execute(identifier, "Clave-Correcta-1", "", None)
 
     assert exc.value.message == "Antes de entrar, confirma tu correo con el código que te enviamos."
     assert exc.value.extra == {"email_verification_required": True, "email": "ana@ejemplo.com"}
@@ -273,6 +278,18 @@ def test_login_ok_resetea_fallos_y_crea_sesion():
     assert audit.entries == [("app_login", "ok", 1, None)]
 
 
+def test_login_acepta_nombre_de_usuario_sin_distinguir_mayusculas():
+    users = FakeUsers(_user())
+    case, lockout, sessions, audit = _login(users)
+
+    result = case.execute("ANA", "Clave-Correcta-1", "", "1.1.1.1")
+
+    assert result.user.username == "ana"
+    assert sessions.created == [(1, "ana", "admin")]
+    assert lockout.resets == [("ana", "1.1.1.1")]
+    assert audit.entries == [("app_login", "ok", 1, None)]
+
+
 def test_login_contrasena_mala_suma_fallo_con_la_clave_del_usuario(caplog):
     users = FakeUsers(_user())
     case, lockout, sessions, audit = _login(users)
@@ -280,7 +297,7 @@ def test_login_contrasena_mala_suma_fallo_con_la_clave_del_usuario(caplog):
     with pytest.raises(Unauthorized) as exc:
         case.execute("Ana@Ejemplo.com", "mala", "", "1.1.1.1")
 
-    assert exc.value.message == "Correo o contraseña incorrectos."
+    assert exc.value.message == "Usuario o contraseña incorrectos."
     assert lockout.failures == {("ana", "1.1.1.1"): 1}
     assert audit.entries == [("app_login", "error", None, "credenciales incorrectas (fallo #1)")]
 

@@ -26,13 +26,124 @@ export type SessionTokens = {
   user: MobileUser;
 };
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
-/** Error de configuración: sin dirección del servidor no se puede ni intentar la conexión. */
-export const MISSING_SERVER = 'Esta versión de la app no sabe a qué servidor de Aegis conectarse. Falta configurar EXPO_PUBLIC_API_URL y volver a abrir la app.';
+export type InstanceInfo = {
+  api_version: string;
+  api_compatibility: number;
+  instance_id: string | null;
+  public_registration_enabled: boolean;
+  maintenance_mode: boolean;
+};
+
+export type ConnectedServer = {
+  apiBaseUrl: string;
+  instanceId: string;
+  apiVersion: string;
+  apiCompatibility: number;
+};
+
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+function normalizeApiBaseUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  try {
+    const trimmed = value.trim();
+    const parsed = new URL(trimmed);
+    if (!['http:', 'https:'].includes(parsed.protocol)) return null;
+    if (!parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) return null;
+    if (!__DEV__ && parsed.protocol !== 'https:') return null;
+    const path = parsed.pathname.replace(/\/+$/, '');
+    const apiPath = path === '' ? '/api' : path.endsWith('/api') ? path : `${path}/api`;
+    return `${parsed.origin}${apiPath}`;
+  } catch {
+    return null;
+  }
+}
+
+let activeApiBaseUrl = normalizeApiBaseUrl(configuredApiUrl);
+let activeServerOperations = 0;
+const serverOperationWaiters = new Set<() => void>();
+
+/** Sin una instancia configurada, la app no puede iniciar sesión ni reutiliza sesiones antiguas. */
+export const MISSING_SERVER = 'Esta app todavía no tiene configurado un servidor de Aegis.';
+export const INVALID_SERVER = 'Escribe una URL válida de Aegis. Las conexiones de producción requieren HTTPS con certificado válido.';
+export const UNSUPPORTED_SERVER = 'Este servidor no es compatible con esta versión de Aegis.';
+
+export function setApiBaseUrl(value: string | null) {
+  activeApiBaseUrl = value ? normalizeApiBaseUrl(value) : null;
+}
+
+export function getConfiguredApiBaseUrl() {
+  return normalizeApiBaseUrl(configuredApiUrl);
+}
+
+export async function trackServerOperation<T>(operation: () => Promise<T>): Promise<T> {
+  activeServerOperations += 1;
+  try {
+    return await operation();
+  } finally {
+    activeServerOperations -= 1;
+    if (activeServerOperations === 0) {
+      serverOperationWaiters.forEach((resolve) => resolve());
+      serverOperationWaiters.clear();
+    }
+  }
+}
+
+export function waitForServerOperations() {
+  if (activeServerOperations === 0) return Promise.resolve();
+  return new Promise<void>((resolve) => serverOperationWaiters.add(resolve));
+}
 
 export function apiUrl(path: string) {
-  if (!API_URL) throw new ApiError(MISSING_SERVER, 0);
-  return API_URL + path;
+  if (!activeApiBaseUrl) throw new ApiError(MISSING_SERVER, 0);
+  return activeApiBaseUrl + (path.startsWith('/') ? path : `/${path}`);
+}
+
+export async function verifyServer(value: string): Promise<ConnectedServer> {
+  const apiBaseUrl = normalizeApiBaseUrl(value);
+  if (!apiBaseUrl) throw new ApiError(INVALID_SERVER, 0);
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8_000);
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl}/instance`, {
+      method: 'GET',
+      redirect: 'error',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+  } catch {
+    throw new ApiError('No pudimos comprobar el servidor. Revisa la dirección y la conexión.', 0);
+  } finally {
+    clearTimeout(timeout);
+  }
+
+  const body = await response.json().catch(() => null) as Partial<InstanceInfo> | null;
+  if (!response.ok || !body || typeof body.api_version !== 'string' || body.api_compatibility !== 1
+      || typeof body.instance_id !== 'string' || !body.instance_id.trim()) {
+    throw new ApiError(UNSUPPORTED_SERVER, response.status || 0);
+  }
+  return {
+    apiBaseUrl,
+    instanceId: body.instance_id,
+    apiVersion: body.api_version,
+    apiCompatibility: body.api_compatibility,
+  };
+}
+
+export async function verifyExpectedServer(expected: ConnectedServer) {
+  const actual = await verifyServer(expected.apiBaseUrl);
+  if (actual.instanceId !== expected.instanceId || actual.apiCompatibility !== expected.apiCompatibility) {
+    throw new ApiError('La identidad del servidor cambió. Verifica de nuevo la dirección antes de continuar.', 409);
+  }
+  return actual;
+}
+
+export async function withVerifiedServer<T>(server: ConnectedServer, operation: () => Promise<T>) {
+  return trackServerOperation(async () => {
+    await verifyExpectedServer(server);
+    return operation();
+  });
 }
 
 export class ApiError extends Error {
@@ -51,20 +162,27 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit, accessToken?: string): Promise<T> {
   const url = apiUrl(path);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
 
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      ...init,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-        ...init?.headers,
-      },
-    });
-  } catch {
-    throw new ApiError('No se pudo conectar con el servidor. Revisa la red y la URL de API.', 0);
-  }
+  const response = await trackServerOperation(async () => {
+    try {
+      return await fetch(url, {
+        ...init,
+        redirect: 'error',
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          ...init?.headers,
+        },
+      });
+    } catch {
+      throw new ApiError('No se pudo conectar con el servidor configurado. Revisa la conexión de red.', 0);
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
 
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -80,11 +198,12 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
 }
 
 export const api = {
-  /** Entra con el correo y la contraseña. */
-  login: (email: string, password: string, code: string) =>
+  instanceInfo: () => request<InstanceInfo>('/instance'),
+  /** Entra con el nombre de usuario y la contraseña. */
+  login: (username: string, password: string, code: string) =>
     request<SessionTokens>('/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password, code }),
+      body: JSON.stringify({ username, password, code }),
     }),
   /** Crea la cuenta y envía un código al correo. No inicia sesión. */
   register: (input: RegisterInput) =>
@@ -143,13 +262,15 @@ export const api = {
     refreshToken: string,
     onRefresh: (tokens: SessionTokens) => Promise<void>,
   ): Promise<T> => {
-    try {
-      return await request<T>(path, init, accessToken);
-    } catch (error) {
-      if (!(error instanceof ApiError) || error.status !== 401 || !refreshToken) throw error;
-      const tokens = await api.refresh(refreshToken);
-      await onRefresh(tokens);
-      return request<T>(path, init, tokens.access_token);
-    }
+    return trackServerOperation(async () => {
+      try {
+        return await request<T>(path, init, accessToken);
+      } catch (error) {
+        if (!(error instanceof ApiError) || error.status !== 401 || !refreshToken) throw error;
+        const tokens = await api.refresh(refreshToken);
+        await onRefresh(tokens);
+        return request<T>(path, init, tokens.access_token);
+      }
+    });
   },
 };

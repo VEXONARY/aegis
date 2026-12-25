@@ -145,6 +145,23 @@ def test_redes_autorizadas_en_la_configuracion(monkeypatch):
         cfg._settings = None
 
 
+def test_redes_internas_autorizadas_restringen_puertos(monkeypatch):
+    import shared.infrastructure.config as cfg
+
+    monkeypatch.setenv("CONNECTION_ALLOWED_NETWORKS", "10.0.0.0/8")
+    monkeypatch.setenv("CONNECTION_ALLOWED_PORTS", "5432,6432")
+    cfg._settings = None
+    monkeypatch.setattr(pg_client, "_getaddrinfo", _fake_resolver({"nas.local": ["10.1.2.3"]}))
+    try:
+        assert pg_client.resolve_destination("nas.local", 5432) == "10.1.2.3"
+        assert pg_client.resolve_destination("nas.local", 6432) == "10.1.2.3"
+        with pytest.raises(pg_client.ConnectionTargetError) as error:
+            pg_client.resolve_destination("nas.local", 5433)
+        assert "CONNECTION_ALLOWED_PORTS" in str(error.value)
+    finally:
+        cfg._settings = None
+
+
 def test_configuracion_de_redes_invalida_falla_al_arrancar(monkeypatch, tmp_path):
     from cryptography.fernet import Fernet
 
@@ -158,6 +175,21 @@ def test_configuracion_de_redes_invalida_falla_al_arrancar(monkeypatch, tmp_path
     with pytest.raises(RuntimeError) as error:
         get_settings(tmp_path / "sin-env")
     assert "CONNECTION_ALLOWED_NETWORKS" in str(error.value)
+
+
+def test_configuracion_de_puertos_invalida_falla_al_arrancar(monkeypatch, tmp_path):
+    from cryptography.fernet import Fernet
+
+    from shared.infrastructure.config import get_settings
+
+    monkeypatch.setenv("ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("BACKUP_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("SESSION_SECRET", "test-session-secret")
+    monkeypatch.setenv("DATABASE_URL", "postgresql://unused:unused@127.0.0.1/unused")
+    monkeypatch.setenv("CONNECTION_ALLOWED_PORTS", "5432,no-es-un-puerto")
+    with pytest.raises(RuntimeError) as error:
+        get_settings(tmp_path / "sin-env")
+    assert "CONNECTION_ALLOWED_PORTS" in str(error.value)
 
 
 def test_psql_se_conecta_a_la_ip_comprobada(resolver):

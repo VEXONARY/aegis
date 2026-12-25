@@ -1,0 +1,63 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${AEGIS_POSTGRES_DB:-aegis}
+      POSTGRES_USER: ${AEGIS_POSTGRES_USER:-aegis}
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    volumes:
+      - catalog_data:/var/lib/postgresql/data
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  backend:
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${AEGIS_POSTGRES_DB:-aegis}
+      DB_USER: ${AEGIS_POSTGRES_USER:-aegis}
+      DB_PASSWORD: ""
+      DB_PASSWORD_FILE: /run/secrets/postgres_password
+      DB_SSLMODE: disable
+      ENCRYPTION_KEY: ""
+      ENCRYPTION_KEY_FILE: /run/secrets/encryption_key
+      BACKUP_ENCRYPTION_KEY: ""
+      BACKUP_ENCRYPTION_KEY_FILE: /run/secrets/backup_encryption_key
+      SESSION_SECRET: ""
+      SESSION_SECRET_FILE: /run/secrets/session_secret
+      INSTANCE_ID: ""
+      INSTANCE_ID_FILE: /run/secrets/instance_id
+      BACKUP_DIR: /data/backups
+    secrets:
+      - postgres_password
+      - encryption_key
+      - backup_encryption_key
+      - session_secret
+      - instance_id
+
+volumes:
+  catalog_data:
+
+secrets:
+  postgres_password:
+    file: ${AEGIS_POSTGRES_PASSWORD_FILE:-./data/secrets/postgres_password}
+  encryption_key:
+    file: ${AEGIS_ENCRYPTION_KEY_FILE:-./data/secrets/encryption_key}
+  backup_encryption_key:
+    file: ${AEGIS_BACKUP_ENCRYPTION_KEY_FILE:-./data/secrets/backup_encryption_key}
+  session_secret:
+    file: ${AEGIS_SESSION_SECRET_FILE:-./data/secrets/session_secret}
+  instance_id:
+    file: ${AEGIS_INSTANCE_ID_FILE:-./data/secrets/instance_id}

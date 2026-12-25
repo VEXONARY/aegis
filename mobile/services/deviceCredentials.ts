@@ -10,9 +10,9 @@ export type DeviceCredentials = {
   sslmode: PostgresSslMode;
 };
 
-const key = (projectId: number) => `device.pg.${projectId}`;
+const key = (storageNamespace: string, projectId: number) => `device.pg.${storageNamespace}.${projectId}`;
 
-export async function saveDeviceCredentials(projectId: number, fields: PostgresConnectionFields) {
+export async function saveDeviceCredentials(storageNamespace: string, projectId: number, fields: PostgresConnectionFields) {
   const value: DeviceCredentials = {
     host: fields.host.trim(),
     port: Number(fields.port),
@@ -21,11 +21,11 @@ export async function saveDeviceCredentials(projectId: number, fields: PostgresC
     password: fields.password,
     sslmode: fields.sslmode,
   };
-  await setItem(key(projectId), JSON.stringify(value));
+  await setItem(key(storageNamespace, projectId), JSON.stringify(value));
 }
 
-export async function loadDeviceCredentials(projectId: number): Promise<DeviceCredentials | null> {
-  const raw = await getItem(key(projectId));
+export async function loadDeviceCredentials(storageNamespace: string, projectId: number): Promise<DeviceCredentials | null> {
+  const raw = await getItem(key(storageNamespace, projectId));
   if (!raw) return null;
   try {
     const value = JSON.parse(raw) as DeviceCredentials;
@@ -35,6 +35,6 @@ export async function loadDeviceCredentials(projectId: number): Promise<DeviceCr
   }
 }
 
-export async function removeDeviceCredentials(projectId: number) {
-  await deleteItem(key(projectId));
+export async function removeDeviceCredentials(storageNamespace: string, projectId: number) {
+  await deleteItem(key(storageNamespace, projectId));
 }

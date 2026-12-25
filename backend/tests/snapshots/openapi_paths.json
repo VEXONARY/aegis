@@ -27,6 +27,7 @@
   ["GET", "/api/health"],
   ["POST", "/api/import/create"],
   ["POST", "/api/import/fetch"],
+  ["GET", "/api/instance"],
   ["GET", "/api/projects"],
   ["POST", "/api/projects"],
   ["GET", "/api/projects/active"],
@@ -38,5 +39,6 @@
   ["GET", "/api/projects/{project_id}/connection"],
   ["POST", "/api/projects/{project_id}/device-backups"],
   ["GET", "/api/projects/{project_id}/history"],
-  ["POST", "/api/projects/{project_id}/restore"]
+  ["POST", "/api/projects/{project_id}/restore"],
+  ["GET", "/api/ready"]
 ]

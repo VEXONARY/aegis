@@ -6,14 +6,16 @@ import AppButton from '@/components/AppButton';
 import AuthSheet from '@/components/AuthSheet';
 import Field from '@/components/Field';
 import Notice from '@/components/Notice';
-import { api } from '@/services/api';
+import { ApiError, api, withVerifiedServer } from '@/services/api';
 import { friendlyError } from '@/services/messages';
 import { getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
+import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function ForgotPasswordScreen() {
+  const { server } = useSession();
   const [email, setEmail] = useState(getPendingEmail);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -25,7 +27,8 @@ export default function ForgotPasswordScreen() {
     setError('');
     setLoading(true);
     try {
-      await api.forgotPassword(email.trim());
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      await withVerifiedServer(server, () => api.forgotPassword(email.trim()));
       setPendingEmail(email);
       router.push({ pathname: '/reset-password', params: { sent: '1' } });
     } catch (cause) {
@@ -33,6 +36,13 @@ export default function ForgotPasswordScreen() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (!server) {
+    return <AuthSheet back backdropBack compact title="Conecta tu servidor">
+      <Notice tone="info" icon="link-outline" title="Elige tu instancia de Aegis" message="Conecta el servidor asociado a tu cuenta para recuperar la contraseña." />
+      <AppButton title="Conectar servidor" icon="arrow-forward" onPress={() => router.push('/connect-server')} />
+    </AuthSheet>;
   }
 
   return (

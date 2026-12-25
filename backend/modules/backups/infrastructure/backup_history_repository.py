@@ -17,7 +17,27 @@ class PostgresBackupHistoryRepository:
         ruta_archivo: str | None = None,
         detalle: str | None = None,
         origen: str = "server",
+        device_request_key: str | None = None,
     ) -> int:
+        if device_request_key:
+            row = db.fetch_one(
+                """
+                INSERT INTO backup_history
+                    (project_id, tamaño_archivo, resultado, ruta_archivo, detalle, origen, device_request_key)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (project_id, device_request_key) WHERE device_request_key IS NOT NULL
+                DO UPDATE SET
+                    fecha = EXCLUDED.fecha,
+                    tamaño_archivo = EXCLUDED.tamaño_archivo,
+                    resultado = EXCLUDED.resultado,
+                    ruta_archivo = EXCLUDED.ruta_archivo,
+                    detalle = EXCLUDED.detalle,
+                    origen = EXCLUDED.origen
+                RETURNING id
+                """,
+                (project_id, tamaño_archivo, resultado, ruta_archivo, detalle, origen, device_request_key),
+            )
+            return int(row["id"])
         return db.execute(
             """
             INSERT INTO backup_history (project_id, tamaño_archivo, resultado, ruta_archivo, detalle, origen)
@@ -25,6 +45,16 @@ class PostgresBackupHistoryRepository:
             """,
             (project_id, tamaño_archivo, resultado, ruta_archivo, detalle, origen),
         )
+
+    def find_device_request(self, project_id: int, device_request_key: str) -> int | None:
+        row = db.fetch_one(
+            """
+            SELECT id FROM backup_history
+            WHERE project_id = ? AND device_request_key = ? AND origen = 'device'
+            """,
+            (project_id, device_request_key),
+        )
+        return int(row["id"]) if row is not None else None
 
     def recent(self, project_id: int, limit: int = 10) -> list[BackupRecord]:
         return [

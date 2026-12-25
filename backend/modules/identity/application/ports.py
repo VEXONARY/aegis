@@ -21,6 +21,10 @@ class UserRepository(Protocol):
         """Sin distinguir mayúsculas."""
         ...
 
+    def find_by_username(self, username: str) -> AppUser | None:
+        """Sin distinguir mayúsculas."""
+        ...
+
     def add(
         self,
         username: str,

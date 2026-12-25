@@ -15,7 +15,7 @@ export const SSL_OPTIONS = [
   { value: 'disable', title: 'Sin cifrar', detail: 'Úsala solo dentro de una red privada de confianza.' },
 ] as const;
 
-export type ConnectionErrors = Partial<Record<'host' | 'maintenance_db' | 'port', string>>;
+export type ConnectionErrors = Partial<Record<'host' | 'maintenance_db' | 'port' | 'sslmode', string>>;
 
 type Props = {
   value: PostgresConnectionFields;
@@ -23,6 +23,7 @@ type Props = {
   errors?: ConnectionErrors;
   passwordPlaceholder?: string;
   passwordHint?: string;
+  passwordOptional?: boolean;
 };
 
 export function defaultPostgresConnectionFields(): PostgresConnectionFields {
@@ -40,7 +41,7 @@ export function validateConnection(value: PostgresConnectionFields): ConnectionE
   return errors;
 }
 
-export default function PostgresConnectionForm({ value, onChange, errors = {}, passwordPlaceholder = 'Contraseña de la base', passwordHint }: Props) {
+export default function PostgresConnectionForm({ value, onChange, errors = {}, passwordPlaceholder = 'Contraseña de la base', passwordHint, passwordOptional }: Props) {
   const [showAdvanced, setShowAdvanced] = useState(Boolean(errors.port) || value.port !== '5432' || value.sslmode !== 'prefer');
 
   function patch<K extends keyof PostgresConnectionFields>(key: K, next: PostgresConnectionFields[K]) {
@@ -60,7 +61,7 @@ export default function PostgresConnectionForm({ value, onChange, errors = {}, p
         keyboardType="url"
         textContentType="URL"
         error={errors.host}
-        hint="Te la da tu proveedor de hosting o quien administra la base."
+        hint="Usa una dirección que el servidor Aegis pueda resolver y alcanzar."
       />
       <Field
         label="Nombre de la base"
@@ -88,7 +89,7 @@ export default function PostgresConnectionForm({ value, onChange, errors = {}, p
         secure
         textContentType="password"
         hint={passwordHint}
-        optional={!passwordHint}
+        optional={passwordOptional ?? !passwordHint}
       />
 
       <Pressable
@@ -135,6 +136,7 @@ export default function PostgresConnectionForm({ value, onChange, errors = {}, p
               );
             })}
           </View>
+          {errors.sslmode && <Text style={styles.error}>{errors.sslmode}</Text>}
         </View>
       )}
     </View>
@@ -156,5 +158,6 @@ const styles = StyleSheet.create({
   sslCopy: { flex: 1 },
   sslTitle: { color: theme.colors.text, fontSize: 14, fontWeight: '600' },
   sslDetail: { color: theme.colors.textSecondary, fontSize: 12, lineHeight: 17, marginTop: 2 },
+  error: { color: theme.colors.danger, fontSize: 12, marginBottom: 8 },
   pressed: { opacity: 0.8 },
 });

@@ -9,10 +9,11 @@ import CodeBoxes, { CodeBoxesHandle } from '@/components/CodeBoxes';
 import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import PasswordRequirements from '@/components/PasswordRequirements';
-import { ApiError, api } from '@/services/api';
+import { ApiError, api, withVerifiedServer } from '@/services/api';
 import { friendlyError } from '@/services/messages';
 import { getPendingEmail, setPendingEmail } from '@/services/pendingEmail';
 import { passwordIsStrong } from '@/services/passwordRules';
+import { useSession } from '@/services/session';
 import { theme } from '@/theme';
 
 const CODE_LENGTH = 6;
@@ -22,6 +23,7 @@ const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 type Step = 'code' | 'password';
 
 export default function ResetPasswordScreen() {
+  const { server } = useSession();
   const params = useLocalSearchParams<{ sent?: string }>();
   // Paso 1: el código (lo comprueba el servidor). Paso 2: la contraseña nueva.
   const [step, setStep] = useState<Step>('code');
@@ -59,7 +61,8 @@ export default function ResetPasswordScreen() {
     setInfo('');
     setChecking(true);
     try {
-      await api.verifyResetCode(email.trim(), value);
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      await withVerifiedServer(server, () => api.verifyResetCode(email.trim(), value));
       setStep('password');
       setTimeout(() => passwordRef.current?.focus(), 150);
     } catch (cause) {
@@ -86,7 +89,8 @@ export default function ResetPasswordScreen() {
     setInfo('');
     setLoading(true);
     try {
-      await api.resetPassword(email.trim(), code, password);
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      await withVerifiedServer(server, () => api.resetPassword(email.trim(), code, password));
       setPendingEmail(email);
       router.replace({ pathname: '/login', params: { reset: '1' } });
     } catch (cause) {
@@ -105,7 +109,8 @@ export default function ResetPasswordScreen() {
     setInfo('');
     setResending(true);
     try {
-      const response = await api.forgotPassword(email.trim());
+      if (!server) throw new ApiError('Conecta primero con tu servidor de Aegis.', 0);
+      const response = await withVerifiedServer(server, () => api.forgotPassword(email.trim()));
       setInfo(`${response.detail} Revisa también la carpeta de correo no deseado.`);
       setCode('');
       setWait(RESEND_WAIT_SECONDS);
@@ -114,6 +119,13 @@ export default function ResetPasswordScreen() {
     } finally {
       setResending(false);
     }
+  }
+
+  if (!server) {
+    return <AuthSheet back backdropBack compact title="Conecta tu servidor">
+      <Notice tone="info" icon="link-outline" title="Elige tu instancia de Aegis" message="Conecta el servidor donde pediste el código para continuar." />
+      <AppButton title="Conectar servidor" icon="arrow-forward" onPress={() => router.push('/connect-server')} />
+    </AuthSheet>;
   }
 
   const onCodeStep = step === 'code';

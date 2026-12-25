@@ -52,6 +52,9 @@ class Settings:
         self.throttle_block_seconds: int = self._int_env("THROTTLE_BLOCK_SECONDS", 120)
 
         self.session_secret: str = self._required("SESSION_SECRET")
+        self.instance_id: str | None = self._optional_file("INSTANCE_ID")
+        self.public_registration_enabled: bool = self._bool_env("PUBLIC_REGISTRATION_ENABLED", False)
+        self.maintenance_mode: bool = self._bool_env("MAINTENANCE_MODE", False)
 
         # Cadena de conexión de psycopg para la base de la app (URL o «clave=valor»).
         self.database_url: str = self._database_conninfo()
@@ -105,6 +108,7 @@ class Settings:
         # Redes internas a las que se permite conectar para respaldar bases
         # (por defecto ninguna: solo direcciones públicas).
         self.connection_allowed_networks: list = self._networks("CONNECTION_ALLOWED_NETWORKS")
+        self.connection_allowed_ports: set[int] = self._ports("CONNECTION_ALLOWED_PORTS", {5432})
 
         # Correo transaccional con Brevo (códigos de verificación al registrarse).
         # Sin BREVO_API_KEY el envío queda desactivado y el registro responde 503.
@@ -122,11 +126,40 @@ class Settings:
     def _required(name: str) -> str:
         value = os.getenv(name, "").strip()
         if not value:
+            secret_file = os.getenv(f"{name}_FILE", "").strip()
+            if secret_file:
+                try:
+                    value = Path(secret_file).read_text(encoding="utf-8").strip()
+                except OSError:
+                    raise RuntimeError(
+                        f"No se pudo leer el archivo de secreto configurado en {name}_FILE."
+                    ) from None
+        if not value:
             raise RuntimeError(
                 f"Falta la variable de entorno obligatoria {name!r}. "
-                "Revisa el archivo .env (usa .env.example como plantilla)."
+                f"Revisa el archivo .env o define {name} o un archivo mediante {name}_FILE."
             )
         return value
+
+    @staticmethod
+    def _optional_file(name: str) -> str | None:
+        value = os.getenv(name, "").strip()
+        secret_file = os.getenv(f"{name}_FILE", "").strip()
+        if not value and secret_file:
+            try:
+                value = Path(secret_file).read_text(encoding="utf-8").strip()
+            except OSError:
+                raise RuntimeError(
+                    f"No se pudo leer el archivo de configuración indicado en {name}_FILE."
+                ) from None
+        return value or None
+
+    @staticmethod
+    def _bool_env(name: str, default: bool) -> bool:
+        value = os.getenv(name)
+        if value is None or not value.strip():
+            return default
+        return value.strip().lower() in {"1", "true", "yes", "on"}
 
     @classmethod
     def _fernet_key(cls, name: str) -> str:
@@ -185,6 +218,23 @@ class Settings:
                     "por ejemplo 10.0.0.0/8,192.168.1.0/24."
                 ) from None
         return networks
+
+    @staticmethod
+    def _ports(name: str, default: set[int]) -> set[int]:
+        raw = os.getenv(name, "").strip()
+        if not raw:
+            return set(default)
+        ports: set[int] = set()
+        for part in raw.split(","):
+            value = part.strip()
+            try:
+                port = int(value)
+            except ValueError:
+                raise RuntimeError(f"{name} contiene un puerto no válido: {value!r}.") from None
+            if not 1 <= port <= 65535:
+                raise RuntimeError(f"{name} debe contener puertos entre 1 y 65535.")
+            ports.add(port)
+        return ports
 
     @staticmethod
     def _brevo_api_url() -> str:
