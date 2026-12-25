@@ -197,9 +197,22 @@ export default function ProjectScreen() {
                 </View>
               </View>
 
+              {project.runner === 'device' && (
+                <View style={styles.migrationNotice}>
+                  <Notice
+                    tone="warning"
+                    icon="server-outline"
+                    title="Migración pendiente a Aegis"
+                    message={isAdmin
+                      ? 'Este proyecto aún conserva el ejecutor antiguo de Android. Para volver a hacer copias, abre Ajustes y transfiere la contraseña a tu servidor Aegis.'
+                      : 'Este proyecto debe migrarse al servidor Aegis por una persona administradora antes de volver a hacer copias.'}
+                  />
+                </View>
+              )}
+
               <View style={styles.infoCard}>
                 {!!location && <InfoRow icon="server-outline" label="Ubicación" value={location} />}
-                {project.runner === 'device' && <InfoRow icon="phone-portrait-outline" label="Copias desde" value="Este Android" />}
+                {project.runner === 'device' && <InfoRow icon="server-outline" label="Ejecutor" value="Migración pendiente" />}
                 <InfoRow icon="calendar-outline" label="Copias automáticas" value={project.activo ? describeSchedule(project.schedule) : 'En pausa'} />
                 <InfoRow icon="albums-outline" label="Copias guardadas" value={String(successful.length)} />
               </View>
@@ -207,7 +220,7 @@ export default function ProjectScreen() {
               {isAdmin && (
                 <View style={styles.actions}>
                   <View style={styles.action}>
-                    <AppButton title="Ajustes" icon="settings-outline" variant="secondary" size="compact" onPress={() => router.push({ pathname: '/projects/[id]/edit', params: { id: String(project.id) } })} />
+                    <AppButton title={project.runner === 'device' ? 'Migrar a Aegis' : 'Ajustes'} icon={project.runner === 'device' ? 'server-outline' : 'settings-outline'} variant="secondary" size="compact" onPress={() => router.push({ pathname: '/projects/[id]/edit', params: { id: String(project.id) } })} />
                   </View>
                   <View style={styles.action}>
                     <AppButton title="Archivar" icon="archive-outline" variant="quiet" size="compact" onPress={() => void confirmArchive()} />
@@ -242,6 +255,7 @@ const styles = StyleSheet.create({
   loader: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background },
   content: { padding: 20, paddingTop: 6, paddingBottom: 40 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center' },
+  migrationNotice: { marginBottom: 16 },
   retry: { marginTop: 12, alignSelf: 'flex-start' },
   header: { marginBottom: 18 },
   provider: { color: theme.colors.secondary, fontSize: 13, fontWeight: '600' },
