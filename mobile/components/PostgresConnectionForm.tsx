@@ -61,7 +61,7 @@ export default function PostgresConnectionForm({ value, onChange, errors = {}, p
         keyboardType="url"
         textContentType="URL"
         error={errors.host}
-        hint="Usa una dirección que el servidor Aegis pueda resolver y alcanzar."
+        hint="Aegis debe alcanzar esta dirección. 127.0.0.1 apunta al contenedor; para el PC usa una IP LAN o Tailscale accesible desde el servidor."
       />
       <Field
         label="Nombre de la base"
