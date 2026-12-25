@@ -92,7 +92,7 @@ export default function LoginScreen() {
             icon="server-outline"
             title={getConfiguredApiBaseUrl() ? 'Servidor no disponible' : 'Instalación sin servidor configurado'}
             message={getConfiguredApiBaseUrl()
-              ? 'No pudimos verificar el servidor de esta instalación. Comprueba la red e inténtalo de nuevo.'
+              ? 'No pudimos verificar el servidor de esta instalación. Aegis volverá a intentarlo automáticamente cuando esté disponible.'
               : 'Quien preparó esta instalación debe configurarle su servidor antes de que puedas iniciar sesión.'}
           />
         </View>
