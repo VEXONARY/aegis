@@ -38,15 +38,14 @@ Antes del ensayo, ejecutar [`scripts/migration-preflight.sh`](../../scripts/migr
 
 Estos cambios deben preceder a las pruebas con datos reales.
 
-- [x] En [alta](../../mobile/app/projects/new.tsx), [edición](../../mobile/app/projects/%5Bid%5D/edit.tsx) y [servicio de proyectos](../../mobile/services/projects.ts), enviar al backend solo los campos mínimos del ejecutor `device`. La contraseña y la URI completa se excluyen. El backend no reutiliza la contraseña del servidor al cambiar a Android.
-- [x] Corregir [el módulo Kotlin](../../mobile/modules/aegis-pgdump/android/src/main/java/com/aegis/mobile/pgdump/AegisPgDumpModule.kt). El modo SSL elegido se pasa de extremo a extremo, se rechazan valores desconocidos y los modos que requieren una CA no configurada se ocultan en Android. Los parámetros se validan antes de invocar `pg_dump`.
-- [x] Exigir HTTPS con certificado válido para la API de distribución, incluidas las subidas. Mantener los archivos temporales en almacenamiento privado y limpiar los interrumpidos. HTTP queda disponible solo para desarrollo.
-- Para generar una distribución, define `EXPO_PUBLIC_API_URL` en el entorno `preview` de EAS con la URL HTTPS de la instancia. HTTP queda permitido solo durante el desarrollo. En Android, los modos `verify-ca` y `verify-full` siguen bloqueados hasta que la app pueda instalar una CA de confianza.
+- [x] La app envía las credenciales de PostgreSQL al servidor Aegis, que las cifra antes de persistirlas. La ejecución local de copias desde Android ya no forma parte de la app.
+- [x] Exigir HTTPS con certificado válido para la API de la instancia. HTTP queda disponible solo para desarrollo.
+- Para generar una distribución, define `EXPO_PUBLIC_API_URL` en el entorno `preview` de EAS con la URL HTTPS de la instancia. HTTP queda permitido solo durante el desarrollo.
 - [ ] Probar que una transición fallida de ejecutor conserva la configuración operativa. Validar primero la nueva conexión y el guardado seguro. Pedir confirmación antes de retirar la credencial previa o desactivar un horario.
 
-La transición de la interfaz descrita en esa lista se retiró después: las altas y ediciones actuales usan únicamente el ejecutor del servidor. Los proyectos Android anteriores conservan compatibilidad de datos hasta que se migren desde la app.
+La interfaz actual solo crea y edita proyectos para el ejecutor de Aegis. El prototipo Android y el módulo nativo integrado se retiraron. Se conserva un lector temporal de credenciales locales para migrar proyectos antiguos. El backend mantiene compatibilidad con APK anteriores hasta completar esa transición.
 
-**Para avanzar**, usar una contraseña ficticia identificable y comprobar que no aparece en peticiones de proyectos Android, registros ni catálogo. Un certificado incorrecto con `verify-full` debe bloquear la conexión. Probar cada modo ofrecido en el binario Android.
+**Para avanzar**, probar en Android una migración heredada, confirmar que Aegis valida la conexión, que guarda la credencial cifrada y que el teléfono elimina la credencial local después del guardado exitoso.
 
 ## Fase 2 · Instalación reproducible por instancia
 
@@ -79,9 +78,9 @@ La transición de la interfaz descrita en esa lista se retiró después: las alt
 - [x] Renombrar «Aegis en la nube» a «Mi servidor». La app actual siempre usa Aegis para ejecutar y guardar las copias. Se retiró la selección de ejecutor Android y se bloqueó la ejecución local para registros antiguos. Las copias del servidor siguen disponibles en iOS y web.
 - [x] Reutilizar [la validación de destinos](../../backend/shared/infrastructure/postgres_client/connection.py). Las redes privadas siguen bloqueadas por defecto. El operador puede autorizar CIDR y puertos concretos mediante `CONNECTION_ALLOWED_NETWORKS` y `CONNECTION_ALLOWED_PORTS`. Se validan todas las IP resueltas y la conexión se fija a la IP comprobada mientras conserva el nombre para TLS.
 - [x] Implementar «Probar conexión» desde el servidor Aegis. El host o contenedor debe poder resolver y alcanzar la base. Los mensajes distinguen los fallos habituales sin registrar credenciales.
-- [x] Hacer idempotentes las subidas Android por proyecto. Las solicitudes repetidas recuperan la misma entrada de historial, los archivos temporales se limpian y el cliente confirma éxito solo tras recibir la respuesta del almacenamiento cifrado.
+- [x] Mantener idempotentes las subidas de APK Android anteriores durante la transición. Las solicitudes repetidas recuperan la misma entrada de historial y los archivos temporales se limpian.
 
-**Validación automatizada completada.** Las 476 pruebas del backend pasan, incluidas la política de puertos para redes internas y los reintentos idempotentes. El tipado móvil y las pruebas de unidad del módulo Android pasan. El bundle de producción no contiene la URL ficticia de desarrollo. La APK autocontenida se generó y abrió en el teléfono conectado. Faltan las pruebas de PostgreSQL por LAN y Tailscale con el ejecutor elegido, más las restauraciones completas de la matriz siguiente.
+**Validación automatizada anterior a retirar el ejecutor Android.** Las 476 pruebas del backend pasaron, incluidas la política de puertos para redes internas y los reintentos idempotentes. El tipado móvil, las pruebas Kotlin del módulo nativo y la exportación Android también pasaron. La APK de esa versión se instaló y abrió en el teléfono. El módulo nativo y el spike se retiraron después. Quedan por hacer las pruebas actuales de PostgreSQL desde Aegis por LAN y Tailscale, además de las restauraciones de la matriz siguiente.
 
 **Para cerrar la fase**, completar la matriz siguiente con datos sintéticos y registrar versión, ejecutor, duración y resultado sin identificadores privados.
 
