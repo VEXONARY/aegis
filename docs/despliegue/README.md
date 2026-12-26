@@ -50,7 +50,9 @@ La app consulta `/api/instance` y comprueba la compatibilidad e identidad de la 
 
 Todas las copias se ejecutan en el servidor de Aegis. La app móvil solo se conecta a la API de esa instancia para administrar proyectos, solicitar copias y consultar su estado. El teléfono no necesita conectividad directa a PostgreSQL.
 
-El servidor Aegis debe resolver el host y alcanzar PostgreSQL por la ruta configurada. Para destinos privados, autoriza CIDR concretos en `CONNECTION_ALLOWED_NETWORKS` y deja `CONNECTION_ALLOWED_PORTS` en `5432` salvo que el proveedor use otro puerto conocido. El contenedor también necesita una ruta, DNS y reglas de cortafuegos funcionales. La autorización de CIDR no crea conectividad Tailscale ni abre el cortafuegos.
+El servidor Aegis debe resolver el host y alcanzar PostgreSQL por la ruta configurada. Desde Docker, `127.0.0.1` apunta al contenedor de Aegis. Para PostgreSQL instalado en el equipo anfitrión, configura una dirección LAN o Tailscale accesible desde el contenedor y permite conexiones desde su red Docker.
+
+Para destinos privados, autoriza CIDR concretos en `CONNECTION_ALLOWED_NETWORKS` y deja `CONNECTION_ALLOWED_PORTS` en `5432` salvo que el proveedor use otro puerto conocido. El contenedor también necesita una ruta, DNS y reglas de cortafuegos funcionales. La autorización de CIDR no crea conectividad Tailscale ni abre el cortafuegos.
 
 Las credenciales de cada base se configuran desde la app y se almacenan cifradas por Aegis. Las variables `DB_*` corresponden únicamente a la base interna de catálogo de Aegis.
 
