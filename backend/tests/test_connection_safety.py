@@ -238,7 +238,7 @@ def _headers(client):
     from helpers import create_app_user
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
-    token = client.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()
+    token = client.post("/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"}).json()
     return {"Authorization": f"Bearer {token['access_token']}"}
 
 

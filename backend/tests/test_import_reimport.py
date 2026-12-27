@@ -38,7 +38,7 @@ def test_proyecto_eliminado_vuelve_a_disponible(db):
 
     create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     with TestClient(app) as c:
-        admin = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()
+        admin = c.post("/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"}).json()
         h = _token(admin)
         owner_id = c.get("/api/auth/me", headers=h).json()["id"]
 

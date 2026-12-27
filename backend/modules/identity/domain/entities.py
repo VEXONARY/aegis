@@ -13,9 +13,6 @@ class AppUser:
     username: str
     rol: str
     activo: bool
-    email: str | None
-    phone: str | None
-    email_verified: bool
     totp_enabled: bool
     created_at: object
     password_hash: str = field(repr=False)

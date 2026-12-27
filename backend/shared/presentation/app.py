@@ -177,7 +177,6 @@ def create_app() -> FastAPI:
             "api_version": app.version,
             "api_compatibility": 1,
             "instance_id": cfg.instance_id,
-            "public_registration_enabled": cfg.public_registration_enabled,
             "maintenance_mode": cfg.maintenance_mode,
         }
 

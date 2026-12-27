@@ -31,7 +31,7 @@ class AppModule:
         self.shared = SharedModule()
         self.audit = AuditModule(self.shared)
         self.accounts = AccountsModule(self.shared, self.audit)
-        self.identity = IdentityModule(self.shared, self.audit)
+        self.identity = IdentityModule(self.audit)
         self.projects = ProjectsModule(self.shared, self.audit, self.accounts)
         self.backups = BackupsModule(self.shared, self.audit, self.identity, self.projects)
         # Projects no conoce a backups: su ScheduleSync se conecta aquí.

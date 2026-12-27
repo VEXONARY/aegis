@@ -65,8 +65,12 @@ def create_app_user(
         raise InvalidInput(f"La contraseña no puede superar {MAX_PASSWORD_LENGTH} caracteres.")
     if users.username_taken(username):
         raise InvalidInput("Ese nombre de usuario ya existe.")
-    return users.add(username, Pbkdf2PasswordHasher().hash(password), rol, email,
-                     phone, email_verified)
+    user_id = users.add(username, Pbkdf2PasswordHasher().hash(password), rol)
+    db.execute(
+        "UPDATE app_users SET email = ?, phone = ?, email_verified = ? WHERE id = ?",
+        (email, phone, int(email_verified), user_id),
+    )
+    return user_id
 
 
 def get_app_user_by_id(user_id: int) -> dict | None:

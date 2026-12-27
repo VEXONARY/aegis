@@ -95,7 +95,7 @@ def test_token_revocado_queda_invalido_en_deps(db):
 
     helpers.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     with TestClient(app) as c:
-        tok = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()["access_token"]
+        tok = c.post("/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"}).json()["access_token"]
         claims = jwt.decode_token(tok)
         assert c.get("/api/backups", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
         PostgresTokenRevocationRepository().revoke(claims["jti"], int(claims["exp"]))
@@ -110,7 +110,7 @@ def test_logout_revoca_access_token(db):
 
     helpers.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     with TestClient(app) as c:
-        resp = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"})
+        resp = c.post("/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"})
         tok = resp.json()["access_token"]
         assert c.post("/api/auth/logout", headers={"Authorization": f"Bearer {tok}"}).status_code == 200
         # El mismo access token ya no sirve tras el logout.

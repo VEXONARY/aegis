@@ -16,17 +16,6 @@ os.environ.setdefault(
 # sin DB_HOST la configuración usa DATABASE_URL, que aquí es la base de pruebas.
 for _name in ("DB_HOST", "DB_PORT", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_SSLMODE"):
     os.environ[_name] = ""
-# Brevo nunca debe enviar correos reales en las pruebas: aunque el .env real
-# tenga una clave, aquí se fuerza una ficticia y una URL local sin servicio
-# (puerto 9, «discard»). Las pruebas sustituyen el envío con `sent_emails`.
-os.environ["BREVO_API_KEY"] = "xkeysib-pruebas-sin-envio"
-os.environ["BREVO_API_URL"] = "http://127.0.0.1:9/v3"
-os.environ["EMAIL_SENDER_ADDRESS"] = "avisos@aegis.test"
-os.environ["EMAIL_SENDER_NAME"] = "Aegis"
-os.environ["EMAIL_CODE_TTL_MINUTES"] = "10"
-# Los tests de registro validan el flujo existente. En producción esta opción
-# queda desactivada por defecto y cada test de instancia lo configura a mano.
-os.environ["PUBLIC_REGISTRATION_ENABLED"] = "true"
 os.environ["MAINTENANCE_MODE"] = "false"
 os.environ["INSTANCE_ID"] = ""
 os.environ["INSTANCE_ID_FILE"] = ""
@@ -108,21 +97,6 @@ def db(monkeypatch):
     yield db_mod
     cfg._settings = None
     reset_app_module()
-
-
-@pytest.fixture()
-def sent_emails(monkeypatch):
-    """Simula Brevo: guarda cada correo en una lista en lugar de enviarlo."""
-    from shared.infrastructure import brevo
-
-    outbox: list[dict] = []
-
-    def fake_deliver(to_email, to_name, subject, html, text):
-        outbox.append({"to": to_email, "name": to_name, "subject": subject,
-                       "html": html, "text": text})
-
-    monkeypatch.setattr(brevo, "deliver", fake_deliver)
-    return outbox
 
 
 @pytest.fixture(autouse=True)

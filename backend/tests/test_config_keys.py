@@ -65,16 +65,6 @@ def test_required_secrets_can_be_loaded_from_files(monkeypatch, valid_env, tmp_p
     assert "local-db-test-secret" in settings.database_url
 
 
-def test_public_registration_defaults_to_disabled(monkeypatch, valid_env):
-    monkeypatch.delenv("PUBLIC_REGISTRATION_ENABLED", raising=False)
-    monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
-
-    settings = get_settings(valid_env)
-
-    assert settings.public_registration_enabled is False
-    assert settings.maintenance_mode is False
-
-
 def test_instance_id_is_optional_and_read_from_environment(monkeypatch, valid_env):
     monkeypatch.delenv("INSTANCE_ID_FILE", raising=False)
     monkeypatch.setenv("INSTANCE_ID", "instance-test-001")

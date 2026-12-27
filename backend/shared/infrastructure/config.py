@@ -12,12 +12,10 @@ import binascii
 import ipaddress
 import os
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from psycopg.conninfo import make_conninfo
 
-from shared.domain.email_address import EMAIL_PATTERN
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]  # backend/
 DEFAULT_ENV_FILE = PROJECT_ROOT / ".env"
@@ -53,7 +51,6 @@ class Settings:
 
         self.session_secret: str = self._required("SESSION_SECRET")
         self.instance_id: str | None = self._optional_file("INSTANCE_ID")
-        self.public_registration_enabled: bool = self._bool_env("PUBLIC_REGISTRATION_ENABLED", False)
         self.maintenance_mode: bool = self._bool_env("MAINTENANCE_MODE", False)
 
         # Cadena de conexión de psycopg para la base de la app (URL o «clave=valor»).
@@ -110,17 +107,6 @@ class Settings:
         self.connection_allowed_networks: list = self._networks("CONNECTION_ALLOWED_NETWORKS")
         self.connection_allowed_ports: set[int] = self._ports("CONNECTION_ALLOWED_PORTS", {5432})
 
-        # Correo transaccional con Brevo (códigos de verificación al registrarse).
-        # Sin BREVO_API_KEY el envío queda desactivado y el registro responde 503.
-        self.brevo_api_key: str = os.getenv("BREVO_API_KEY", "").strip()
-        self.brevo_api_url: str = self._brevo_api_url()
-        self.email_sender_address: str = os.getenv("EMAIL_SENDER_ADDRESS", "").strip().lower()
-        self.email_sender_name: str = os.getenv("EMAIL_SENDER_NAME", "").strip() or "Aegis"
-        ttl = self._int_env("EMAIL_CODE_TTL_MINUTES", 10)
-        self.email_code_ttl_minutes: int = min(60, max(5, ttl))
-        self.email_enabled: bool = bool(self.brevo_api_key)
-        if self.email_enabled:
-            self._validate_brevo()
 
     @staticmethod
     def _required(name: str) -> str:
@@ -235,33 +221,6 @@ class Settings:
                 raise RuntimeError(f"{name} debe contener puertos entre 1 y 65535.")
             ports.add(port)
         return ports
-
-    @staticmethod
-    def _brevo_api_url() -> str:
-        """URL base de la API de Brevo: HTTPS, salvo un simulador en este equipo."""
-        url = (os.getenv("BREVO_API_URL", "").strip() or "https://api.brevo.com/v3").rstrip("/")
-        parts = urlsplit(url)
-        local = parts.hostname in ("localhost", "127.0.0.1", "::1")
-        if parts.scheme == "https" and parts.hostname:
-            return url
-        if parts.scheme == "http" and local:
-            return url
-        raise RuntimeError(
-            "BREVO_API_URL debe usar https:// (solo se admite http:// en localhost para simular Brevo)."
-        )
-
-    def _validate_brevo(self) -> None:
-        # Las claves de la API v3 empiezan por «xkeysib-»; una clave SMTP
-        # («xsmtpsib-») no sirve aquí. El mensaje nunca repite la clave.
-        if not self.brevo_api_key.startswith("xkeysib-"):
-            raise RuntimeError(
-                "BREVO_API_KEY no parece una clave de la API de Brevo (debe empezar por «xkeysib-»)."
-            )
-        if not EMAIL_PATTERN.fullmatch(self.email_sender_address):
-            raise RuntimeError(
-                "Falta EMAIL_SENDER_ADDRESS o no es un correo válido: usa un remitente "
-                "verificado en Brevo, por ejemplo avisos@tu-dominio.com."
-            )
 
     @staticmethod
     def _int_env(name: str, default: int) -> int:

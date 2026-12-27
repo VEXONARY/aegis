@@ -2,7 +2,7 @@
 la descarga de copias, la copia fuera del sitio y la purga de retención.
 
 imports:     SharedModule, AuditModule (log_action, purge_audit),
-             IdentityModule (purge_sessions, purge_identity),
+             IdentityModule (purge_sessions),
              ProjectsModule (get_project, get_backup_target, list_active_projects)
 providers:   repositorios PostgreSQL de trabajos e historial, motor pg_dump,
              copia S3, archivos bajo BACKUP_DIR
@@ -87,7 +87,7 @@ class BackupsModule:
             projects.list_active_projects, self.run_scheduled_backup.execute
         )
         self.purge_retention = PurgeRetention(
-            audit.purge_audit, history, identity.purge_sessions, identity.purge_identity,
+            audit.purge_audit, history, identity.purge_sessions,
             audit_days=cfg.audit_retention_days, history_days=cfg.history_retention_days,
         )
         self.sweep_plaintext = SweepPlaintextBackups(files)

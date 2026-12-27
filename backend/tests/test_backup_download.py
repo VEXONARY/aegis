@@ -29,7 +29,7 @@ def test_descarga_devuelve_la_copia_con_un_nombre_legible(db, tmp_path):
 
     with TestClient(app) as client:
         token = client.post(
-            "/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}
+            "/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"}
         ).json()["access_token"]
         resp = client.get(
             f"/api/backups/{backup_id}/download", headers={"Authorization": f"Bearer {token}"}
@@ -53,14 +53,14 @@ def test_backup_job_de_otro_propietario_da_404(db):
         provider="postgres", owner_user_id=owner,
     )
 
-    def _token(client, email):
+    def _token(client, username):
         return client.post(
-            "/api/auth/login", json={"email": email, "password": "AdminPass-12345"}
+            "/api/auth/login", json={"username": username, "password": "AdminPass-12345"}
         ).json()["access_token"]
 
     with TestClient(app) as client:
-        ana = {"Authorization": f"Bearer {_token(client, 'ana@ejemplo.com')}"}
-        beto = {"Authorization": f"Bearer {_token(client, 'beto@ejemplo.com')}"}
+        ana = {"Authorization": f"Bearer {_token(client, 'ana')}"}
+        beto = {"Authorization": f"Bearer {_token(client, 'beto')}"}
         created = client.post(f"/api/projects/{project_id}/backup-jobs",
                               headers={**ana, "Idempotency-Key": "clave-1"})
         assert created.status_code == 202

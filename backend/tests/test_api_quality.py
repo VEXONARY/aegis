@@ -5,7 +5,7 @@ def _admin_client(c):
 
     helpers.create_app_user("admin", "AdminPass-12345", rol="admin", email="admin@ejemplo.com")
     tok = c.post("/api/auth/login", json={
-        "email": "admin@ejemplo.com", "password": "AdminPass-12345",
+        "username": "admin", "password": "AdminPass-12345",
     }).json()["access_token"]
     return {"Authorization": f"Bearer {tok}"}
 
@@ -41,7 +41,7 @@ def test_activo_false_como_cadena_desactiva_proyecto(db):
     )
     with TestClient(app) as c:
         tok = c.post("/api/auth/login", json={
-            "email": "admin@ejemplo.com", "password": "AdminPass-12345",
+            "username": "admin", "password": "AdminPass-12345",
         }).json()["access_token"]
         admin = {"Authorization": f"Bearer {tok}"}
         r = c.put(
@@ -118,7 +118,7 @@ def test_backups_api_no_expone_ruta_absoluta(db):
     )
     with TestClient(app) as c:
         tok = c.post("/api/auth/login", json={
-            "email": "admin@ejemplo.com", "password": "AdminPass-12345",
+            "username": "admin", "password": "AdminPass-12345",
         }).json()["access_token"]
         admin = {"Authorization": f"Bearer {tok}"}
         r = c.get("/api/backups", headers=admin)

@@ -281,9 +281,9 @@ class FakeCount:
         return self.n
 
 
-def test_purga_de_retencion_devuelve_las_cuatro_claves():
+def test_purga_de_retencion_devuelve_las_tres_claves():
     purge_audit = FakeCount(3)
-    result = PurgeRetention(purge_audit, FakeHistory(), FakeCount(2), FakeCount(1),
+    result = PurgeRetention(purge_audit, FakeHistory(), FakeCount(2),
                             audit_days=90, history_days=30).execute()
-    assert result == {"audit": 3, "history": 30, "sessions": 2, "password_resets": 1}
+    assert result == {"audit": 3, "history": 30, "sessions": 2}
     assert purge_audit.args == [(90,)]

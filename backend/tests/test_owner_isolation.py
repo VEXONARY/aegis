@@ -7,7 +7,7 @@ from helpers import create_app_user
 
 def _headers(client: TestClient, username: str, password: str) -> dict[str, str]:
     token = client.post(
-        "/api/auth/login", json={"email": f"{username}@ejemplo.com", "password": password}
+        "/api/auth/login", json={"username": username, "password": password}
     ).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 

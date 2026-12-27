@@ -21,7 +21,7 @@ def client(db):
 
 
 def _login(client, user_id=None, code=None):
-    payload = {"email": "admin_totp@ejemplo.com", "password": "abcdefghijklmno"}
+    payload = {"username": "admin_totp", "password": "abcdefghijklmno"}
     if code:
         payload["code"] = code
     return client.post("/api/auth/login", json=payload)
@@ -41,7 +41,7 @@ def test_login_sin_2fa_funciona(db):
     app = create_app()
     with TestClient(app) as c:
         r = c.post("/api/auth/login",
-                   json={"email": "user1@ejemplo.com", "password": "abcdefghijklmno"})
+                   json={"username": "user1", "password": "abcdefghijklmno"})
         assert r.status_code == 200
         assert "access_token" in r.json()
 
