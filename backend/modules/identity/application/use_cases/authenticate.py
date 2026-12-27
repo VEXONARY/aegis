@@ -1,4 +1,4 @@
-"""Caso de uso: validar nombre de usuario o correo junto con la contraseña."""
+"""Caso de uso: validar nombre de usuario junto con la contraseña."""
 
 from __future__ import annotations
 
@@ -6,11 +6,11 @@ import secrets
 
 from modules.identity.application.ports import PasswordHasher, UserRepository
 from modules.identity.domain.entities import AppUser
-from modules.identity.domain.rules import MAX_PASSWORD_LENGTH, looks_like_email
+from modules.identity.domain.rules import MAX_PASSWORD_LENGTH
 
 
 class Authenticate:
-    """No comprueba si el correo está verificado ni el segundo factor."""
+    """No comprueba el segundo factor."""
 
     def __init__(self, users: UserRepository, hasher: PasswordHasher):
         self._users = users
@@ -19,10 +19,10 @@ class Authenticate:
         # existe: sin él, una respuesta más rápida revelaría qué usuarios existen.
         self._dummy: str | None = None
 
-    def execute(self, identifier: str, password: str) -> AppUser | None:
+    def execute(self, username: str, password: str) -> AppUser | None:
         if not password or len(password) > MAX_PASSWORD_LENGTH:
             return None
-        user = find_by_identifier(self._users, identifier)
+        user = self._users.find_by_username(username)
         if user is None or not user.activo:
             self._hasher.verify(password, self._dummy_hash())
             return None
@@ -40,22 +40,12 @@ class Authenticate:
         return self._dummy
 
 
-def find_by_identifier(users: UserRepository, identifier: str) -> AppUser | None:
-    """Busca la cuenta por nombre de usuario o por correo, sin distinguir mayúsculas."""
-    identifier = (identifier or "").strip()
-    if not identifier:
-        return None
-    if looks_like_email(identifier):
-        return users.find_by_email(identifier)
-    return users.find_by_username(identifier)
-
-
-def lockout_key(users: UserRepository, identifier: str) -> str:
+def lockout_key(users: UserRepository, username: str) -> str:
     """Clave del contador de fallos: el usuario real si existe.
 
-    Así el contador no depende de mayúsculas ni de cómo se escriba el correo.
+    Así el contador no depende de mayúsculas.
     """
-    user = find_by_identifier(users, identifier)
+    user = users.find_by_username(username)
     if user is not None:
         return user.username.lower()
-    return (identifier or "").strip().lower()
+    return (username or "").strip().lower()

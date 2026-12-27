@@ -17,8 +17,8 @@ def test_rbac_lecturas_administrativas_solo_admin(db):
     create_app_user("viewer", "ViewerPass-12345", rol="viewer", email="viewer@ejemplo.com")
 
     with TestClient(app) as c:
-        admin = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()
-        viewer = c.post("/api/auth/login", json={"email": "viewer@ejemplo.com", "password": "ViewerPass-12345"}).json()
+        admin = c.post("/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"}).json()
+        viewer = c.post("/api/auth/login", json={"username": "viewer", "password": "ViewerPass-12345"}).json()
 
         assert c.get("/api/health").status_code == 200
 
@@ -45,7 +45,7 @@ def test_rbac_proyectos_eliminados_solo_admin(db):
     create_app_user("viewer", "ViewerPass-12345", rol="viewer", email="viewer@ejemplo.com")
 
     with TestClient(app) as c:
-        viewer = c.post("/api/auth/login", json={"email": "viewer@ejemplo.com", "password": "ViewerPass-12345"}).json()
+        viewer = c.post("/api/auth/login", json={"username": "viewer", "password": "ViewerPass-12345"}).json()
         assert c.get("/api/projects?estado=eliminados", headers=_token(viewer)).status_code == 403
 
 
@@ -65,8 +65,8 @@ def test_viewer_no_lee_proyecto_archivado_por_id(db):
     helpers.delete_project(pid, owner_user_id=admin_id)
 
     with TestClient(app) as c:
-        viewer = c.post("/api/auth/login", json={"email": "viewer@ejemplo.com", "password": "ViewerPass-12345"}).json()
-        admin = c.post("/api/auth/login", json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"}).json()
+        viewer = c.post("/api/auth/login", json={"username": "viewer", "password": "ViewerPass-12345"}).json()
+        admin = c.post("/api/auth/login", json={"username": "admin", "password": "AdminPass-12345"}).json()
         assert c.get(f"/api/projects/{pid}", headers=_token(viewer)).status_code == 404
         assert c.get(f"/api/projects/{pid}/history", headers=_token(viewer)).status_code == 404
         assert c.get(f"/api/projects/{pid}", headers=_token(admin)).status_code == 200

@@ -9,7 +9,6 @@ def test_health_and_instance_info_are_public_and_safe(monkeypatch):
     import shared.infrastructure.config as cfg
     from shared.presentation.app import create_app
 
-    monkeypatch.delenv("PUBLIC_REGISTRATION_ENABLED", raising=False)
     monkeypatch.delenv("MAINTENANCE_MODE", raising=False)
     monkeypatch.delenv("INSTANCE_ID", raising=False)
     monkeypatch.delenv("INSTANCE_ID_FILE", raising=False)
@@ -18,7 +17,6 @@ def test_health_and_instance_info_are_public_and_safe(monkeypatch):
     with TestClient(create_app()) as client:
         health = client.get("/api/health")
         instance = client.get("/api/instance")
-        register = client.post("/api/auth/register", json={})
 
     assert health.status_code == 200
     assert health.json() == {"status": "ok"}
@@ -26,9 +24,9 @@ def test_health_and_instance_info_are_public_and_safe(monkeypatch):
     assert instance.json()["instance_id"] is None
     assert instance.json()["api_compatibility"] == 1
     assert instance.json()["api_version"]
-    assert instance.json()["public_registration_enabled"] is False
+    assert "public_registration_enabled" not in instance.json()
     assert instance.json()["maintenance_mode"] is False
-    assert register.status_code == 403
+    assert client.post("/api/auth/register", json={}).status_code == 404
 
 
 def test_readiness_reports_database_migrations_storage_and_dump_tools(monkeypatch, tmp_path):
@@ -66,6 +64,16 @@ def test_readiness_reports_database_migrations_storage_and_dump_tools(monkeypatc
             "pg_restore": "ok",
         },
     }
+
+
+def test_migracion_de_email_auth_elimina_solo_tablas_de_codigos(db):
+    from helpers import create_app_user
+
+    user_id = create_app_user("usuario-local", "Clave-Segura-123", email="legacy@example.test")
+    for table in ("email_verifications", "password_resets", "password_reset_requests"):
+        row = db.fetch_one("SELECT to_regclass(?) AS name", (f"identity.{table}",))
+        assert row["name"] is None
+    assert db.fetch_one("SELECT id FROM app_users WHERE id = ?", (user_id,)) is not None
 
 
 def test_init_db_migra_idempotencia_device_en_bd_existente(db):

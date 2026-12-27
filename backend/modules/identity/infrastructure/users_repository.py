@@ -17,9 +17,6 @@ def _to_user(row) -> AppUser | None:
         username=row["username"],
         rol=row["rol"],
         activo=bool(row["activo"]),
-        email=row.get("email"),
-        phone=row.get("phone"),
-        email_verified=bool(row.get("email_verified", 1)),
         totp_enabled=bool(row["totp_enabled"]),
         created_at=row["created_at"],
         password_hash=row["password_hash"],
@@ -32,28 +29,19 @@ class PostgresUserRepository:
     def get_by_id(self, user_id) -> AppUser | None:
         return _to_user(db.fetch_one("SELECT * FROM app_users WHERE id = ?", (user_id,)))
 
-    def find_by_email(self, email) -> AppUser | None:
-        return _to_user(
-            db.fetch_one("SELECT * FROM app_users WHERE lower(email) = lower(?)", (email,))
-        )
-
     def find_by_username(self, username) -> AppUser | None:
         return _to_user(
             db.fetch_one("SELECT * FROM app_users WHERE lower(username) = lower(?)", (username,))
         )
 
-    def add(self, username, password_hash, rol, email, phone, email_verified) -> int:
+    def add(self, username, password_hash, rol) -> int:
         try:
             return db.execute(
-                "INSERT INTO app_users (username, password_hash, rol, email, phone, email_verified) "
-                "VALUES (?, ?, ?, ?, ?, ?)",
-                (username, password_hash, rol, email, phone, int(email_verified)),
+                "INSERT INTO app_users (username, password_hash, rol) VALUES (?, ?, ?)",
+                (username, password_hash, rol),
             )
         except db.INTEGRITY_ERRORS:
-            raise Conflict("Ese nombre de usuario o correo ya existe.") from None
-
-    def delete_unverified(self, user_id) -> None:
-        db.execute("DELETE FROM app_users WHERE id = ? AND email_verified = 0", (user_id,))
+            raise Conflict("Ese nombre de usuario ya existe.") from None
 
     def username_taken(self, username) -> bool:
         return db.fetch_one(

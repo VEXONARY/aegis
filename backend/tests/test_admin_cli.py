@@ -10,9 +10,9 @@ import admin_cli
 from shared.domain.errors import InvalidInput
 
 
-def test_bootstrap_admin_creates_verified_admin_without_echoing_password(monkeypatch, capsys):
+def test_bootstrap_admin_creates_username_account_without_echoing_password(monkeypatch, capsys):
     calls = {}
-    answers = iter(("admin-local", "admin@example.test"))
+    answers = iter(("admin-local",))
 
     class FakeHasher:
         def hash(self, password):
@@ -20,8 +20,8 @@ def test_bootstrap_admin_creates_verified_admin_without_echoing_password(monkeyp
             return "hashed-password"
 
     class FakeUsers:
-        def add(self, username, password_hash, role, email, phone, email_verified):
-            calls["user"] = (username, password_hash, role, email, phone, email_verified)
+        def add(self, username, password_hash, role):
+            calls["user"] = (username, password_hash, role)
             return 37
 
     monkeypatch.setattr(admin_cli.db, "fetch_one", lambda _sql: {"amount": 0})
@@ -32,9 +32,7 @@ def test_bootstrap_admin_creates_verified_admin_without_echoing_password(monkeyp
 
     admin_cli._bootstrap_admin()
 
-    assert calls["user"] == (
-        "admin-local", "hashed-password", "admin", "admin@example.test", None, True
-    )
+    assert calls["user"] == ("admin-local", "hashed-password", "admin")
     assert "Strong-Passw0rd!" not in capsys.readouterr().out
 
 

@@ -21,7 +21,7 @@ def _session_args(user):
 
 def _login(client):
     response = client.post("/api/auth/login", json={
-        "email": "user1@ejemplo.com", "password": "LargaSegura-2026",
+        "username": "user1", "password": "LargaSegura-2026",
     })
     assert response.status_code == 200
     assert "set-cookie" not in response.headers
@@ -183,7 +183,7 @@ def test_sesion_movil_usa_json_sin_cookie(db):
     helpers.create_app_user("user1", "LargaSegura-2026", rol="admin", email="user1@ejemplo.com")
     with TestClient(app) as c:
         resp = c.post("/api/auth/login", json={
-            "email": "user1@ejemplo.com", "password": "LargaSegura-2026",
+            "username": "user1", "password": "LargaSegura-2026",
         })
         assert resp.status_code == 200
         assert resp.json()["refresh_token"]

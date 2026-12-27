@@ -10,7 +10,7 @@ import argparse
 import getpass
 import sys
 
-from modules.identity.domain.rules import validate_new_password, validate_registration
+from modules.identity.domain.rules import validate_new_password, validate_username
 from modules.identity.infrastructure.passwords import Pbkdf2PasswordHasher
 from modules.identity.infrastructure.refresh_sessions_repository import PostgresRefreshSessionRepository
 from modules.identity.infrastructure.users_repository import PostgresUserRepository
@@ -34,16 +34,12 @@ def _bootstrap_admin() -> None:
         raise InvalidInput("Ya hay cuentas en esta instancia. No se creó otro administrador.")
 
     username = input("Nombre de usuario administrador: ").strip()
-    email = input("Correo del administrador: ").strip().lower()
     password = _confirmed_password()
-    username, email, _ = validate_registration(username, email, password, None)
+    username = validate_username(username)
     user_id = PostgresUserRepository().add(
         username,
         Pbkdf2PasswordHasher().hash(password),
         "admin",
-        email,
-        None,
-        True,
     )
     print(f"Administrador local creado (id {user_id}).")
 
@@ -59,7 +55,7 @@ def _reset_admin() -> None:
 
     password = _confirmed_password()
     db.execute(
-        "UPDATE app_users SET password_hash = ?, email_verified = 1, failed_attempts = 0, locked_until = NULL WHERE id = ?",
+        "UPDATE app_users SET password_hash = ?, failed_attempts = 0, locked_until = NULL WHERE id = ?",
         (Pbkdf2PasswordHasher().hash(password), user["id"]),
     )
     PostgresRefreshSessionRepository().revoke_user(user["id"])

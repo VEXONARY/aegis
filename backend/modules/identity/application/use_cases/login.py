@@ -1,4 +1,4 @@
-"""Caso de uso: iniciar sesión con usuario o correo, contraseña y, si hace falta, 2FA."""
+"""Caso de uso: iniciar sesión con usuario, contraseña y, si hace falta, 2FA."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from modules.identity.application.ports import (
 from modules.identity.application.results import LoginResult
 from modules.identity.application.use_cases.authenticate import Authenticate, lockout_key
 from modules.identity.application.use_cases.verify_totp import VerifyTotpCode
-from shared.domain.errors import Forbidden, InvalidInput, Unauthorized
+from shared.domain.errors import InvalidInput, Unauthorized
 
 BAD_CREDENTIALS = "Usuario o contraseña incorrectos."
 
@@ -38,18 +38,18 @@ class Login:
         self._tokens = tokens
         self._audit = audit
 
-    def execute(self, identifier: str, password: str, code: str, ip: str | None) -> LoginResult:
-        identifier = (identifier or "").strip()
-        if not identifier or not password:
+    def execute(self, username: str, password: str, code: str, ip: str | None) -> LoginResult:
+        username = (username or "").strip()
+        if not username or not password:
             raise InvalidInput("Escribe tu nombre de usuario y tu contraseña.")
 
-        key = lockout_key(self._users, identifier)
+        key = lockout_key(self._users, username)
         if self._lockout.seconds_left(key, ip) > 0:
             self._audit.execute("app_login", "error", detalle="intento sobre cuenta bloqueada")
             # Respuesta uniforme: no revela si la cuenta existe ni si está bloqueada.
             raise Unauthorized(BAD_CREDENTIALS)
 
-        user = self._authenticate.execute(identifier, password)
+        user = self._authenticate.execute(username, password)
         if user is None:
             attempts, locked_now = self._lockout.record_failure(key, ip)
             self._audit.execute("app_login", "error",
@@ -60,16 +60,6 @@ class Login:
                     self._lockout.lockout_minutes,
                 )
             raise Unauthorized(BAD_CREDENTIALS)
-
-        # La contraseña ya es correcta: indicar que falta confirmar el correo no
-        # revela nada a quien no la conoce.
-        if not user.email_verified:
-            self._audit.execute("app_login", "error", app_user_id=user.id,
-                                detalle="correo sin verificar")
-            raise Forbidden(
-                "Antes de entrar, confirma tu correo con el código que te enviamos.",
-                extra={"email_verification_required": True, "email": user.email},
-            )
 
         # 2FA: si la cuenta tiene TOTP activo, el primer paso solo valida la contraseña.
         code = (code or "").strip()

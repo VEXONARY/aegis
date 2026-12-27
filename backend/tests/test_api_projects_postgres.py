@@ -9,7 +9,7 @@ from helpers import create_app_user
 def _login(c):
     admin = c.post(
         "/api/auth/login",
-        json={"email": "admin@ejemplo.com", "password": "AdminPass-12345"},
+        json={"username": "admin", "password": "AdminPass-12345"},
     ).json()
     return {"Authorization": f"Bearer {admin['access_token']}"}
 

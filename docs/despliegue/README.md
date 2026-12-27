@@ -30,7 +30,7 @@ Este procedimiento es solo para un clon nuevo. Mantén cada instancia en su prop
 
    Para recuperar una cuenta administradora usa la acción `reset-admin` del mismo comando. La contraseña se solicita en una entrada oculta y las sesiones renovables anteriores se revocan.
 
-El registro público queda desactivado por defecto. Para abrirlo deliberadamente, cambia `PUBLIC_REGISTRATION_ENABLED` en la configuración local de backend. `/api/health` indica que el proceso responde y `/api/ready` comprueba el catálogo, migraciones, almacenamiento y herramientas PostgreSQL. `/api/instance` informa la versión de API, el identificador persistente de la instancia y sus estados públicos. `MAINTENANCE_MODE=true` detiene el planificador y los workers, y bloquea peticiones que escriben.
+`/api/health` indica que el proceso responde y `/api/ready` comprueba el catálogo, migraciones, almacenamiento y herramientas PostgreSQL. `/api/instance` informa la versión de API, el identificador persistente de la instancia y sus estados públicos. `MAINTENANCE_MODE=true` detiene el planificador y los workers, y bloquea peticiones que escriben.
 
 ## Configurar la app móvil
 

@@ -17,7 +17,7 @@ FIELDS = {
 
 def _login(c, username="admin", password="AdminPass-12345"):
     token = c.post(
-        "/api/auth/login", json={"email": f"{username}@ejemplo.com", "password": password}
+        "/api/auth/login", json={"username": username, "password": password}
     ).json()["access_token"]
     return {"Authorization": f"Bearer {token}"}
 

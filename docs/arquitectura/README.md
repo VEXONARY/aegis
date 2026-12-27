@@ -12,10 +12,10 @@ backend/
   app_module.py        AppModule: compone los módulos y conecta el relé ScheduleSync;
                        prepare() deja base y disco listos
   shared/              lo transversal, sin dominio de negocio (como un CoreModule)
-    shared_module.py   cifrado de secretos (PAT y conexiones) y envío de correo
-    domain/            errores de dominio (NotFound, Conflict…) y forma de un correo
-    application/       puertos transversales (EmailSender, SecretCipher)
-    infrastructure/    config, base de datos, crypto, secret_cipher, sanitize, Brevo,
+    shared_module.py   cifrado de secretos (PAT y conexiones)
+    domain/            errores de dominio (NotFound, Conflict…)
+    application/       puertos transversales (SecretCipher)
+    infrastructure/    config, base de datos, crypto, secret_cipher, sanitize,
                        postgres_client/
     presentation/      create_app, traductor de errores, dependencies (auth), límites
   modules/<dominio>/
@@ -31,10 +31,10 @@ backend/
 
 | Módulo | Responsabilidad | Usa de otros módulos |
 |---|---|---|
-| `shared` | Configuración, PostgreSQL, cifrado de secretos (`SecretCipher`), transporte de correo, cliente PostgreSQL genérico (DSN, bloqueo de redes internas, variables de libpq), app FastAPI y lectura de la cabecera de autenticación. | — |
+| `shared` | Configuración, PostgreSQL, cifrado de secretos (`SecretCipher`), cliente PostgreSQL genérico (DSN, bloqueo de redes internas, variables de libpq), app FastAPI y lectura de la cabecera de autenticación. | — |
 | `audit` | Registrar acciones, listarlas y purgarlas. | — |
 | `accounts` | Cuentas Supabase (PAT cifrado) y grupos PostgreSQL directos. | audit |
-| `identity` | Usuarios, login, sesiones (`resolve_session` valida el Bearer), verificación de correo, recuperación de contraseña y 2FA. Contiene el hasher de contraseñas, los JWT, el reloj, el TOTP y las plantillas de correo. | audit |
+| `identity` | Usuarios, login, sesiones (`resolve_session` valida el Bearer), cambio de contraseña autenticado y 2FA. Contiene el hasher de contraseñas, los JWT, el reloj y el TOTP. | audit |
 | `projects` | Proyectos, conexiones, proveedores (PostgreSQL y Supabase) e importación. | audit, accounts |
 | `backups` | Backups pedidos y programados, historial, descarga, copia S3 y purga de retención. | audit, identity, projects |
 

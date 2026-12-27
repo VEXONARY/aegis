@@ -63,7 +63,7 @@ def test_login_bloqueado_responde_igual_que_credencial_mala(db, monkeypatch):
 
     with TestClient(app) as c:
         r = c.post("/api/auth/login", json={
-            "email": "admin@ejemplo.com", "password": "AdminPass-12345"},
+            "username": "admin", "password": "AdminPass-12345"},
         )
         assert r.status_code == 401
         assert r.json()["detail"] == "Usuario o contraseña incorrectos."
