@@ -1,6 +1,6 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import AppButton from '@/components/AppButton';
 import AuthSheet from '@/components/AuthSheet';
@@ -8,22 +8,16 @@ import Field, { FieldHandle } from '@/components/Field';
 import Notice from '@/components/Notice';
 import { ApiError, api, getConfiguredApiBaseUrl, withVerifiedServer } from '@/services/api';
 import { friendlyError } from '@/services/messages';
-import { clearPendingEmail, setPendingEmail } from '@/services/pendingEmail';
 import { useSession } from '@/services/session';
-import { theme } from '@/theme';
 
 export default function LoginScreen() {
   const { signIn, server } = useSession();
-  const params = useLocalSearchParams<{ verified?: string; reset?: string }>();
-  const justVerified = params.verified === '1';
-  const justReset = params.reset === '1';
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [codeRequired, setCodeRequired] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [publicRegistrationEnabled, setPublicRegistrationEnabled] = useState(false);
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const passwordRef = useRef<FieldHandle>(null);
   const codeRef = useRef<FieldHandle>(null);
@@ -35,7 +29,6 @@ export default function LoginScreen() {
     if (!server) return () => { mounted = false; };
     void api.instanceInfo().then((info) => {
       if (!mounted) return;
-      setPublicRegistrationEnabled(info.public_registration_enabled);
       setMaintenanceMode(info.maintenance_mode);
     }).catch(() => undefined);
     return () => { mounted = false; };
@@ -50,13 +43,9 @@ export default function LoginScreen() {
       await withVerifiedServer(server, async () => {
         await signIn(await api.login(username.trim(), password, code.trim()));
       });
-      clearPendingEmail();
       router.replace('/(tabs)');
     } catch (cause) {
-      if (cause instanceof ApiError && cause.emailVerificationRequired) {
-        setPendingEmail(cause.email);
-        router.push('/verify');
-      } else if (cause instanceof ApiError && cause.totpRequired && !codeRequired) {
+      if (cause instanceof ApiError && cause.totpRequired && !codeRequired) {
         setCodeRequired(true);
         setTimeout(() => codeRef.current?.focus(), 150);
       } else {
@@ -72,18 +61,6 @@ export default function LoginScreen() {
       back
       backdropBack
       title="Entra a tu cuenta"
-      footer={
-        <View style={styles.links}>
-          <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/forgot-password')} style={styles.link}>
-            <Text style={styles.linkText}>¿La olvidaste?</Text>
-          </Pressable>
-          {publicRegistrationEnabled && (
-            <Pressable accessibilityRole="link" hitSlop={6} onPress={() => router.push('/register')} style={styles.link}>
-              <Text style={styles.linkText}>Crear cuenta</Text>
-            </Pressable>
-          )}
-        </View>
-      }
     >
       {!server && (
         <View style={styles.notice}>
@@ -98,8 +75,6 @@ export default function LoginScreen() {
         </View>
       )}
       {maintenanceMode && <View style={styles.notice}><Notice tone="warning" icon="construct-outline" title="Aegis está en mantenimiento" message="El inicio de sesión y las escrituras están pausados temporalmente." /></View>}
-      {justReset && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu contraseña se cambió" message="Entra con tu contraseña nueva. Cerramos tus otras sesiones por seguridad." /></View>}
-      {justVerified && <View style={styles.notice}><Notice tone="success" icon="checkmark-circle-outline" title="Tu correo está confirmado" message="Escribe tu nombre de usuario y contraseña para entrar." /></View>}
       <Field
         label="Nombre de usuario"
         icon="person-outline"
@@ -115,7 +90,6 @@ export default function LoginScreen() {
       />
       <Field
         ref={passwordRef}
-        autoFocus={justVerified || justReset}
         label="Contraseña"
         icon="lock-closed-outline"
         value={password}
@@ -152,7 +126,4 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   notice: { marginBottom: 16 },
-  links: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
-  link: { minHeight: 44, justifyContent: 'center' },
-  linkText: { color: theme.colors.secondary, fontSize: 14, fontWeight: '700' },
 });

@@ -2,21 +2,8 @@ export type MobileUser = {
   id: number;
   username: string;
   rol: string;
-  email?: string | null;
   totp_enabled: boolean;
 };
-
-export type RegisterInput = {
-  username: string;
-  email: string;
-  password: string;
-  phone?: string;
-};
-
-export type MessageResponse = { detail: string };
-
-/** true: libre; false: ya en uso; null: no se envió ese campo. */
-export type Availability = { username: boolean | null; email: boolean | null };
 
 export type SessionTokens = {
   access_token: string;
@@ -30,7 +17,6 @@ export type InstanceInfo = {
   api_version: string;
   api_compatibility: number;
   instance_id: string | null;
-  public_registration_enabled: boolean;
   maintenance_mode: boolean;
 };
 
@@ -151,10 +137,6 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public totpRequired = false,
-    /** La contraseña es correcta, pero falta confirmar el correo. */
-    public emailVerificationRequired = false,
-    /** Correo de la cuenta pendiente (solo llega junto a emailVerificationRequired). */
-    public email = '',
   ) {
     super(message);
   }
@@ -190,8 +172,6 @@ async function request<T>(path: string, init?: RequestInit, accessToken?: string
       typeof body.detail === 'string' && body.detail ? body.detail : 'No se pudo completar la solicitud.',
       response.status,
       Boolean(body.totp_required),
-      Boolean(body.email_verification_required),
-      typeof body.email === 'string' ? body.email : '',
     );
   }
   return body as T;
@@ -204,45 +184,6 @@ export const api = {
     request<SessionTokens>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password, code }),
-    }),
-  /** Crea la cuenta y envía un código al correo. No inicia sesión. */
-  register: (input: RegisterInput) =>
-    request<MessageResponse>('/auth/register', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  /** Comprueba si un usuario y un correo están libres antes de registrarse. */
-  checkAvailability: (input: { username?: string; email?: string }) =>
-    request<Availability>('/auth/availability', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  verifyEmail: (email: string, code: string) =>
-    request<MessageResponse & { ok: boolean }>('/auth/verify-email', {
-      method: 'POST',
-      body: JSON.stringify({ email, code }),
-    }),
-  resendCode: (email: string) =>
-    request<MessageResponse>('/auth/resend-code', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    }),
-  /** Pide un código para cambiar la contraseña (la respuesta es siempre igual). */
-  forgotPassword: (email: string) =>
-    request<MessageResponse>('/auth/forgot-password', {
-      method: 'POST',
-      body: JSON.stringify({ email }),
-    }),
-  /** Comprueba el código sin gastarlo, antes de pedir la contraseña nueva. */
-  verifyResetCode: (email: string, code: string) =>
-    request<MessageResponse & { ok: boolean }>('/auth/verify-reset-code', {
-      method: 'POST',
-      body: JSON.stringify({ email, code }),
-    }),
-  resetPassword: (email: string, code: string, password: string) =>
-    request<MessageResponse & { ok: boolean }>('/auth/reset-password', {
-      method: 'POST',
-      body: JSON.stringify({ email, code, password }),
     }),
   refresh: (refreshToken: string) =>
     request<SessionTokens>('/auth/refresh', {
